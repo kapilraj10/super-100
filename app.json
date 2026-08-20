@@ -7,11 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "becodemy",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/images/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#080393"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.becodemy.youtubetutorial"
@@ -21,8 +16,7 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.becodemy.youtubetutorial",
-      "googleServiceFiles": "./android/app/google-services.json"
+      "package": "com.becodemy.youtubetutorial"
     },
     "web": {
       "bundler": "metro",
@@ -33,6 +27,14 @@
       "expo-router",
       "expo-secure-store",
       "react-native-iap",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#080393"
+        }
+      ],
       [
         "@react-native-google-signin/google-signin",
         {

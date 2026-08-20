@@ -1,7 +1,6 @@
 import { FlatList, ScrollView, StatusBar, Text, View } from "react-native";
 import React, { useState } from "react";
 import { useTheme } from "@/context/theme.context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   fontSizes,

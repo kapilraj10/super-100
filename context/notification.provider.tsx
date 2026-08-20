@@ -75,7 +75,7 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
         setNotification(notification);
       });
 
-    notificationListener.current =
+    responseListener.current =
       Notifications.addNotificationResponseReceivedListener((response) => {
         if (response.notification.request.content.data.courseData) {
           router.push({
@@ -101,11 +101,9 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
     return () => {
       isMounted = false;
       notificationListener.current &&
-        Notifications.removeNotificationSubscription(
-          notificationListener.current
-        );
+        notificationListener.current.remove();
       responseListener.current &&
-        Notifications.removeNotificationSubscription(responseListener.current);
+        responseListener.current.remove();
     };
   }, [loader]);
 

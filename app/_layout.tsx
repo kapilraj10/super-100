@@ -9,12 +9,10 @@ import {
   Poppins_500Medium,
   useFonts,
 } from "@expo-google-fonts/poppins";
-import { withIAPContext } from "react-native-iap";
 import { NotificationProvider } from "@/context/notification.provider";
 import { LogBox } from "react-native";
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
-// SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync();
 
 LogBox.ignoreAllLogs();
 
@@ -27,6 +25,12 @@ function RootLayout() {
     Poppins_400Regular,
     Poppins_500Medium,
   });
+
+  React.useEffect(() => {
+    if (loaded) {
+      SplashScreen.hideAsync();
+    }
+  }, [loaded]);
 
   return (
     <ThemeProvider>
@@ -42,4 +46,4 @@ function RootLayout() {
   );
 }
 
-export default withIAPContext(RootLayout);
+export default RootLayout;

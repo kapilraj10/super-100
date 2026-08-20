@@ -15,13 +15,10 @@ import GradiantText from "@/components/common/gradient.text";
 import SkeltonLoader from "@/utils/skelton";
 import useGetCourses from "@/hooks/fetch/useGetCourses";
 import CourseCard from "@/components/cards/course.card";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 export default function HomeScreen() {
   const { theme } = useTheme();
   const { courses, loading } = useGetCourses();
-
-  const bottomTabBarHeight = useBottomTabBarHeight();
 
   return (
     <>

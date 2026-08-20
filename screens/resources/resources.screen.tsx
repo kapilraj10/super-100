@@ -6,14 +6,17 @@ import {
 } from "react-native";
 import React from "react";
 import { useTheme } from "@/context/theme.context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { videoLessonsData } from "@/configs/constants";
 import { verticalScale } from "react-native-size-matters";
 import SourceCodeCard from "@/components/cards/source.code.card";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const TAB_BAR_HEIGHT = verticalScale(55);
 
 export default function ResourcesScreen() {
   const { theme } = useTheme();
-  const bottomTabBarHeight = useBottomTabBarHeight();
+  const { bottom } = useSafeAreaInsets();
+  const bottomTabBarHeight = bottom + TAB_BAR_HEIGHT;
 
   return (
     <SafeAreaView
