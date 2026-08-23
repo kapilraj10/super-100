@@ -11,6 +11,7 @@ import Image from "next/image";
 import { VscVerifiedFilled } from "react-icons/vsc";
 import { useInitiateKhaltiPaymentMutation } from "@/redux/features/orders/ordersApi";
 import { toast } from "react-hot-toast";
+import SafeImage from "../../utils/SafeImage";
 
 type Props = {
   data: any;
@@ -155,7 +156,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                   <div className="w-full pb-4" key={index}>
                     <div className="flex">
                       <div className="w-[50px] h-[50px]">
-                        <Image
+                        <SafeImage
                           src={
                             item.user.avatar
                               ? item.user.avatar.url
@@ -191,7 +192,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                     {item.commentReplies.map((i: any, index: number) => (
                       <div className="w-full flex 800px:ml-16 my-5" key={index}>
                         <div className="w-[50px] h-[50px]">
-                          <Image
+                          <SafeImage
                             src={
                               i.user.avatar
                                 ? i.user.avatar.url

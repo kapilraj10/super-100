@@ -14,7 +14,7 @@ export const ErrorMiddleware = (
   // wrong mongodb id error
   if (err.name === "CastError") {
     const message = `Resource not found. Invalid: ${err.path}`;
-    err = new ErrorHandler(message, 400);
+    err = new ErrorHandler(message, 404);
   }
 
   // Duplicate key error
@@ -23,16 +23,16 @@ export const ErrorMiddleware = (
     err = new ErrorHandler(message, 400);
   }
 
-  // wrong jwt error
+  // wrong jwt error — an invalid token means unauthenticated, not a bad request
   if (err.name === "JsonWebTokenError") {
     const message = `Json web token is invalid, try again`;
-    err = new ErrorHandler(message, 400);
+    err = new ErrorHandler(message, 401);
   }
 
-  // JWT expired error
+  // JWT expired error — unauthenticated until refreshed
   if (err.name === "TokenExpiredError") {
     const message = `Json web token is expired, try again`;
-    err = new ErrorHandler(message, 400);
+    err = new ErrorHandler(message, 401);
   }
 
   // Mongoose validation error

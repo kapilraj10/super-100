@@ -6,6 +6,10 @@ services:
     restart: unless-stopped
     env_file:
       - ./backend/.env
+    environment:
+      # cookies must be marked Secure behind the production HTTPS proxy,
+      # regardless of what the shared .env sets for local development
+      NODE_ENV: production
     ports:
       - "5007:5000"
 

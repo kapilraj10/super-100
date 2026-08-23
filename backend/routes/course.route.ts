@@ -10,7 +10,10 @@ import {
   getAdminAllCourses,
   getAllCourses,
   getCourseByUser,
+  getCourseProgress,
+  getMyCourses,
   getSingleCourse,
+  updateCourseProgress,
   uploadCourse,
 } from "../controllers/course.controller";
 import { authorizeRoles, isAutheticated } from "../middleware/auth";
@@ -42,6 +45,15 @@ courseRouter.get(
 );
 
 courseRouter.get("/get-course-content/:id", isAutheticated, getCourseByUser);
+
+// enrolled courses + progress tracking
+courseRouter.get("/my-courses", isAutheticated, getMyCourses);
+courseRouter.get("/get-course-progress/:id", isAutheticated, getCourseProgress);
+courseRouter.put(
+  "/update-course-progress/:id",
+  isAutheticated,
+  updateCourseProgress
+);
 
 courseRouter.put("/add-question", isAutheticated, addQuestion);
 

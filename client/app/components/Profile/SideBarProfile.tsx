@@ -32,7 +32,7 @@ const SideBarProfile: FC<Props> = ({
       >
         <Image
           src={
-            user.avatar || avatar ? user.avatar.url || avatar : avatarDefault
+            user.avatar
           }
           alt=""
           width={20}

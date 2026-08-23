@@ -17,7 +17,9 @@ import { Ionicons } from "@expo/vector-icons";
 
 import {
   DashboardData,
+  EnrolledCourse,
   fetchDashboard,
+  fetchMyCourses,
 } from "@utils/api";
 
 function StatCard({
@@ -50,6 +52,7 @@ export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
 
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [myCourses, setMyCourses] = useState<EnrolledCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -57,8 +60,13 @@ export default function DashboardScreen() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const data = await fetchDashboard();
+      const [data, courses] = await Promise.all([
+        fetchDashboard(),
+        // non-fatal: dashboard still renders if the course service hiccups
+        fetchMyCourses().catch(() => [] as EnrolledCourse[]),
+      ]);
       setDashboard(data);
+      setMyCourses(courses.filter((c) => c.progress.percentage < 100).slice(0, 3));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not load your dashboard.",
@@ -160,6 +168,22 @@ export default function DashboardScreen() {
         <View style={styles.quickRow}>
           <Pressable
             style={styles.quickCard}
+            onPress={() => router.push("/(routes)/courses")}
+          >
+            <Ionicons name="play-circle" size={22} color={Colors.primaryDark} />
+            <Text style={styles.quickLabel}>Courses</Text>
+          </Pressable>
+          <Pressable
+            style={styles.quickCard}
+            onPress={() => router.push("/(routes)/my-courses")}
+          >
+            <Ionicons name="book" size={22} color={Colors.primaryDark} />
+            <Text style={styles.quickLabel}>My Courses</Text>
+          </Pressable>
+        </View>
+        <View style={styles.quickRow}>
+          <Pressable
+            style={styles.quickCard}
             onPress={() => router.push("/(tabs)/quiz")}
           >
             <Ionicons name="grid" size={22} color={Colors.primaryDark} />
@@ -173,6 +197,48 @@ export default function DashboardScreen() {
             <Text style={styles.quickLabel}>My History</Text>
           </Pressable>
         </View>
+
+        {/* continue learning */}
+        {myCourses.length > 0 ? (
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Continue Learning</Text>
+              <Pressable hitSlop={6} onPress={() => router.push("/(routes)/my-courses")}>
+                <Text style={styles.sectionAction}>See All</Text>
+              </Pressable>
+            </View>
+            {myCourses.map((course) => (
+              <Pressable
+                key={course._id}
+                style={styles.learnCard}
+                onPress={() =>
+                  router.push({
+                    pathname: "/(routes)/course-player/[id]",
+                    params: { id: course._id },
+                  })
+                }
+              >
+                <View style={styles.learnPlay}>
+                  <Ionicons name="play" size={15} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1, gap: 5 }}>
+                  <Text style={styles.learnTitle} numberOfLines={1}>
+                    {course.name}
+                  </Text>
+                  <View style={styles.progressRow}>
+                    <View style={styles.progressTrack}>
+                      <View
+                        style={[styles.progressFill, { width: `${course.progress.percentage}%` }]}
+                      />
+                    </View>
+                    <Text style={styles.progressPct}>{course.progress.percentage}%</Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+              </Pressable>
+            ))}
+          </>
+        ) : null}
 
         {/* recent attempts */}
         <View style={styles.sectionHeader}>
@@ -453,6 +519,50 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_700Bold",
     fontSize: 13.5,
     color: Colors.textPrimary,
+  },
+  learnCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: Colors.background,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  learnPlay: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  learnTitle: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  progressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  progressTrack: {
+    flex: 1,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: Colors.chipBackground,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
+  },
+  progressPct: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 11,
+    color: Colors.primaryDark,
   },
   attemptCard: {
     flexDirection: "row",

@@ -7,10 +7,45 @@ import CourseModel, { IComment } from "../models/course.model";
 import { redis } from "../utils/redis";
 import mongoose from "mongoose";
 import path from "path";
+import axios from "axios";
 import ejs from "ejs";
 import sendMail from "../utils/sendMail";
 import NotificationModel from "../models/notification.Model";
-import axios from "axios";
+import CourseProgressModel from "../models/progress.model";
+import userModel from "../models/user.model";
+
+// a user can open course content when enrolled/purchased, the course is free,
+// or they are an admin
+const canAccessCourse = (user: any, course: any): boolean => {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  const isEnrolled = (user.courses ?? []).some(
+    (c: any) =>
+      c.courseId?.toString?.() === String(course._id) ||
+      c._id?.toString?.() === String(course._id)
+  );
+  return isEnrolled || Number(course.price) === 0;
+};
+
+// compute aggregate progress for a course from its saved lecture progress
+export const buildCourseProgress = async (userId: string, courseId: string, totalLectures: number) => {
+  const doc = await CourseProgressModel.findOne({ userId, courseId }).lean();
+  const completed = (doc?.lectures ?? []).filter((l) => l.completed).length;
+  return {
+    lecturesCompleted: completed,
+    totalLectures,
+    percentage:
+      totalLectures > 0
+        ? Math.round((completed / totalLectures) * 100)
+        : 0,
+    completedLectureIds: (doc?.lectures ?? [])
+      .filter((l) => l.completed)
+      .map((l) => l.lectureId),
+    lastPositionByLecture: Object.fromEntries(
+      (doc?.lectures ?? []).map((l) => [l.lectureId, l.positionSeconds])
+    ),
+  };
+};
 
 // upload course
 export const uploadCourse = CatchAsyncError(
@@ -136,30 +171,233 @@ export const getAllCourses = CatchAsyncError(
   }
 );
 
-// get course content -- only for valid user
+// get course content -- enrolled/purchased users, free courses, or admin
 export const getCourseByUser = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const userCourseList = req.user?.courses;
       const courseId = req.params.id;
 
-      const courseExists = userCourseList?.find(
-        (course: any) => course._id.toString() === courseId
-      );
-
-      if (!courseExists) {
-        return next(
-          new ErrorHandler("You are not eligible to access this course", 404)
-        );
+      if (!mongoose.Types.ObjectId.isValid(courseId)) {
+        return next(new ErrorHandler("Invalid course id", 400));
       }
 
       const course = await CourseModel.findById(courseId);
 
-      const content = course?.courseData;
+      if (!course) {
+        return next(new ErrorHandler("Course not found", 404));
+      }
+
+      if (!canAccessCourse(req.user, course)) {
+        // the course exists but this user may not open its content
+        return next(
+          new ErrorHandler("You are not eligible to access this course", 403)
+        );
+      }
+
+      const content = course.courseData;
+      const progress = await buildCourseProgress(
+        String(req.user?._id),
+        courseId,
+        content?.length ?? 0
+      );
 
       res.status(200).json({
         success: true,
         content,
+        progress,
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// list of courses the logged-in user is enrolled in, with progress summary
+export const getMyCourses = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      // user.courses entries are { courseId } stored as plain strings,
+      // so resolve the full documents manually instead of relying on populate
+      const user = await userModel.findById(req.user?._id).select("courses");
+
+      const courseIds = (user?.courses ?? [])
+        .map((c: any) => c.courseId?.toString())
+        .filter(Boolean);
+
+      const enrolledCourses = courseIds.length
+        ? await CourseModel.find({ _id: { $in: courseIds } }).select(
+            "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links"
+          )
+        : [];
+
+      const byId = new Map(enrolledCourses.map((c: any) => [String(c._id), c]));
+
+      // preserve enrollment order
+      const courses = courseIds
+        .map((id: string) => byId.get(id))
+        .filter(Boolean)
+        .map((course: any) => ({
+          _id: course._id,
+          name: course.name,
+          description: course.description,
+          categories: course.categories,
+          price: course.price,
+          thumbnail: course.thumbnail,
+          level: course.level,
+          ratings: course.ratings,
+          purchased: course.purchased,
+          lectureCount: course.courseData?.length ?? 0,
+        }));
+
+      // one aggregate progress lookup per course
+      const progressDocs = await CourseProgressModel.find({
+        userId: String(req.user?._id),
+        courseId: { $in: courseIds },
+      }).lean();
+
+      const progressByCourse = new Map(
+        progressDocs.map((doc: any) => [
+          String(doc.courseId),
+          doc.lectures ?? [],
+        ])
+      );
+
+      for (const course of courses as any[]) {
+        const lectures = progressByCourse.get(String(course._id)) ?? [];
+        const completedLectures = lectures.filter((l: any) => l.completed);
+        course.progress = {
+          lecturesCompleted: completedLectures.length,
+          totalLectures: course.lectureCount,
+          percentage:
+            course.lectureCount > 0
+              ? Math.round(
+                  (completedLectures.length / course.lectureCount) * 100
+                )
+              : 0,
+          completedLectureIds: completedLectures.map((l: any) => l.lectureId),
+          lastPositionByLecture: Object.fromEntries(
+            lectures.map((l: any) => [l.lectureId, l.positionSeconds])
+          ),
+        };
+      }
+
+      res.status(200).json({
+        success: true,
+        courses,
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// saved progress for one course (resume positions + completed lectures)
+export const getCourseProgress = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const courseId = req.params.id;
+
+      const course = await CourseModel.findById(courseId).select("courseData");
+      if (!course) {
+        return next(new ErrorHandler("Course not found", 404));
+      }
+
+      const progress = await buildCourseProgress(
+        String(req.user?._id),
+        courseId,
+        course.courseData?.length ?? 0
+      );
+
+      res.status(200).json({
+        success: true,
+        progress,
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// save playback position and/or mark a lecture complete
+export const updateCourseProgress = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const courseId = req.params.id;
+      const { lectureId, completed, positionSeconds } = req.body as {
+        lectureId?: string;
+        completed?: boolean;
+        positionSeconds?: number;
+      };
+
+      if (!lectureId) {
+        return next(new ErrorHandler("lectureId is required", 400));
+      }
+
+      const course = await CourseModel.findById(courseId).select("_id courseData");
+      if (!course) {
+        return next(new ErrorHandler("Course not found", 404));
+      }
+
+      const lectureExists = (course.courseData ?? []).some(
+        (lecture: any) => String(lecture._id) === String(lectureId)
+      );
+      if (!lectureExists) {
+        return next(new ErrorHandler("Lecture not found in this course", 404));
+      }
+
+      const doc = await CourseProgressModel.findOne({
+        userId: String(req.user?._id),
+        courseId,
+      });
+
+      if (!doc) {
+        await CourseProgressModel.create({
+          userId: String(req.user?._id),
+          courseId,
+          lectures: [
+            {
+              lectureId,
+              completed: Boolean(completed),
+              positionSeconds: Math.max(0, Number(positionSeconds) || 0),
+              updatedAt: new Date(),
+            },
+          ],
+        });
+      } else {
+        const lecture =
+          doc.lectures.find(
+            (l) => String(l.lectureId) === String(lectureId)
+          ) ?? undefined;
+
+        if (lecture) {
+          if (completed !== undefined) lecture.completed = Boolean(completed);
+          if (positionSeconds !== undefined)
+            lecture.positionSeconds = Math.max(
+              0,
+              Math.min(Number(positionSeconds) || 0, 24 * 60 * 60)
+            );
+          lecture.updatedAt = new Date();
+        } else {
+          doc.lectures.push({
+            lectureId,
+            completed: Boolean(completed),
+            positionSeconds: Math.max(0, Number(positionSeconds) || 0),
+            updatedAt: new Date(),
+          });
+        }
+        await doc.save();
+      }
+
+      const progress = await buildCourseProgress(
+        String(req.user?._id),
+        courseId,
+        course.courseData?.length ?? 0
+      );
+
+      res.status(200).json({
+        success: true,
+        message: "Progress updated",
+        progress,
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));

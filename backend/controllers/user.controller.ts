@@ -315,7 +315,7 @@ export const refreshTokenUser = CatchAsyncError(
       const refresh_token = bearerToken || req.cookies.refresh_token;
 
       if (!refresh_token) {
-        return next(new ErrorHandler("Please login to access this resource", 400));
+        return next(new ErrorHandler("Please login to access this resource", 401));
       }
 
       const decoded = jwt.verify(
@@ -324,15 +324,13 @@ export const refreshTokenUser = CatchAsyncError(
       ) as JwtPayload;
 
       if (!decoded?.id) {
-        return next(new ErrorHandler("Please login to access this resource", 400));
+        return next(new ErrorHandler("Please login to access this resource", 401));
       }
 
       const session = await redis.get(decoded.id as string);
 
       if (!session) {
-        return next(
-          new ErrorHandler("Please login for access this resources!", 400)
-        );
+        return next(new ErrorHandler("Please login to access this resource", 401));
       }
 
       const user = JSON.parse(session);
@@ -362,20 +360,33 @@ export const refreshTokenUser = CatchAsyncError(
   }
 );
 
-// logout user
+// logout user — always succeeds client-side; never blocks on an
+// expired/missing session so the frontend cannot get stuck in retry loops
 export const logoutUser = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       res.cookie("access_token", "", { maxAge: 1 });
       res.cookie("refresh_token", "", { maxAge: 1 });
-      const userId = req.user?._id || "";
-      redis.del(userId);
+
+      // best-effort server-side session invalidation
+      const userId = req.user?._id;
+      if (userId) {
+        await redis.del(userId);
+      }
+
       res.status(200).json({
         success: true,
         message: "Logged out successfully",
       });
     } catch (error: any) {
-      return next(new ErrorHandler(error.message, 400));
+      console.error("Logout error:", error?.message);
+      // still clear cookies and report success — session state is gone anyway
+      res.cookie("access_token", "", { maxAge: 1 });
+      res.cookie("refresh_token", "", { maxAge: 1 });
+      res.status(200).json({
+        success: true,
+        message: "Logged out successfully",
+      });
     }
   }
 );
@@ -385,23 +396,34 @@ export const updateAccessToken = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const refresh_token = req.cookies.refresh_token as string;
-      const decoded = jwt.verify(
-        refresh_token,
-        process.env.REFRESH_TOKEN as string
-      ) as JwtPayload;
 
-      const message = "Could not refresh token";
-      if (!decoded) {
-        return next(new ErrorHandler(message, 400));
-      }
-      const session = await redis.get(decoded.id as string);
-         
-      if (!session) {
+      if (!refresh_token) {
         return next(
-          new ErrorHandler("Please login for access this resources!", 400)
+          new ErrorHandler("Please login to access this resource", 401)
         );
       }
-      
+
+      let decoded: JwtPayload;
+      try {
+        decoded = jwt.verify(
+          refresh_token,
+          process.env.REFRESH_TOKEN as string
+        ) as JwtPayload;
+      } catch (verifyError: any) {
+        // expired/invalid refresh token means the user must log in again
+        return next(new ErrorHandler("Please login to access this resource", 401));
+      }
+
+      if (!decoded?.id) {
+        return next(new ErrorHandler("Please login to access this resource", 401));
+      }
+
+      const session = await redis.get(decoded.id as string);
+
+      if (!session) {
+        return next(new ErrorHandler("Please login to access this resource", 401));
+      }
+
       const user = JSON.parse(session);
 
       const accessToken = jwt.sign(
@@ -429,7 +451,8 @@ export const updateAccessToken = CatchAsyncError(
 
       return next();
     } catch (error: any) {
-      return next(new ErrorHandler(error.message, 400));
+      console.error("Token refresh error:", error?.message);
+      return next(new ErrorHandler("Please login to access this resource", 401));
     }
   }
 );
