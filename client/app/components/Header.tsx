@@ -1,4 +1,5 @@
 "use client";
+import SafeImage from "../utils/SafeImage";
 import Link from "next/link";
 import React, { FC, useEffect, useState } from "react";
 import NavItems from "../utils/NavItems";
@@ -125,12 +126,8 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                   </div>
                   {userData ? (
                     <Link href={"/profile"}>
-                      <Image
-                        src={
-                          userData?.user.avatar
-                            ? userData.user.avatar.url
-                            : avatar
-                        }
+                      <SafeImage
+                        src={userData?.user.avatar}
                         alt=""
                         width={30}
                         height={30}
@@ -163,12 +160,8 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                   <NavItems activeItem={activeItem} isMobile={true} />
                   {userData?.user ? (
                     <Link href={"/profile"}>
-                      <Image
-                        src={
-                          userData?.user.avatar
-                            ? userData.user.avatar.url
-                            : avatar
-                        }
+                      <SafeImage
+                        src={userData?.user.avatar}
                         alt=""
                         width={30}
                         height={30}

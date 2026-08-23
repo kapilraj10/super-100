@@ -1,5 +1,5 @@
 import express from "express";
-import { isAutheticated } from "../middleware/auth";
+import { optionalAuth } from "../middleware/auth";
 import {
   getLeaderboard,
   getLeaderboardCategories,
@@ -7,7 +7,8 @@ import {
 
 const leaderboardRouter = express.Router();
 
-leaderboardRouter.get("/leaderboard", isAutheticated, getLeaderboard);
+// public — personalises `me` only when a valid token is provided
+leaderboardRouter.get("/leaderboard", optionalAuth, getLeaderboard);
 leaderboardRouter.get(
   "/leaderboard-categories",
   getLeaderboardCategories

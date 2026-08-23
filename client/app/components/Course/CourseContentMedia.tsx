@@ -21,6 +21,7 @@ import { BiMessage } from "react-icons/bi";
 import { VscVerifiedFilled } from "react-icons/vsc";
 import Ratings from "@/app/utils/Ratings";
 import socketIO from "socket.io-client";
+import SafeImage from "../../utils/SafeImage";
 const ENDPOINT = process.env.NEXT_PUBLIC_SOCKET_SERVER_URI || "";
 
 type Props = {
@@ -311,7 +312,7 @@ const CourseContentMedia = ({
       {activeBar === 2 && (
         <>
           <div className="flex w-full">
-            <Image
+            <SafeImage
               src={
                 user.avatar
                   ? user.avatar.url
@@ -370,7 +371,7 @@ const CourseContentMedia = ({
             {!isReviewExists && (
               <>
                 <div className="flex w-full">
-                  <Image
+                  <SafeImage
                     src={
                       user.avatar
                         ? user.avatar.url
@@ -446,7 +447,7 @@ const CourseContentMedia = ({
                     >
                       <div className="w-full flex">
                         <div>
-                          <Image
+                          <SafeImage
                             src={
                               item.user.avatar
                                 ? item.user.avatar.url
@@ -505,7 +506,7 @@ const CourseContentMedia = ({
                           key={index}
                         >
                           <div className="w-[50px] h-[50px]">
-                            <Image
+                            <SafeImage
                               src={
                                 i.user.avatar
                                   ? i.user.avatar.url
@@ -589,7 +590,7 @@ const CommentItem = ({
       <div className="my-4">
         <div className="flex mb-2">
           <div>
-            <Image
+            <SafeImage
               src={
                 item.user.avatar
                   ? item.user.avatar.url
@@ -640,7 +641,7 @@ const CommentItem = ({
                 key={item._id}
               >
                 <div>
-                  <Image
+                  <SafeImage
                     src={
                       item.user.avatar
                         ? item.user.avatar.url

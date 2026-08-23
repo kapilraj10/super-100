@@ -15,7 +15,7 @@ import {
   updateUserRole,
   verifyLoginUser,
 } from "../controllers/user.controller";
-import { authorizeRoles, isAutheticated } from "../middleware/auth";
+import { authorizeRoles, isAutheticated, optionalAuth } from "../middleware/auth";
 const userRouter = express.Router();
 
 userRouter.post("/registration", registrationUser);
@@ -28,7 +28,7 @@ userRouter.post("/verify-login", verifyLoginUser);
 
 userRouter.get("/refreshtoken", refreshTokenUser);
 
-userRouter.get("/logout",isAutheticated, logoutUser);
+userRouter.get("/logout", optionalAuth, logoutUser);
 
 userRouter.get("/me", isAutheticated, getUserInfo);
 

@@ -728,3 +728,126 @@ export async function changePassword(payload: {
     auth: true,
   });
 }
+
+// ---------------------------------------------------------------------------
+// Courses & video learning
+// ---------------------------------------------------------------------------
+
+export interface CourseLecture {
+  _id: string;
+  title: string;
+  description?: string;
+  videoSection?: string;
+  videoLength: number; // minutes
+  videoPlayer?: string;
+  videoUrl?: string;
+  links?: { title: string; url: string }[];
+  suggestion?: string;
+}
+
+export interface CourseThumbnail {
+  public_id?: string;
+  url?: string;
+}
+
+export interface CourseReview {
+  user: { _id: string; name: string; avatar?: CourseThumbnail };
+  rating: number;
+  comment: string;
+}
+
+export interface Course {
+  _id: string;
+  name: string;
+  description?: string;
+  categories?: string;
+  price: number;
+  estimatedPrice?: number;
+  thumbnail?: CourseThumbnail;
+  tags?: string;
+  level?: string;
+  demoUrl?: string;
+  benefits?: { title: string }[];
+  prerequisites?: { title: string }[];
+  reviews?: CourseReview[];
+  ratings?: number;
+  purchased?: number;
+  lectureCount?: number;
+}
+
+export interface EnrolledCourse extends Course {
+  lectureCount: number;
+  progress: CourseProgressSummary;
+}
+
+export interface CourseProgressSummary {
+  lecturesCompleted: number;
+  totalLectures: number;
+  percentage: number;
+  completedLectureIds: string[];
+  lastPositionByLecture: Record<string, number>;
+}
+
+interface CoursesEnvelope extends ApiEnvelope {
+  courses: Course[];
+}
+interface MyCoursesEnvelope extends ApiEnvelope {
+  courses: EnrolledCourse[];
+}
+interface CourseEnvelope extends ApiEnvelope {
+  course: Course;
+}
+interface ContentEnvelope extends ApiEnvelope {
+  content: CourseLecture[];
+  progress: CourseProgressSummary;
+}
+interface ProgressEnvelope extends ApiEnvelope {
+  progress: CourseProgressSummary;
+}
+
+export async function fetchCourses(): Promise<Course[]> {
+  const data = await request("/get-courses");
+  return (data as CoursesEnvelope).courses ?? [];
+}
+
+export async function fetchMyCourses(): Promise<EnrolledCourse[]> {
+  const data = await request("/my-courses", {
+    method: "GET",
+    auth: true,
+  });
+  return (data as MyCoursesEnvelope).courses ?? [];
+}
+
+export async function fetchCourseDetail(courseId: string): Promise<Course> {
+  const data = await request(`/get-course/${courseId}`);
+  const course = (data as CourseEnvelope).course;
+  if (!course) throw new ApiError("Course not found.", 404);
+  return course;
+}
+
+export async function fetchCourseContent(
+  courseId: string
+): Promise<{ content: CourseLecture[]; progress: CourseProgressSummary }> {
+  const data = await request(`/get-course-content/${courseId}`, {
+    method: "GET",
+    auth: true,
+  });
+  const envelope = data as ContentEnvelope;
+  return { content: envelope.content ?? [], progress: envelope.progress };
+}
+
+export async function saveLectureProgress(
+  courseId: string,
+  payload: {
+    lectureId: string;
+    completed?: boolean;
+    positionSeconds?: number;
+  }
+): Promise<CourseProgressSummary> {
+  const data = await request(`/update-course-progress/${courseId}`, {
+    method: "PUT",
+    body: payload,
+    auth: true,
+  });
+  return (data as ProgressEnvelope).progress;
+}

@@ -125,7 +125,8 @@ export const createOrder = CatchAsyncError(
         return next(new ErrorHandler(error.message, 500));
       }
 
-    user.courses.push(course._id);
+    // user.courses entries are { courseId: string } per the user schema
+    user.courses.push({ courseId: course._id.toString() } as any);
 
       await redis.set(req.user?._id, JSON.stringify(user));
 
