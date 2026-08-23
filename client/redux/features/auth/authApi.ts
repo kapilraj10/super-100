@@ -51,6 +51,14 @@ export const authApi = apiSlice.injectEndpoints({
         },
         credentials: "include" as const,
       }),
+    }),
+    verifyLogin: builder.mutation({
+      query: ({ loginToken, otp }) => ({
+        url: "verify-login",
+        method: "POST",
+        body: { loginToken, otp },
+        credentials: "include" as const,
+      }),
       async onQueryStarted(arg, { queryFulfilled, dispatch }) {
         try {
           const result = await queryFulfilled;
@@ -111,6 +119,7 @@ export const {
   useRegisterMutation,
   useActivationMutation,
   useLoginMutation,
+  useVerifyLoginMutation,
   useSocialAuthMutation,
   useLogOutQuery,
 } = authApi;

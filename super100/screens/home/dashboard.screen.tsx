@@ -184,11 +184,20 @@ export default function DashboardScreen() {
         <View style={styles.quickRow}>
           <Pressable
             style={styles.quickCard}
+            onPress={() => router.push("/(routes)/live-classes")}
+          >
+            <Ionicons name="videocam" size={22} color={Colors.primaryDark} />
+            <Text style={styles.quickLabel}>Live</Text>
+          </Pressable>
+          <Pressable
+            style={styles.quickCard}
             onPress={() => router.push("/(tabs)/quiz")}
           >
             <Ionicons name="grid" size={22} color={Colors.primaryDark} />
-            <Text style={styles.quickLabel}>All Quizzes</Text>
+            <Text style={styles.quickLabel}>Quizzes</Text>
           </Pressable>
+        </View>
+        <View style={styles.quickRow}>
           <Pressable
             style={styles.quickCard}
             onPress={() => router.push("/(routes)/history")}

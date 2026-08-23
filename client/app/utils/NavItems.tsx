@@ -31,6 +31,10 @@ export const navItemsData = [
     url: "/leaderboard",
   },
   {
+    name: "Live",
+    url: "/live-classes",
+  },
+  {
     name: "Plans",
     url: "/plans",
   },
