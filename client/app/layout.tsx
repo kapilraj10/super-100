@@ -1,18 +1,26 @@
 import "./globals.css";
-import { Poppins } from "next/font/google";
-import { Josefin_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import React from "react";
 import AppProviders from "./AppProviders";
 
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+// self-hosted fonts — keeps Docker builds offline-safe
+const poppins = localFont({
+  src: [
+    { path: "./fonts/poppins-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/poppins-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/poppins-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/poppins-700.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-Poppins",
 });
 
-const josefin = Josefin_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const josefin = localFont({
+  src: [
+    { path: "./fonts/josefin-sans-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/josefin-sans-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/josefin-sans-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/josefin-sans-700.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-Josefin",
 });
 
