@@ -5,10 +5,16 @@ import jwt, { JwtPayload } from "jsonwebtoken";
 import { redis } from "../utils/redis";
 import { updateAccessToken } from "../controllers/user.controller";
 
-// authenticated user
+// authenticated user — supports Authorization: Bearer header (mobile) and cookies (web)
 export const isAutheticated = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
-    const access_token = req.cookies.access_token as string;
+    const authHeader = req.headers.authorization;
+    const bearerToken =
+      authHeader && authHeader.startsWith("Bearer ")
+        ? authHeader.split(" ")[1]
+        : undefined;
+
+    const access_token = (bearerToken || req.cookies.access_token) as string;
 
     if (!access_token) {
       return next(
@@ -24,6 +30,12 @@ export const isAutheticated = CatchAsyncError(
 
     // check if the access token is expired
     if (decoded.exp && decoded.exp <= Date.now() / 1000) {
+      // mobile clients refresh via /refreshtoken using their stored refresh token
+      if (bearerToken) {
+        return next(
+          new ErrorHandler("Please login to access this resource", 401)
+        );
+      }
       try {
         await updateAccessToken(req, res, next);
       } catch (error) {

@@ -181,11 +181,33 @@ export const activateUser = CatchAsyncError(
   }
 );
 
-// Login user
+// Login user — step 1: verify credentials and email a 6 digit code
 interface ILoginRequest {
   email: string;
   password: string;
 }
+
+interface ILoginToken {
+  token: string;
+  loginCode: string;
+}
+
+export const createLoginToken = (userId: string): ILoginToken => {
+  const loginCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+  const token = jwt.sign(
+    {
+      userId,
+      loginCode,
+    },
+    process.env.ACTIVATION_SECRET as Secret,
+    {
+      expiresIn: "5m",
+    }
+  );
+
+  return { token, loginCode };
+};
 
 export const loginUser = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -207,7 +229,133 @@ export const loginUser = CatchAsyncError(
         return next(new ErrorHandler("Invalid email or password", 400));
       }
 
+      const loginToken = createLoginToken(user._id as string);
+
+      const data = { user: { name: user.name }, loginCode: loginToken.loginCode };
+      try {
+        await sendMail({
+          email: user.email,
+          subject: "Your login verification code",
+          template: "login-otp.ejs",
+          data,
+        });
+
+        res.status(200).json({
+          success: true,
+          message: `We sent a verification code to your email`,
+          loginToken: loginToken.token,
+        });
+      } catch (error: any) {
+        return next(
+          new ErrorHandler(error.message || "Could not send login code", 400)
+        );
+      }
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 400));
+    }
+  }
+);
+
+// Login user — step 2: verify the emailed code and start a session
+interface IVerifyLoginRequest {
+  loginToken: string;
+  otp: string;
+}
+
+export const verifyLoginUser = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { loginToken, otp } = req.body as IVerifyLoginRequest;
+
+      if (!loginToken || !otp) {
+        return next(new ErrorHandler("Please enter the verification code", 400));
+      }
+
+      let decoded: { userId?: string; loginCode?: string };
+      try {
+        decoded = jwt.verify(
+          loginToken,
+          process.env.ACTIVATION_SECRET as Secret
+        ) as { userId?: string; loginCode?: string };
+      } catch {
+        return next(new ErrorHandler("Verification code expired, please login again", 400));
+      }
+
+      if (!decoded?.userId || !decoded?.loginCode) {
+        return next(new ErrorHandler("Invalid verification request", 400));
+      }
+
+      if (decoded.loginCode !== otp.trim()) {
+        return next(new ErrorHandler("Invalid verification code", 400));
+      }
+
+      const user = await userModel.findById(decoded.userId);
+
+      if (!user) {
+        return next(new ErrorHandler("User not found", 404));
+      }
+
       sendToken(user, 200, res);
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 400));
+    }
+  }
+);
+
+// refresh access token — accepts Bearer refresh token or cookie
+export const refreshTokenUser = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const bearerToken =
+        authHeader && authHeader.startsWith("Bearer ")
+          ? authHeader.split(" ")[1]
+          : undefined;
+
+      const refresh_token = bearerToken || req.cookies.refresh_token;
+
+      if (!refresh_token) {
+        return next(new ErrorHandler("Please login to access this resource", 400));
+      }
+
+      const decoded = jwt.verify(
+        refresh_token,
+        process.env.REFRESH_TOKEN as Secret
+      ) as JwtPayload;
+
+      if (!decoded?.id) {
+        return next(new ErrorHandler("Please login to access this resource", 400));
+      }
+
+      const session = await redis.get(decoded.id as string);
+
+      if (!session) {
+        return next(
+          new ErrorHandler("Please login for access this resources!", 400)
+        );
+      }
+
+      const user = JSON.parse(session);
+
+      const accessToken = jwt.sign({ id: user._id }, process.env.ACCESS_TOKEN as string, {
+        expiresIn: "5m",
+      });
+
+      const refreshToken = jwt.sign({ id: user._id }, process.env.REFRESH_TOKEN as string, {
+        expiresIn: "3d",
+      });
+
+      res.cookie("access_token", accessToken, accessTokenOptions);
+      res.cookie("refresh_token", refreshToken, refreshTokenOptions);
+
+      await redis.set(user._id, JSON.stringify(user), "EX", 604800); // 7days
+
+      res.status(200).json({
+        success: true,
+        user,
+        accessToken,
+        refreshToken,
+      });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));
     }
