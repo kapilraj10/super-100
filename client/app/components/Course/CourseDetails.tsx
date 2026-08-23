@@ -9,8 +9,7 @@ import CourseContentList from "../Course/CourseContentList";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
 import Image from "next/image";
 import { VscVerifiedFilled } from "react-icons/vsc";
-import { useInitiateKhaltiPaymentMutation } from "@/redux/features/orders/ordersApi";
-import { toast } from "react-hot-toast";
+import { useRouter } from "next/navigation";
 import SafeImage from "../../utils/SafeImage";
 
 type Props = {
@@ -20,10 +19,9 @@ type Props = {
 };
 
 const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
+  const router = useRouter();
   const { data: userData } = useLoadUserQuery(undefined, {});
   const [user, setUser] = useState<any>();
-  const [initiateKhaltiPayment, { isLoading: isInitiatingPayment }] =
-    useInitiateKhaltiPaymentMutation();
 
   useEffect(() => {
     setUser(userData?.user);
@@ -39,21 +37,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
 
   const handleOrder = async () => {
     if (user) {
-      try {
-        const response = await initiateKhaltiPayment(data._id).unwrap();
-        if (response?.payment_url) {
-          localStorage.setItem("khalti_course_id", data._id);
-          window.location.href = response.payment_url;
-          return;
-        }
-
-        toast.error("Unable to start Khalti payment. Please try again.");
-      } catch (error: any) {
-        const message =
-          error?.data?.message ||
-          "Unable to start Khalti payment. Please try again.";
-        toast.error(message);
-      }
+      router.push(`/payment/qr/${data._id}`);
     } else {
       setRoute("Login");
       openAuthModal(true);
@@ -249,9 +233,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                     className={`${styles.button} !w-[180px] my-3 font-Poppins cursor-pointer !bg-[crimson]`}
                     onClick={handleOrder}
                   >
-                    {isInitiatingPayment
-                      ? "Redirecting..."
-                      : `Buy Now Rs. ${data.price}`}
+                    {`Buy Now Rs. ${data.price}`}
                   </div>
                 )}
               </div>

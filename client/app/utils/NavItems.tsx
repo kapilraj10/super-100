@@ -38,6 +38,10 @@ export const navItemsData = [
     name: "Plans",
     url: "/plans",
   },
+  {
+    name: "Payments",
+    url: "/payments",
+  },
 ];
 
 type Props = {

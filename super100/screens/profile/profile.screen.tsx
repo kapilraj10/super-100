@@ -188,6 +188,13 @@ export default function ProfileScreen() {
           </Pressable>
           <Pressable
             style={styles.quickStat}
+            onPress={() => router.push("/(routes)/payments")}
+          >
+            <Ionicons name="card-outline" size={19} color={Colors.primaryDark} />
+            <Text style={styles.quickStatLabel}>Payments</Text>
+          </Pressable>
+          <Pressable
+            style={styles.quickStat}
             onPress={() => router.push("/(routes)/subscription")}
           >
             <Ionicons name="diamond-outline" size={19} color={Colors.primaryDark} />

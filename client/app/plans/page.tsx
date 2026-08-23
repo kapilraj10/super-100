@@ -7,12 +7,10 @@ import Footer from "../components/Footer";
 import Loader from "../components/Loader/Loader";
 import { styles } from "../styles/style";
 import { useRouter } from "next/navigation";
-import { toast } from "react-hot-toast";
 import { useSelector } from "react-redux";
 import {
   useGetPlansQuery,
   useGetSubscriptionQuery,
-  useInitiateKhaltiSubscriptionMutation,
 } from "@/redux/features/subscriptions/subscriptionsApi";
 
 type Props = {};
@@ -24,7 +22,6 @@ const PlansPage: FC<Props> = (props) => {
   const { user } = useSelector((state: any) => state.auth);
   const { data: plansData, isLoading } = useGetPlansQuery(undefined, {});
   const { data: subData, refetch: refetchSub } = useGetSubscriptionQuery(undefined, {});
-  const [initiatePayment] = useInitiateKhaltiSubscriptionMutation();
 
   const plans: any[] = plansData?.plans ?? [];
   const subscription = subData?.subscription;
@@ -36,16 +33,8 @@ const PlansPage: FC<Props> = (props) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSubscribe = async (planId: string) => {
-    try {
-      const result = await initiatePayment(planId).unwrap();
-      if (typeof window !== "undefined") {
-        localStorage.setItem("khalti_plan_id", planId);
-      }
-      window.location.href = result.payment_url;
-    } catch (err: any) {
-      toast.error(err?.data?.message || "Could not start the payment.");
-    }
+  const handleSubscribe = (planId: string) => {
+    router.push(`/payment/qr/${planId}?type=plan`);
   };
 
   return (
@@ -129,7 +118,7 @@ const PlansPage: FC<Props> = (props) => {
                       ))}
                     </ul>
                     <button
-                      onClick={() => void handleSubscribe(plan._id)}
+                      onClick={() => handleSubscribe(plan._id)}
                       disabled={isCurrent}
                       className={`${styles.button} ${
                         plan.isPopular ? "" : "!bg-transparent !border !border-[#2190ff] !text-[#2190ff]"

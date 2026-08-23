@@ -1,0 +1,753 @@
+require("dotenv").config();
+import { NextFunction, Request, Response } from "express";
+import cloudinary from "cloudinary";
+import mongoose from "mongoose";
+import ErrorHandler from "../utils/ErrorHandler";
+import { CatchAsyncError } from "../middleware/catchAsyncErrors";
+import PaymentMethodModel from "../models/paymentMethod.model";
+import PaymentModel, { IPayment } from "../models/payment.model";
+import CourseModel from "../models/course.model";
+import PlanModel from "../models/plan.model";
+import SubscriptionModel from "../models/subscription.model";
+import userModel from "../models/user.model";
+import NotificationModel from "../models/notification.Model";
+import { redis } from "../utils/redis";
+
+const isValidId = (id: string) => mongoose.Types.ObjectId.isValid(id);
+
+async function uploadImage(image: string, folder: string) {
+  const result = await cloudinary.v2.uploader.upload(image, { folder });
+  return { public_id: result.public_id, url: result.secure_url };
+}
+
+// ---------------------------------------------------------------------------
+// Admin — payment method (QR) management
+// ---------------------------------------------------------------------------
+
+export const createPaymentMethod = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { name, accountName, accountNumber, instructions, qrImage } =
+        req.body as {
+          name?: string;
+          accountName?: string;
+          accountNumber?: string;
+          instructions?: string;
+          qrImage?: string;
+        };
+
+      if (!name || !qrImage) {
+        return next(new ErrorHandler("Payment name and QR image are required", 400));
+      }
+
+      const uploaded = await uploadImage(qrImage, "payment-qr");
+
+      const paymentMethod = await PaymentMethodModel.create({
+        name,
+        accountName,
+        accountNumber,
+        instructions,
+        qrImage: uploaded,
+      });
+
+      res.status(201).json({ success: true, paymentMethod });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+export const getAdminPaymentMethods = CatchAsyncError(
+  async (_req: Request, res: Response, _next: NextFunction) => {
+    const paymentMethods = await PaymentMethodModel.find().sort({
+      createdAt: -1,
+    });
+    res.status(200).json({ success: true, paymentMethods });
+  }
+);
+
+// public — users only ever see active methods
+export const getActivePaymentMethods = CatchAsyncError(
+  async (_req: Request, res: Response, _next: NextFunction) => {
+    const paymentMethods = await PaymentMethodModel.find({
+      isActive: true,
+    }).sort({ createdAt: -1 });
+    res.status(200).json({ success: true, paymentMethods });
+  }
+);
+
+export const updatePaymentMethod = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const method = await PaymentMethodModel.findById(req.params.id);
+      if (!method) {
+        return next(new ErrorHandler("Payment method not found", 404));
+      }
+
+      const { name, accountName, accountNumber, instructions, isActive, qrImage } =
+        req.body as {
+          name?: string;
+          accountName?: string;
+          accountNumber?: string;
+          instructions?: string;
+          isActive?: boolean;
+          qrImage?: string;
+        };
+
+      if (name !== undefined) method.name = name;
+      if (accountName !== undefined) method.accountName = accountName;
+      if (accountNumber !== undefined) method.accountNumber = accountNumber;
+      if (instructions !== undefined) method.instructions = instructions;
+      if (typeof isActive === "boolean") method.isActive = isActive;
+
+      if (qrImage) {
+        // replace the stored QR image
+        if (method.qrImage?.public_id) {
+          await cloudinary.v2.uploader.destroy(method.qrImage.public_id);
+        }
+        method.qrImage = await uploadImage(qrImage, "payment-qr");
+      }
+
+      await method.save();
+      res.status(200).json({ success: true, paymentMethod: method });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+export const deletePaymentMethod = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const method = await PaymentMethodModel.findById(req.params.id);
+      if (!method) {
+        return next(new ErrorHandler("Payment method not found", 404));
+      }
+      if (method.qrImage?.public_id) {
+        await cloudinary.v2.uploader.destroy(method.qrImage.public_id);
+      }
+      await method.deleteOne();
+      res
+        .status(200)
+        .json({ success: true, message: "Payment method deleted" });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// ---------------------------------------------------------------------------
+// User — QR payment submission & history
+// ---------------------------------------------------------------------------
+
+async function courseAccessState(userId: string, courseId: string) {
+  const [course, user, pendingPayment] = await Promise.all([
+    CourseModel.findById(courseId),
+    userModel.findById(userId).select("courses"),
+    PaymentModel.findOne({
+      userId,
+      courseId,
+      status: "PENDING",
+    }),
+  ]);
+  const owned =
+    !!user &&
+    user.courses.some((c: any) => String(c.courseId) === String(courseId));
+  return { course, owned, pendingPayment };
+}
+
+// currently-active subscription for a user (mirrors the legacy flow)
+async function getActiveSubscription(userId: string) {
+  return SubscriptionModel.findOne({
+    userId,
+    status: "active",
+    endDate: { $gt: new Date() },
+  }).sort({ endDate: -1 });
+}
+
+export const submitPayment = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = String(req.user?._id);
+      const {
+        type = "COURSE",
+        courseId,
+        planId,
+        methodId,
+        amount,
+        transactionCode,
+        proof,
+      } = req.body as {
+        type?: "COURSE" | "PLAN";
+        courseId?: string;
+        planId?: string;
+        methodId?: string;
+        amount?: number;
+        transactionCode?: string;
+        proof?: string;
+      };
+
+      if (!methodId || !transactionCode?.trim()) {
+        return next(
+          new ErrorHandler("Course/plan, payment method and transaction code are required", 400)
+        );
+      }
+      if (type === "PLAN" && !planId) {
+        return next(new ErrorHandler("Plan is required", 400));
+      }
+      if (type !== "PLAN" && !courseId) {
+        return next(new ErrorHandler("Course is required", 400));
+      }
+      if (
+        (type === "PLAN" && !isValidId(planId as string)) ||
+        (type !== "PLAN" && !isValidId(courseId as string)) ||
+        !isValidId(methodId)
+      ) {
+        return next(new ErrorHandler("Invalid identifiers", 400));
+      }
+
+      const txnCode = transactionCode.trim();
+      if (txnCode.length < 4 || txnCode.length > 64) {
+        return next(new ErrorHandler("Transaction code must be 4-64 characters", 400));
+      }
+
+      const existingCode = await PaymentModel.findOne({
+        transactionCode: txnCode,
+      });
+      if (existingCode) {
+        return next(
+          new ErrorHandler("This transaction code has already been submitted", 409)
+        );
+      }
+
+      // resolve the purchasable item + duplicate-pending guard per type
+      let price: number = 0;
+      let itemName: string = "";
+      let alreadyActive = false;
+      let pendingPayment: IPayment | null = null;
+
+      if (type === "PLAN") {
+        const plan = await PlanModel.findById(planId);
+        if (!plan || !plan.isActive) {
+          return next(new ErrorHandler("Plan not found or unavailable", 404));
+        }
+        price = Number(plan.price);
+        itemName = plan.name;
+        alreadyActive = Boolean(
+          await getActiveSubscription(userId).then(
+            (sub) =>
+              sub && String(sub.planId) === String(planId) ? sub : null
+          )
+        );
+        pendingPayment = (await PaymentModel.findOne({
+          userId,
+          planId,
+          type: "PLAN",
+          status: "PENDING",
+        })) ?? null;
+      } else {
+        const state = await courseAccessState(userId, courseId as string);
+        if (!state.course) {
+          return next(new ErrorHandler("Course not found", 404));
+        }
+        price = Number(state.course.price);
+        itemName = state.course.name;
+        alreadyActive = state.owned;
+        pendingPayment = state.pendingPayment;
+      }
+
+      if (alreadyActive) {
+        return next(
+          new ErrorHandler(
+            type === "PLAN"
+              ? "You already have an active subscription for this plan"
+              : "You already own this course",
+            400
+          )
+        );
+      }
+      if (pendingPayment) {
+        return next(
+          new ErrorHandler(
+            `A payment for this ${type === "PLAN" ? "plan" : "course"} is already pending verification`,
+            400
+          )
+        );
+      }
+      if (!proof) {
+        return next(new ErrorHandler("Payment proof screenshot is required", 400));
+      }
+
+      const paidAmount = Number(amount);
+      if (!paidAmount || Number.isNaN(paidAmount) || paidAmount <= 0) {
+        return next(new ErrorHandler("Please enter a valid paid amount", 400));
+      }
+      if (paidAmount < price) {
+        return next(
+          new ErrorHandler(
+            `Paid amount must be at least the ${type === "PLAN" ? "plan" : "course"} price (Rs. ${price})`,
+            400
+          )
+        );
+      }
+
+      const method = await PaymentMethodModel.findById(methodId);
+      if (!method || !method.isActive) {
+        return next(new ErrorHandler("Payment method is not available", 400));
+      }
+
+      const uploadedProof = await uploadImage(proof, "payment-proofs");
+
+      const payment = await PaymentModel.create({
+        userId,
+        type,
+        ...(type === "PLAN" ? { planId } : { courseId }),
+        methodId,
+        amount: paidAmount,
+        transactionCode: txnCode,
+        proof: uploadedProof,
+        status: "PENDING",
+      });
+
+      NotificationModel.create({
+        title: "Payment submitted",
+        message: `Payment for "${itemName}" submitted successfully. Waiting for admin verification.`,
+        status: "unread",
+        userId,
+      }).catch(() => undefined);
+
+      res.status(201).json({
+        success: true,
+        message: "Payment submitted successfully",
+        payment: {
+          _id: payment._id,
+          status: payment.status,
+          amount: payment.amount,
+          transactionCode: payment.transactionCode,
+        },
+      });
+    } catch (error: any) {
+      // duplicate key race on the unique transaction code index
+      if (error?.code === 11000) {
+        return next(
+          new ErrorHandler("This transaction code has already been submitted", 409)
+        );
+      }
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+export const getMyPayments = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const payments = await PaymentModel.find({
+        userId: String(req.user?._id),
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      // enrich with course/plan + method names without N+1 heavy queries
+      const courseIds = [...new Set(payments.map((p) => p.courseId).filter(Boolean))];
+      const planIds = [...new Set(payments.map((p) => p.planId).filter(Boolean))];
+      const methodIds = [...new Set(payments.map((p) => p.methodId))];
+      const [courses, plans, methods] = await Promise.all([
+        CourseModel.find({ _id: { $in: courseIds } }).select("name price"),
+        PlanModel.find({ _id: { $in: planIds } }).select("name price"),
+        PaymentMethodModel.find({ _id: { $in: methodIds } }).select("name"),
+      ]);
+      const courseMap = new Map(courses.map((c: any) => [String(c._id), c]));
+      const planMap = new Map(plans.map((p: any) => [String(p._id), p]));
+      const methodMap = new Map(methods.map((m: any) => [String(m._id), m]));
+
+      const enriched = payments.map((p) => ({
+        ...p,
+        courseName:
+          (p.courseId ? courseMap.get(p.courseId)?.name : undefined) ??
+          (p.planId ? planMap.get(p.planId)?.name : undefined) ??
+          "Item removed",
+        methodName: methodMap.get(p.methodId)?.name ?? "Removed method",
+      }));
+
+      res.status(200).json({ success: true, payments: enriched });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+export const getMyPayment = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const payment = await PaymentModel.findOne({
+        _id: req.params.id,
+        userId: String(req.user?._id),
+      });
+      if (!payment) {
+        return next(new ErrorHandler("Payment not found", 404));
+      }
+      res.status(200).json({ success: true, payment });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// per-course payment state for the buy flow / access gating UIs
+export const getCoursePaymentStatus = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const courseId = req.params.courseId;
+      if (!isValidId(courseId)) {
+        return next(new ErrorHandler("Invalid course id", 400));
+      }
+
+      const { course, owned, pendingPayment } = await courseAccessState(
+        String(req.user?._id),
+        courseId
+      );
+      if (!course) {
+        return next(new ErrorHandler("Course not found", 404));
+      }
+
+      let latestRejected: IPayment | null = null;
+      if (!owned && !pendingPayment) {
+        latestRejected = await PaymentModel.findOne({
+          userId: String(req.user?._id),
+          courseId,
+          status: "REJECTED",
+        }).sort({ updatedAt: -1 });
+      }
+
+      let status: "OWNED" | "PENDING" | "REJECTED" | "AVAILABLE";
+      if (owned) status = "OWNED";
+      else if (pendingPayment) status = "PENDING";
+      else if (latestRejected) status = "REJECTED";
+      else status = "AVAILABLE";
+
+      res.status(200).json({
+        success: true,
+        status,
+        coursePrice: course.price,
+        rejectionReason: latestRejected?.rejectionReason,
+        rejectedPaymentId: latestRejected?._id,
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// per-plan (quiz subscription) payment state for the buy flow
+export const getPlanPaymentStatus = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const planId = req.params.planId;
+      if (!isValidId(planId)) {
+        return next(new ErrorHandler("Invalid plan id", 400));
+      }
+      const plan = await PlanModel.findById(planId);
+      if (!plan) {
+        return next(new ErrorHandler("Plan not found", 404));
+      }
+
+      const userId = String(req.user?._id);
+      const active = await getActiveSubscription(userId);
+      const pendingPayment = await PaymentModel.findOne({
+        userId,
+        planId,
+        type: "PLAN",
+        status: "PENDING",
+      });
+
+      let latestRejected: IPayment | null = null;
+      if (!active && !pendingPayment) {
+        latestRejected = await PaymentModel.findOne({
+          userId,
+          planId,
+          type: "PLAN",
+          status: "REJECTED",
+        }).sort({ updatedAt: -1 });
+      }
+
+      let status: "OWNED" | "PENDING" | "REJECTED" | "AVAILABLE";
+      if (active && String(active.planId) === String(planId)) status = "OWNED";
+      else if (pendingPayment) status = "PENDING";
+      else if (latestRejected) status = "REJECTED";
+      else status = "AVAILABLE";
+
+      res.status(200).json({
+        success: true,
+        status,
+        planPrice: plan.price,
+        hasActiveSubscription: Boolean(active),
+        activePlanName: active?.planName,
+        rejectionReason: latestRejected?.rejectionReason,
+        rejectedPaymentId: latestRejected?._id,
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Admin — verification dashboard
+// ---------------------------------------------------------------------------
+
+export const getAdminPayments = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const {
+        status,
+        q,
+        from,
+        to,
+      } = req.query as {
+        status?: string;
+        q?: string;
+        from?: string;
+        to?: string;
+      };
+
+      const filter: Record<string, unknown> = {};
+      if (status && ["PENDING", "APPROVED", "REJECTED"].includes(status)) {
+        filter.status = status;
+      }
+      if (from || to) {
+        filter.createdAt = {} as any;
+        if (from) (filter.createdAt as any).$gte = new Date(from);
+        if (to) {
+          const end = new Date(to);
+          end.setHours(23, 59, 59, 999);
+          (filter.createdAt as any).$lte = end;
+        }
+      }
+      if (q?.trim()) {
+        const term = q.trim();
+        // search by transaction code, or by user/course/plan names via lookup ids
+        const [users, courses, plans] = await Promise.all([
+          userModel
+            .find({ name: { $regex: term, $options: "i" } })
+            .select("_id"),
+          CourseModel.find({ name: { $regex: term, $options: "i" } }).select(
+            "_id"
+          ),
+          PlanModel.find({ name: { $regex: term, $options: "i" } }).select(
+            "_id"
+          ),
+        ]);
+        filter.$or = [
+          { transactionCode: { $regex: term, $options: "i" } },
+          { userId: { $in: users.map((u) => String(u._id)) } },
+          { courseId: { $in: courses.map((c) => String(c._id)) } },
+          { planId: { $in: plans.map((p) => String(p._id)) } },
+        ];
+      }
+
+      const payments = await PaymentModel.find(filter)
+        .sort({ createdAt: -1 })
+        .limit(200)
+        .lean();
+
+      const courseIds = [...new Set(payments.map((p) => p.courseId).filter(Boolean))];
+      const planIds = [...new Set(payments.map((p) => p.planId).filter(Boolean))];
+      const methodIds = [...new Set(payments.map((p) => p.methodId))];
+      const userIds = [...new Set(payments.map((p) => p.userId))];
+      const [courses, plans, methods, users] = await Promise.all([
+        CourseModel.find({ _id: { $in: courseIds } }).select("name"),
+        PlanModel.find({ _id: { $in: planIds } }).select("name"),
+        PaymentMethodModel.find({ _id: { $in: methodIds } }).select("name"),
+        userModel.find({ _id: { $in: userIds } }).select("name email"),
+      ]);
+      const courseMap = new Map(courses.map((c: any) => [String(c._id), c.name]));
+      const planMap = new Map(plans.map((p: any) => [String(p._id), p.name]));
+      const methodMap = new Map(methods.map((m: any) => [String(m._id), m.name]));
+      const userMap = new Map(
+        users.map((u: any) => [String(u._id), { name: u.name, email: u.email }])
+      );
+
+      const enriched = payments.map((p) => ({
+        ...p,
+        courseName:
+          (p.courseId ? courseMap.get(p.courseId) : undefined) ??
+          (p.planId ? planMap.get(p.planId) : undefined) ??
+          "Item removed",
+        methodName: methodMap.get(p.methodId) ?? "Removed method",
+        userName: userMap.get(p.userId)?.name ?? "Unknown user",
+        userEmail: userMap.get(p.userId)?.email ?? "",
+      }));
+
+      // revenue counts APPROVED payments only
+      const stats = await PaymentModel.aggregate<{
+        _id: string | null;
+        count: number;
+        total: number;
+      }>([
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+            total: { $sum: "$amount" },
+          },
+        },
+      ]);
+
+      const byStatus = new Map(stats.map((s) => [String(s._id), s]));
+      res.status(200).json({
+        success: true,
+        payments: enriched,
+        stats: {
+          pendingCount: byStatus.get("PENDING")?.count ?? 0,
+          approvedCount: byStatus.get("APPROVED")?.count ?? 0,
+          rejectedCount: byStatus.get("REJECTED")?.count ?? 0,
+          totalRevenue: byStatus.get("APPROVED")?.total ?? 0,
+        },
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+export const approvePayment = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const payment = await PaymentModel.findById(req.params.id);
+      if (!payment) {
+        return next(new ErrorHandler("Payment not found", 404));
+      }
+      if (payment.status !== "PENDING") {
+        return next(
+          new ErrorHandler(`Payment is already ${payment.status}`, 400)
+        );
+      }
+
+      payment.status = "APPROVED";
+      payment.verifiedBy = String(req.user?._id);
+      payment.verifiedAt = new Date();
+      await payment.save();
+
+      if (payment.type === "PLAN") {
+        // activate the quiz subscription exactly like the legacy flow
+        const plan = await PlanModel.findById(payment.planId);
+        const user = await userModel.findById(payment.userId);
+
+        if (!plan) {
+          return next(new ErrorHandler("Plan for this payment no longer exists", 404));
+        }
+
+        let endDate = new Date(
+          Date.now() + plan.durationDays * 24 * 60 * 60 * 1000
+        );
+        if (user) {
+          const active = await getActiveSubscription(String(user._id));
+          // renewing early extends from the current expiry
+          const base =
+            active && active.endDate > new Date()
+              ? new Date(active.endDate)
+              : new Date();
+          endDate = new Date(base.getTime() + plan.durationDays * 24 * 60 * 60 * 1000);
+        }
+
+        await SubscriptionModel.create({
+          userId: payment.userId,
+          planId: plan._id,
+          planName: plan.name,
+          price: Number(plan.price),
+          status: "active",
+          startDate: new Date(),
+          endDate,
+          payment_info: { provider: "qr-manual", transactionCode: payment.transactionCode },
+        });
+
+        NotificationModel.create({
+          title: "Subscription activated",
+          message: `Your ${plan.name} subscription is active until ${endDate.toDateString()}.`,
+          status: "unread",
+          userId: payment.userId,
+        }).catch(() => undefined);
+
+        return res
+          .status(200)
+          .json({ success: true, message: "Payment approved successfully" });
+      }
+
+      // COURSE type → activate enrollment exactly like the order flow does
+      const user = await userModel.findById(payment.userId);
+      const course = await CourseModel.findById(payment.courseId);
+
+      if (user && course) {
+        const alreadyOwned = user.courses.some(
+          (c: any) => String(c.courseId) === payment.courseId
+        );
+        if (!alreadyOwned) {
+          user.courses.push({
+            courseId: payment.courseId,
+          } as any);
+          await redis.set(String(user._id), JSON.stringify(user));
+          await user.save();
+
+          // atomic increment — avoids full-document validation on older docs
+          await CourseModel.updateOne(
+            { _id: payment.courseId },
+            { $inc: { purchased: 1 } }
+          );
+        }
+
+        NotificationModel.create({
+          title: "Payment approved",
+          message: `Your payment has been approved. "${course.name}" is now available in My Courses.`,
+          status: "unread",
+          userId: String(user._id),
+        }).catch(() => undefined);
+      }
+
+      res
+        .status(200)
+        .json({ success: true, message: "Payment approved successfully" });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+export const rejectPayment = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { reason } = req.body as { reason?: string };
+      if (!reason?.trim()) {
+        return next(new ErrorHandler("A rejection reason is required", 400));
+      }
+
+      const payment = await PaymentModel.findById(req.params.id);
+      if (!payment) {
+        return next(new ErrorHandler("Payment not found", 404));
+      }
+      if (payment.status !== "PENDING") {
+        return next(
+          new ErrorHandler(`Payment is already ${payment.status}`, 400)
+        );
+      }
+
+      payment.status = "REJECTED";
+      payment.rejectionReason = reason.trim();
+      payment.verifiedBy = String(req.user?._id);
+      payment.verifiedAt = new Date();
+      await payment.save();
+
+      NotificationModel.create({
+        title: "Payment rejected",
+        message: `Your payment was rejected. Reason: ${reason.trim()}`,
+        status: "unread",
+        userId: payment.userId,
+      }).catch(() => undefined);
+
+      res
+        .status(200)
+        .json({ success: true, message: "Payment rejected successfully" });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);

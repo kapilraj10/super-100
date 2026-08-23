@@ -8,6 +8,8 @@ import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
 import GroupsIcon from "@mui/icons-material/Groups";
 import OndemandVideoIcon from "@mui/icons-material/OndemandVideo";
 import VideoCallIcon from "@mui/icons-material/VideoCall";
+import QrCode2Icon from "@mui/icons-material/QrCode2";
+import PaidIcon from "@mui/icons-material/Paid";
 import WebIcon from "@mui/icons-material/Web";
 import QuizIcon from "@mui/icons-material/Quiz";
 import WysiwygIcon from "@mui/icons-material/Wysiwyg";
@@ -26,6 +28,8 @@ export {
   GroupsIcon,
   OndemandVideoIcon,
   VideoCallIcon,
+  QrCode2Icon,
+  PaidIcon,
   WebIcon,
   QuizIcon,
   WysiwygIcon,
