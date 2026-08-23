@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only server.ts",
-    "build": "tsc",
+    "build": "tsc && node scripts/copy-mail-templates.mjs",
     "start": "node build/server.js"
   },
   "author": "EC & SPM Project",

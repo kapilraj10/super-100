@@ -22,6 +22,18 @@ export const navItemsData = [
     name: "FAQ",
     url: "/faq",
   },
+  {
+    name: "Quizzes",
+    url: "/quizzes",
+  },
+  {
+    name: "Leaderboard",
+    url: "/leaderboard",
+  },
+  {
+    name: "Plans",
+    url: "/plans",
+  },
 ];
 
 type Props = {

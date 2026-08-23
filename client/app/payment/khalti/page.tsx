@@ -3,6 +3,7 @@
 import Loader from "@/app/components/Loader/Loader";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
 import { useCreateOrderMutation } from "@/redux/features/orders/ordersApi";
+import { useCreateSubscriptionMutation } from "@/redux/features/subscriptions/subscriptionsApi";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
@@ -13,6 +14,7 @@ const KhaltiPaymentCallbackPage = () => {
   const searchParams = useSearchParams();
   const { refetch } = useLoadUserQuery(undefined, {});
   const [createOrder] = useCreateOrderMutation();
+  const [createSubscription] = useCreateSubscriptionMutation();
   const [isProcessing, setIsProcessing] = useState(true);
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -23,8 +25,13 @@ const KhaltiPaymentCallbackPage = () => {
     searchParams?.get("txnId") ||
     searchParams?.get("tidx") ||
     "";
+  // subscription payments return with ?type=subscription
+  const isSubscription =
+    (searchParams?.get("type") || "").toLowerCase() === "subscription";
 
   const courseId = useMemo(() => {
+    if (isSubscription) return "";
+
     const fromPurchaseOrder = searchParams?.get("purchase_order_id") || "";
     if (fromPurchaseOrder) {
       return fromPurchaseOrder.split("-")[0];
@@ -37,12 +44,20 @@ const KhaltiPaymentCallbackPage = () => {
     return "";
   }, [searchParams]);
 
+  const planId = useMemo(() => {
+    if (!isSubscription) return "";
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("khalti_plan_id") || "";
+    }
+    return "";
+  }, [isSubscription]);
+
   useEffect(() => {
     let isMounted = true;
 
-    const completeOrder = async () => {
+    const completePayment = async () => {
       try {
-        if (!courseId || !pidx) {
+        if ((!isSubscription && !courseId) || (isSubscription && !planId) || !pidx) {
           toast.error("Payment data is incomplete. Please try again.");
           if (isMounted) {
             setIsProcessing(false);
@@ -58,19 +73,36 @@ const KhaltiPaymentCallbackPage = () => {
           return;
         }
 
-        await createOrder({
-          courseId,
-          payment_info: {
-            provider: "khalti",
-            pidx,
-            transaction_id: transactionId,
-          },
-        }).unwrap();
+        if (isSubscription) {
+          await createSubscription({
+            planId,
+            payment_info: {
+              provider: "khalti",
+              pidx,
+              transaction_id: transactionId,
+            },
+          }).unwrap();
 
-        await refetch();
+          await refetch();
 
-        if (typeof window !== "undefined") {
-          localStorage.removeItem("khalti_course_id");
+          if (typeof window !== "undefined") {
+            localStorage.removeItem("khalti_plan_id");
+          }
+        } else {
+          await createOrder({
+            courseId,
+            payment_info: {
+              provider: "khalti",
+              pidx,
+              transaction_id: transactionId,
+            },
+          }).unwrap();
+
+          await refetch();
+
+          if (typeof window !== "undefined") {
+            localStorage.removeItem("khalti_course_id");
+          }
         }
 
         if (isMounted) {
@@ -78,8 +110,14 @@ const KhaltiPaymentCallbackPage = () => {
           setIsProcessing(false);
         }
 
-        toast.success("Payment successful. Redirecting to your course...");
-        router.replace(`/course-access/${courseId}`);
+        toast.success(
+          isSubscription
+            ? "Subscription activated!"
+            : "Payment successful. Redirecting to your course...",
+        );
+        if (isMounted && !isSubscription) {
+          router.replace(`/course-access/${courseId}`);
+        }
       } catch (error: any) {
         const message =
           error?.data?.message ||
@@ -91,14 +129,17 @@ const KhaltiPaymentCallbackPage = () => {
       }
     };
 
-    completeOrder();
+    completePayment();
 
     return () => {
       isMounted = false;
     };
   }, [
     courseId,
+    planId,
+    isSubscription,
     createOrder,
+    createSubscription,
     paymentStatus,
     pidx,
     refetch,
@@ -122,9 +163,17 @@ const KhaltiPaymentCallbackPage = () => {
         </h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
           We couldn&apos;t verify this Khalti transaction automatically. You can
-          retry from the course page.
+          retry from the{" "}
+          {isSubscription ? "plans page" : "course page"}.
         </p>
-        {courseId ? (
+        {isSubscription ? (
+          <Link
+            href="/plans"
+            className="inline-block mt-4 rounded bg-red-500 px-4 py-2 text-white"
+          >
+            Back to plans
+          </Link>
+        ) : courseId ? (
           <Link
             href={`/course/${courseId}`}
             className="inline-block mt-4 rounded bg-red-500 px-4 py-2 text-white"

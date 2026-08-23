@@ -474,18 +474,32 @@ export const socialAuth = CatchAsyncError(
 interface IUpdateUserInfo {
   name?: string;
   email?: string;
+  examType?: string;
+  targetYear?: string;
 }
 
 export const updateUserInfo = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { name } = req.body as IUpdateUserInfo;
+      const { name, examType, targetYear } = req.body as IUpdateUserInfo;
 
       const userId = req.user?._id;
       const user = await userModel.findById(userId);
 
       if (name && user) {
         user.name = name;
+      }
+
+      if (typeof examType === "string" && user) {
+        user.examType = examType;
+      }
+
+      if (typeof targetYear === "string" && user) {
+        user.targetYear = targetYear;
+      }
+
+      if (!user) {
+        return next(new ErrorHandler("User not found", 404));
       }
 
       await user?.save();
@@ -532,6 +546,9 @@ export const updatePassword = CatchAsyncError(
       user.password = newPassword;
 
       await user.save();
+
+      // never echo the password hash back to the client
+      user.password = <any>undefined;
 
       await redis.set(req.user?._id, JSON.stringify(user));
 
@@ -586,6 +603,11 @@ export const updateProfilePicture = CatchAsyncError(
       }
 
       await user?.save();
+
+      // never echo the password hash back to the client
+      if (user) {
+        user.password = <any>undefined;
+      }
 
       await redis.set(userId, JSON.stringify(user));
 
