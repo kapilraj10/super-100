@@ -48,6 +48,12 @@ app.use(
   }),
 );
 // app.use(cors({ origin: process.env.ORIGIN, credentials: true, }))
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Super100 API is running"
+  });
+});
 
 // api requests limit
 const limiter = rateLimit({
