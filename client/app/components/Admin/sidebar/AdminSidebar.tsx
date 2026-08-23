@@ -14,6 +14,8 @@ import {
   GroupsIcon,
   OndemandVideoIcon,
   VideoCallIcon,
+  QrCode2Icon,
+  PaidIcon,
   WebIcon,
   QuizIcon,
   WysiwygIcon,
@@ -223,6 +225,20 @@ const Sidebar = () => {
               title="Live Classes"
               to="/admin/live-classes"
               icon={<VideoCallIcon />}
+              selected={selected}
+              setSelected={setSelected}
+            />
+            <Item
+              title="Payment QR"
+              to="/admin/payment-qr"
+              icon={<QrCode2Icon />}
+              selected={selected}
+              setSelected={setSelected}
+            />
+            <Item
+              title="Payments"
+              to="/admin/payments"
+              icon={<PaidIcon />}
               selected={selected}
               setSelected={setSelected}
             />

@@ -1,25 +1,20 @@
 import { EmptyState, ErrorState, LoadingView } from "@components/common/states";
 import ScreenHeader from "@components/common/screen.header";
 import { Colors } from "@constants/Colors";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import * as WebBrowser from "expo-web-browser";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import {
-  activateSubscription,
   fetchPlans,
   fetchSubscription,
-  initiateSubscriptionPayment,
   Plan,
   SubscriptionStatus,
 } from "@utils/api";
@@ -33,12 +28,9 @@ export default function SubscriptionScreen() {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [payingPlanId, setPayingPlanId] = useState<string | null>(null);
-  const [verifying, setVerifying] = useState(false);
-  // pending payment kept in a ref so the confirm step can find it later
-  const pendingPayment = useRef<{ planId: string; pidx: string } | null>(null);
 
   const load = useCallback(async () => {
+    setLoading(true);
     setError(null);
     try {
       const [planData, subData] = await Promise.all([
@@ -56,66 +48,14 @@ export default function SubscriptionScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const handlePay = async (plan: Plan) => {
-    if (payingPlanId || verifying) return;
-    setPayingPlanId(plan._id);
-    try {
-      const { pidx, paymentUrl } = await initiateSubscriptionPayment(plan._id);
-      if (!paymentUrl) {
-        throw new Error("Payment could not be started. Please try again.");
-      }
-      if (pidx) {
-        pendingPayment.current = { planId: plan._id, pidx };
-      }
-
-      await WebBrowser.openBrowserAsync(paymentUrl, {
-        presentationStyle: WebBrowser.WebBrowserPresentationStyle.FORM_SHEET,
-      });
-
-      // user closed the browser — ask for confirmation before verifying
-      if (!pendingPayment.current) {
-        Alert.alert(
-          "Payment",
-          "Did you complete the payment?",
-          [
-            { text: "Cancel", style: "cancel" },
-            { text: "Yes, verify", onPress: () => void handleVerify() },
-          ],
-        );
-      }
-    } catch (err) {
-      Alert.alert(
-        "Payment Failed",
-        err instanceof Error ? err.message : "Something went wrong.",
-      );
-    } finally {
-      setPayingPlanId(null);
-    }
-  };
-
-  const handleVerify = async () => {
-    if (!pendingPayment.current) return;
-    setVerifying(true);
-    try {
-      const result = await activateSubscription(pendingPayment.current);
-      pendingPayment.current = null;
-      await load();
-      Alert.alert("Success 🎉", result.message);
-    } catch (err) {
-      Alert.alert(
-        "Verification Failed",
-        err instanceof Error
-          ? err.message
-          : "We could not verify your payment yet. Please try again shortly.",
-      );
-    } finally {
-      setVerifying(false);
-    }
-  };
+  // reload whenever the screen gains focus so a freshly-approved
+  // QR payment reflects immediately when the user comes back
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+      return undefined;
+    }, [load])
+  );
 
   if (loading) {
     return (
@@ -236,32 +176,32 @@ export default function SubscriptionScreen() {
                   ) : null}
 
                   <Pressable
-                    onPress={() => void handlePay(plan)}
-                    disabled={Boolean(isCurrent) || Boolean(payingPlanId)}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/(routes)/pay/[id]",
+                        params: { id: plan._id, type: "plan" },
+                      })
+                    }
+                    disabled={Boolean(isCurrent)}
                     style={[
                       styles.payButton,
-                      (isCurrent || payingPlanId !== null) &&
-                        styles.payButtonDisabled,
+                      isCurrent && styles.payButtonDisabled,
                     ]}
                   >
-                    {payingPlanId === plan._id ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.payLabel}>
-                        {isCurrent
-                          ? "Current Plan ✓"
-                          : `Pay with Khalti · ₹${plan.price}`}
-                      </Text>
-                    )}
+                    <Text style={styles.payLabel}>
+                      {isCurrent
+                        ? "Current Plan ✓"
+                        : `Pay via QR · ₹${plan.price}`}
+                    </Text>
                   </Pressable>
                 </View>
               );
             })}
 
             <Text style={styles.disclaimer}>
-              Payments are processed securely via Khalti. After completing the
-              payment in the browser, return here and confirm to activate your
-              subscription.
+              Scan the QR with your banking app, submit your transaction code
+              and a screenshot of the payment — your subscription activates as
+              soon as an admin verifies it.
             </Text>
           </>
         )}

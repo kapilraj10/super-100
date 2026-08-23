@@ -4,7 +4,6 @@ import PrimaryButton from "@components/onboarding/PrimaryButton";
 import { Colors } from "@constants/Colors";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -58,19 +57,15 @@ export default function CourseDetailsScreen() {
   const isFree = Number(course.price) === 0;
   // the public detail endpoint does not reveal enrollment; content access is
   // enforced server-side — we optimistically let logged-in users try to open
-  // free courses and show purchase info for paid ones
-  const ctaLabel = isFree ? "Start Learning" : "Enroll to Unlock";
+  // free courses and route paid ones to the QR payment flow
+  const ctaLabel = isFree ? "Start Learning" : "Pay & Enroll";
 
   const handleCta = () => {
     if (isFree) {
       router.push(`/(routes)/course-player/${course._id}`);
       return;
     }
-    Alert.alert(
-      "Paid course",
-      "Purchases are handled on our website. This course unlocks on mobile right after you buy it there.",
-      [{ text: "OK" }],
-    );
+    router.push(`/(routes)/pay/${course._id}`);
   };
 
   return (

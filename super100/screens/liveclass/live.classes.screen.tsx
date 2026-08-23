@@ -10,9 +10,35 @@ import {
   Text,
   View,
 } from "react-native";
-import * as Linking from "expo-linking";
+import { WebView } from "react-native-webview";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAuth } from "@hooks/useAuth";
 
 import { fetchLiveClasses, LiveClass } from "@utils/api";
+
+// Google blocks OAuth in WebViews that identify as WebView — presenting a
+// standard Chrome UA lets the in-meeting Google sign-in work
+const BROWSER_USER_AGENT =
+  "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+
+/** pre-identify the participant and strip any app-redirect fragments */
+function buildJoinUrl(url: string, displayName?: string): string {
+  const base = url.split("#")[0];
+  if (!displayName) return base;
+  return `${base}#userInfo.displayName=${encodeURIComponent(displayName)}`;
+}
+
+/** keep external-app handoffs (intent:// org.jitsi.meet etc.) inside our webview */
+function shouldLoadInApp(requestUrl: string): boolean {
+  const blocked = [
+    "intent://",
+    "mailto:",
+    "tel:",
+    "market://",
+    "org.jitsi.meet://",
+  ];
+  return !blocked.some((scheme) => requestUrl.startsWith(scheme));
+}
 
 function formatWhen(iso: string): string {
   const date = new Date(iso);
@@ -26,10 +52,13 @@ function formatWhen(iso: string): string {
 }
 
 export default function LiveClassesScreen() {
+  const { user } = useAuth();
   const [classes, setClasses] = useState<LiveClass[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [activeClass, setActiveClass] = useState<LiveClass | null>(null);
+  const insets = useSafeAreaInsets();
 
   const load = useCallback(async () => {
     setError(null);
@@ -54,6 +83,47 @@ export default function LiveClassesScreen() {
 
   if (error) {
     return <ErrorState message={error} onRetry={() => void load()} />;
+  }
+
+  // full-screen in-app meeting view
+  if (activeClass?.joinUrl) {
+    return (
+      <View style={styles.meetingScreen}>
+        <View style={[styles.meetingBar, { paddingTop: insets.top + 8 }]}>
+          <Text style={styles.meetingTitle} numberOfLines={1}>
+            {activeClass.title}
+          </Text>
+          <Pressable
+            style={styles.leaveButton}
+            onPress={() => setActiveClass(null)}
+          >
+            <Text style={styles.leaveText}>Leave</Text>
+          </Pressable>
+        </View>
+        <WebView
+          source={{
+            uri: buildJoinUrl(activeClass.joinUrl, user?.name),
+          }}
+          userAgent={BROWSER_USER_AGENT}
+          onShouldStartLoadWithRequest={(request) =>
+            shouldLoadInApp(request.url)
+          }
+          style={styles.webview}
+          allowsInlineMediaPlayback
+          mediaPlaybackRequiresUserAction={false}
+          javaScriptEnabled
+          domStorageEnabled
+          sharedCookiesEnabled
+          thirdPartyCookiesEnabled
+          startInLoadingState
+          renderLoading={() => (
+            <View style={styles.webviewLoading}>
+              <Text style={styles.webviewLoadingText}>Connecting…</Text>
+            </View>
+          )}
+        />
+      </View>
+    );
   }
 
   return (
@@ -121,9 +191,7 @@ export default function LiveClassesScreen() {
                     (!upcoming && !isLive) && styles.joinButtonMuted,
                     pressed && styles.joinPressed,
                   ]}
-                  onPress={() =>
-                    item.joinUrl && Linking.openURL(item.joinUrl)
-                  }
+                  onPress={() => setActiveClass(item)}
                 >
                   <Text style={styles.joinText}>
                     {isLive ? "Join Live" : "Join Class"}
@@ -142,6 +210,54 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.softBackground,
+  },
+  meetingScreen: {
+    flex: 1,
+    backgroundColor: "#000000",
+  },
+  meetingBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    backgroundColor: Colors.background,
+  },
+  meetingTitle: {
+    flex: 1,
+    marginRight: 10,
+    fontFamily: "Raleway_700Bold",
+    fontSize: 15,
+    color: Colors.textPrimary,
+  },
+  leaveButton: {
+    backgroundColor: "#DC2626",
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  leaveText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13,
+    color: "#FFFFFF",
+  },
+  webview: {
+    flex: 1,
+  },
+  webviewLoading: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#000000",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  webviewLoadingText: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 14,
+    color: "#FFFFFF",
   },
   card: {
     backgroundColor: Colors.background,

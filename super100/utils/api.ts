@@ -875,3 +875,138 @@ export async function fetchLiveClasses(): Promise<LiveClass[]> {
   const data = await request("/get-live-classes");
   return (data as LiveClassesEnvelope).liveClasses ?? [];
 }
+
+// ---------------------------------------------------------------------------
+// Payments (QR + admin verification)
+// ---------------------------------------------------------------------------
+
+export interface PaymentMethodInfo {
+  _id: string;
+  name: string;
+  accountName?: string;
+  accountNumber?: string;
+  instructions?: string;
+  qrImage?: { public_id?: string; url?: string };
+  isActive: boolean;
+}
+
+export type PaymentRecordStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface PaymentRecord {
+  _id: string;
+  courseId: string;
+  amount: number;
+  transactionCode: string;
+  status: PaymentRecordStatus;
+  rejectionReason?: string;
+  proof?: { public_id?: string; url?: string };
+  createdAt: string;
+  courseName?: string;
+  methodName?: string;
+}
+
+export type CoursePaymentStatus = "OWNED" | "PENDING" | "REJECTED" | "AVAILABLE";
+
+interface PaymentMethodsEnvelope extends ApiEnvelope {
+  paymentMethods?: PaymentMethodInfo[];
+}
+
+export async function fetchPaymentMethods(): Promise<PaymentMethodInfo[]> {
+  const data = await request("/get-payment-methods");
+  return (data as PaymentMethodsEnvelope).paymentMethods ?? [];
+}
+
+export async function submitPayment(payload: {
+  courseId?: string;
+  planId?: string;
+  methodId: string;
+  amount: number;
+  transactionCode: string;
+  proofBase64: string;
+}): Promise<string> {
+  const data = await request("/submit-payment", {
+    method: "POST",
+    body: {
+      type: payload.planId ? "PLAN" : "COURSE",
+      ...(payload.planId
+        ? { planId: payload.planId }
+        : { courseId: payload.courseId }),
+      methodId: payload.methodId,
+      amount: payload.amount,
+      transactionCode: payload.transactionCode,
+      proof: payload.proofBase64,
+    },
+    auth: true,
+  });
+  return (data as ApiEnvelope).message ?? "Payment submitted";
+}
+
+/** kept for compatibility — submits a course payment */
+export async function submitCoursePayment(payload: {
+  courseId: string;
+  methodId: string;
+  amount: number;
+  transactionCode: string;
+  proofBase64: string;
+}): Promise<string> {
+  return submitPayment({
+    courseId: payload.courseId,
+    methodId: payload.methodId,
+    amount: payload.amount,
+    transactionCode: payload.transactionCode,
+    proofBase64: payload.proofBase64,
+  });
+}
+
+interface PaymentsListEnvelope extends ApiEnvelope {
+  payments?: PaymentRecord[];
+}
+
+export async function fetchMyPayments(): Promise<PaymentRecord[]> {
+  const data = await request("/my-payments", { auth: true });
+  return (data as PaymentsListEnvelope).payments ?? [];
+}
+
+interface CoursePaymentStatusEnvelope extends ApiEnvelope {
+  status?: CoursePaymentStatus;
+  coursePrice?: number;
+  rejectionReason?: string;
+}
+
+export async function fetchCoursePaymentStatus(
+  courseId: string
+): Promise<{ status: CoursePaymentStatus; price?: number; rejectionReason?: string }> {
+  const data = await request(`/payment-status/${courseId}`, { auth: true });
+  const envelope = data as CoursePaymentStatusEnvelope;
+  if (!envelope.status) throw new ApiError("Could not load payment status.", 500);
+  return {
+    status: envelope.status,
+    price: envelope.coursePrice,
+    rejectionReason: envelope.rejectionReason,
+  };
+}
+
+interface PlanPaymentStatusEnvelope extends ApiEnvelope {
+  status?: CoursePaymentStatus;
+  planPrice?: number;
+  hasActiveSubscription?: boolean;
+  activePlanName?: string;
+  rejectionReason?: string;
+}
+
+export async function fetchPlanPaymentStatus(
+  planId: string
+): Promise<{
+  status: CoursePaymentStatus;
+  price?: number;
+  rejectionReason?: string;
+}> {
+  const data = await request(`/payment-status-plan/${planId}`, { auth: true });
+  const envelope = data as PlanPaymentStatusEnvelope;
+  if (!envelope.status) throw new ApiError("Could not load payment status.", 500);
+  return {
+    status: envelope.status,
+    price: envelope.planPrice,
+    rejectionReason: envelope.rejectionReason,
+  };
+}
