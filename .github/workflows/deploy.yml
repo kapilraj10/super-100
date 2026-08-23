@@ -1,0 +1,29 @@
+name: Deploy Super100
+
+on:
+  push:
+    branches:
+      - development
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            cd ~/apps/Elearning
+
+            git fetch origin
+            git checkout development
+            git reset --hard origin/development
+
+            docker compose down
+            docker compose up -d --build
+
+            docker image prune -f
