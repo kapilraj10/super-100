@@ -4,7 +4,7 @@ export interface INotification extends Document{
    title: string;
    message: string;
    status: string;
-   userId: string;
+   userId?: string;
 }
 
 const notificationSchema = new Schema<INotification>({
@@ -20,6 +20,13 @@ const notificationSchema = new Schema<INotification>({
         type: String,
         required: true,
         default: "unread"
+    },
+    // when set, the notification belongs to a specific user;
+    // notifications without a userId are internal/admin records
+    userId:{
+        type: String,
+        default: null,
+        index: true,
     }
 },{timestamps: true});
 

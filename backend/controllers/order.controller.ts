@@ -10,27 +10,11 @@ import sendMail from "../utils/sendMail";
 import NotificationModel from "../models/notification.Model";
 import { getAllOrdersService, newOrder } from "../services/order.service";
 import { redis } from "../utils/redis";
-import axios from "axios";
+import {
+  initiateKhaltiPayment as initiateKhalti,
+  lookupKhaltiPayment,
+} from "../services/payment.service";
 require("dotenv").config();
-
-const khaltiBaseUrl = process.env.KHALTI_BASE_URL || "https://dev.khalti.com/api/v2";
-
-const getKhaltiAuthHeaders = () => ({
-  Authorization: `Key ${process.env.KHALTI_SECRET_KEY}`,
-  "Content-Type": "application/json",
-});
-
-const lookupKhaltiPayment = async (pidx: string) => {
-  const response = await axios.post(
-    `${khaltiBaseUrl}/epayment/lookup/`,
-    { pidx },
-    {
-      headers: getKhaltiAuthHeaders(),
-    }
-  );
-
-  return response.data;
-};
 
 // create order
 export const createOrder = CatchAsyncError(
@@ -208,34 +192,19 @@ export const initiateKhaltiPayment = CatchAsyncError(
 
       const purchaseOrderId = `${course._id}-${user._id}-${Date.now()}`;
 
-      const response = await axios.post(
-        `${khaltiBaseUrl}/epayment/initiate/`,
-        {
-          return_url:
-            process.env.KHALTI_RETURN_URL ||
-            `${process.env.ORIGIN || "http://localhost:3000"}/payment/khalti`,
-          website_url:
-            process.env.KHALTI_WEBSITE_URL ||
-            process.env.ORIGIN ||
-            "http://localhost:3000",
-          amount,
-          purchase_order_id: purchaseOrderId,
-          purchase_order_name: course.name,
-          customer_info: {
-            name: user.name,
-            email: user.email,
-            phone: "9800000001",
-          },
-          merchant_name: "LMS",
-          merchant_extra: JSON.stringify({
-            userId: user._id,
-            courseId: course._id,
-          }),
+      const response = await initiateKhalti({
+        amount,
+        purchaseOrderId,
+        purchaseOrderName: course.name,
+        customerInfo: {
+          name: user.name,
+          email: user.email,
         },
-        {
-          headers: getKhaltiAuthHeaders(),
-        }
-      );
+        merchantExtra: {
+          userId: user._id,
+          courseId: course._id,
+        },
+      });
 
       res.status(201).json({
         success: true,

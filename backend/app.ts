@@ -9,8 +9,14 @@ import userRouter from "./routes/user.route";
 import courseRouter from "./routes/course.route";
 import orderRouter from "./routes/order.route";
 import notificationRouter from "./routes/notification.route";
+import myNotificationRouter from "./routes/notificationUser.route";
 import analyticsRouter from "./routes/analytics.route";
 import layoutRouter from "./routes/layout.route";
+import quizRouter from "./routes/quiz.route";
+import attemptRouter from "./routes/attempt.route";
+import dashboardRouter from "./routes/dashboard.route";
+import leaderboardRouter from "./routes/leaderboard.route";
+import subscriptionRouter from "./routes/subscription.route";
 import { rateLimit } from "express-rate-limit";
 import connectDB from "./utils/db";
 import { initSocketServer } from "./socketServer";
@@ -58,7 +64,7 @@ app.get("/", (_req, res) => {
 // api requests limit
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: 300,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   handler: (req: Request, res: Response) => {
@@ -69,13 +75,22 @@ const limiter = rateLimit({
   },
 });
 
+// apply the limiter BEFORE routes so it actually protects them
+app.use(limiter);
+
 // routes
 app.use(
   "/api/v1",
   userRouter,
   orderRouter,
   courseRouter,
+  quizRouter,
+  attemptRouter,
+  dashboardRouter,
+  leaderboardRouter,
+  subscriptionRouter,
   notificationRouter,
+  myNotificationRouter,
   analyticsRouter,
   layoutRouter,
 );
@@ -100,7 +115,6 @@ app.all("*", (req: Request, res: Response, next: NextFunction) => {
 });
 
 // middleware calls
-app.use(limiter);
 app.use(ErrorMiddleware);
 
 // Add error handling middleware for express

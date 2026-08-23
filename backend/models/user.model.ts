@@ -16,6 +16,8 @@ export interface IUser extends Document {
   role: string;
   isVerified: boolean;
   courses: Array<{ courseId: string }>;
+  examType?: string;
+  targetYear?: string;
   comparePassword: (password: string) => Promise<boolean>;
   SignAccessToken: () => string;
   SignRefreshToken: () => string;
@@ -60,6 +62,14 @@ const userSchema: Schema<IUser> = new mongoose.Schema(
         courseId: String,
       },
     ],
+    examType: {
+      type: String,
+      default: "",
+    },
+    targetYear: {
+      type: String,
+      default: "",
+    },
   },
   { timestamps: true }
 );

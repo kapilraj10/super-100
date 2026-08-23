@@ -1,0 +1,114 @@
+import mongoose, { Document, Model, Schema } from "mongoose";
+
+export interface IQuizQuestion {
+  questionText: string;
+  options: string[];
+  correctIndex: number;
+  explanation?: string;
+  marks: number;
+}
+
+export interface IQuiz extends Document {
+  title: string;
+  description: string;
+  category: string;
+  examType: string;
+  difficulty: string;
+  durationMinutes: number;
+  questions: IQuizQuestion[];
+  isPremium: boolean;
+  isActive: boolean;
+  totalMarks: number;
+  questionCount: number;
+}
+
+const questionSchema = new Schema<IQuizQuestion>(
+  {
+    questionText: {
+      type: String,
+      required: [true, "Question text is required"],
+    },
+    options: {
+      type: [String],
+      required: [true, "Options are required"],
+      validate: {
+        validator: (options: string[]) => options.length >= 2,
+        message: "A question must have at least 2 options",
+      },
+    },
+    correctIndex: {
+      type: Number,
+      required: [true, "Correct option index is required"],
+      min: 0,
+    },
+    explanation: {
+      type: String,
+      default: "",
+    },
+    marks: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
+  },
+  { _id: false }
+);
+
+const quizSchema = new Schema<IQuiz>(
+  {
+    title: {
+      type: String,
+      required: [true, "Please enter quiz title"],
+    },
+    description: {
+      type: String,
+      required: [true, "Please enter quiz description"],
+    },
+    category: {
+      type: String,
+      required: [true, "Please enter quiz category"],
+    },
+    examType: {
+      type: String,
+      default: "CEE",
+    },
+    difficulty: {
+      type: String,
+      enum: ["easy", "medium", "hard"],
+      default: "medium",
+    },
+    durationMinutes: {
+      type: Number,
+      default: 15,
+      min: 1,
+    },
+    questions: {
+      type: [questionSchema],
+      validate: {
+        validator: (questions: IQuizQuestion[]) => questions.length > 0,
+        message: "A quiz must have at least one question",
+      },
+    },
+    isPremium: {
+      type: Boolean,
+      default: false,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
+);
+
+quizSchema.virtual("totalMarks").get(function (this: IQuiz) {
+  return this.questions.reduce((sum, q) => sum + (q.marks || 0), 0);
+});
+
+quizSchema.virtual("questionCount").get(function (this: IQuiz) {
+  return this.questions.length;
+});
+
+const QuizModel: Model<IQuiz> = mongoose.model("Quiz", quizSchema);
+
+export default QuizModel;

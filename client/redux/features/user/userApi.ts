@@ -53,6 +53,34 @@ export const userApi = apiSlice.injectEndpoints({
         credentials: "include" as const,
       }),
     }),
+    getMyNotifications: builder.query({
+      query: () => ({
+        url: "get-my-notifications",
+        method: "GET",
+        credentials: "include" as const,
+      }),
+    }),
+    updateUserNotificationStatus: builder.mutation({
+      query: (id) => ({
+        url: `update-my-notification/${id}`,
+        method: "PUT",
+        credentials: "include" as const,
+      }),
+    }),
+    markAllNotificationsRead: builder.mutation({
+      query: () => ({
+        url: "mark-all-notifications-read",
+        method: "PUT",
+        credentials: "include" as const,
+      }),
+    }),
+    deleteUserNotification: builder.mutation({
+      query: (id) => ({
+        url: `delete-my-notification/${id}`,
+        method: "DELETE",
+        credentials: "include" as const,
+      }),
+    }),
   }),
 });
 
@@ -62,5 +90,9 @@ export const {
   useUpdatePasswordMutation,
   useGetAllUsersQuery,
   useUpdateUserRoleMutation,
-  useDeleteUserMutation
+  useDeleteUserMutation,
+  useGetMyNotificationsQuery,
+  useUpdateUserNotificationStatusMutation,
+  useMarkAllNotificationsReadMutation,
+  useDeleteUserNotificationMutation
 } = userApi;
