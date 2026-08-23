@@ -851,3 +851,27 @@ export async function saveLectureProgress(
   });
   return (data as ProgressEnvelope).progress;
 }
+
+// ---------------------------------------------------------------------------
+// Live classes (Jitsi Meet)
+// ---------------------------------------------------------------------------
+
+export interface LiveClass {
+  _id: string;
+  title: string;
+  description?: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  joinUrl?: string;
+  status: "scheduled" | "live" | "completed" | "cancelled";
+}
+
+interface LiveClassesEnvelope {
+  success: boolean;
+  liveClasses?: LiveClass[];
+}
+
+export async function fetchLiveClasses(): Promise<LiveClass[]> {
+  const data = await request("/get-live-classes");
+  return (data as LiveClassesEnvelope).liveClasses ?? [];
+}
