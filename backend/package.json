@@ -1,7 +1,7 @@
 {
   "name": "server",
   "version": "1.0.0",
-  "description": "",
+  "description": "Super100 LMS Backend API",
   "type": "commonjs",
   "main": "build/server.js",
   "engines": {
@@ -9,20 +9,12 @@
   },
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only server.ts",
-    "start": "node build/server.js",
-    "build": "tsc"
+    "build": "tsc",
+    "start": "node build/server.js"
   },
   "author": "EC & SPM Project",
   "license": "ISC",
   "dependencies": {
-    "@types/bcryptjs": "^2.4.2",
-    "@types/cookie-parser": "^1.4.3",
-    "@types/cors": "^2.8.13",
-    "@types/express": "^4.17.17",
-    "@types/jsonwebtoken": "^9.0.2",
-    "@types/node": "^20.4.0",
-    "@types/socket.io": "^3.0.2",
-    "@types/validator": "^13.7.17",
     "axios": "^1.4.0",
     "bcryptjs": "^2.4.3",
     "cloudinary": "^1.39.0",
@@ -42,8 +34,16 @@
     "typescript": "^5.1.6"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.2",
+    "@types/cookie-parser": "^1.4.3",
+    "@types/cors": "^2.8.13",
     "@types/ejs": "^3.1.2",
+    "@types/express": "^4.17.17",
+    "@types/jsonwebtoken": "^9.0.2",
+    "@types/node": "^20.4.0",
     "@types/node-cron": "^3.0.8",
-    "@types/nodemailer": "^6.4.9"
+    "@types/nodemailer": "^6.4.9",
+    "@types/socket.io": "^3.0.2",
+    "@types/validator": "^13.7.17"
   }
 }
