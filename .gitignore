@@ -56,3 +56,13 @@ expo-env.d.ts
 # @end expo-cli
 
 .env
+/*
+!/Mobile-App/
+!/Mobile-App/**
+!/client/
+!/client/**
+!/backend/
+!/backend/**
+!/super100/
+!/super100/**
+!.gitignore
