@@ -12,6 +12,7 @@ import notificationRouter from "./routes/notification.route";
 import myNotificationRouter from "./routes/notificationUser.route";
 import analyticsRouter from "./routes/analytics.route";
 import layoutRouter from "./routes/layout.route";
+import liveClassRouter from "./routes/liveclass.route";
 import quizRouter from "./routes/quiz.route";
 import attemptRouter from "./routes/attempt.route";
 import dashboardRouter from "./routes/dashboard.route";
@@ -93,6 +94,7 @@ app.use(
   myNotificationRouter,
   analyticsRouter,
   layoutRouter,
+  liveClassRouter,
 );
 
 // testing api

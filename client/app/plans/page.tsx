@@ -59,7 +59,7 @@ const PlansPage: FC<Props> = (props) => {
         <Header
           open={open}
           setOpen={setOpen}
-          activeItem={7}
+          activeItem={8}
           setRoute={setRoute}
           route={route}
         />
