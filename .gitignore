@@ -1,0 +1,59 @@
+# ===== Dependencies =====
+node_modules/
+**/node_modules/
+.pnp
+.pnp.js
+
+# ===== Environment / Secrets (NEVER PUSH) =====
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# ===== Builds / Output =====
+build/
+dist/
+out/
+*.tsbuildinfo
+web-build/
+
+# ===== Expo / React Native =====
+.expo/
+.expo-shared/
+ios/Pods/
+android/.gradle/
+android/app/build/
+android/build/
+*.apk
+*.aab
+*.ipa
+*.keystore
+!debug.keystore
+
+# ===== Next.js =====
+.next/
+out/
+
+# ===== Logs =====
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# ===== Testing / Coverage =====
+coverage/
+
+# ===== IDE / Editor =====
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ===== Misc =====
+*.local
+.eslintcache

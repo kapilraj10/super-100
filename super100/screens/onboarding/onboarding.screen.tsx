@@ -1,0 +1,283 @@
+import OptionSelector from "@components/onboarding/OptionSelector";
+import OnboardingSlide from "@components/onboarding/OnboardingSlide";
+import PaginationDots from "@components/onboarding/PaginationDots";
+import PrimaryButton from "@components/onboarding/PrimaryButton";
+import { Colors } from "@constants/Colors";
+import {
+  EXAM_TYPES,
+  ONBOARDING_SLIDES,
+  TARGET_YEARS,
+  type OnboardingSlideData,
+} from "@screens/onboarding/onboarding.data";
+import { completeOnboarding } from "@utils/storage";
+import React, { useCallback, useRef, useState } from "react";
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type ListRenderItemInfo,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from "react-native-reanimated";
+
+export default function OnBoarding() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width: itemWidth } = useWindowDimensions();
+
+  const listRef = useRef<FlatList<OnboardingSlideData>>(null);
+  const scrollX = useSharedValue(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [examType, setExamType] = useState<string | null>(null);
+  const [targetYear, setTargetYear] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState(false);
+
+  const total = ONBOARDING_SLIDES.length;
+  const isLast = activeIndex === total - 1;
+  const canFinish = examType !== null && targetYear !== null;
+
+  const handleScroll = useAnimatedScrollHandler((event) => {
+    scrollX.value = event.contentOffset.x;
+  });
+
+  const scrollToIndex = useCallback((index: number) => {
+    listRef.current?.scrollToIndex({ index, animated: true });
+  }, []);
+
+  const handleFinish = useCallback(async () => {
+    if (!canFinish || finishing) return;
+    setFinishing(true);
+    try {
+      await completeOnboarding({ examType: examType!, targetYear: targetYear! });
+      router.replace("/login");
+    } catch {
+      setFinishing(false);
+    }
+  }, [canFinish, examType, finishing, router, targetYear]);
+
+  const handleNext = useCallback(() => {
+    if (isLast) {
+      void handleFinish();
+    } else {
+      scrollToIndex(activeIndex + 1);
+    }
+  }, [activeIndex, handleFinish, isLast, scrollToIndex]);
+
+  const renderItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<OnboardingSlideData>) => (
+      <View style={{ width: itemWidth }}>
+        <OnboardingSlide
+          slide={item}
+          index={index}
+          scrollX={scrollX}
+          itemWidth={itemWidth}
+        >
+          {item.kind === "personalize" ? (
+            <View style={styles.personalize}>
+              <OptionSelector
+                label="What are you preparing for?"
+                options={EXAM_TYPES}
+                value={examType}
+                onChange={setExamType}
+              />
+              <OptionSelector
+                label="What is your target exam year?"
+                options={TARGET_YEARS}
+                value={targetYear}
+                onChange={setTargetYear}
+              />
+            </View>
+          ) : item.features && item.features.length > 0 ? (
+            <View style={styles.features}>
+              {item.features.map((feature) => (
+                <FeatureRow
+                  key={feature.label}
+                  emoji={feature.emoji}
+                  label={feature.label}
+                />
+              ))}
+            </View>
+          ) : null}
+        </OnboardingSlide>
+      </View>
+    ),
+    [examType, itemWidth, scrollX, targetYear],
+  );
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={styles.topBar}>
+        <View style={styles.stepPill}>
+          <Text style={styles.stepText}>
+            Step {activeIndex + 1} of {total}
+          </Text>
+        </View>
+      </View>
+
+      <Animated.FlatList
+        ref={listRef}
+        data={ONBOARDING_SLIDES}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        horizontal
+        pagingEnabled
+        bounces={false}
+        showsHorizontalScrollIndicator={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+        getItemLayout={(_, index) => ({
+          length: itemWidth,
+          offset: itemWidth * index,
+          index,
+        })}
+        onMomentumScrollEnd={(event) =>
+          setActiveIndex(
+            Math.round(event.nativeEvent.contentOffset.x / itemWidth),
+          )
+        }
+      />
+
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+        <PaginationDots count={total} scrollX={scrollX} itemWidth={itemWidth} />
+        <View style={styles.controls}>
+          {activeIndex > 0 ? (
+            <Pressable
+              onPress={() => scrollToIndex(activeIndex - 1)}
+              style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.6 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Previous slide"
+            >
+              <Text style={styles.backIcon}>‹</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.backSpacer} />
+          )}
+          <View style={styles.ctaWrapper}>
+            <PrimaryButton
+              label={ONBOARDING_SLIDES[activeIndex].ctaLabel}
+              onPress={handleNext}
+              disabled={isLast && !canFinish}
+            />
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function FeatureRow({ emoji, label }: { emoji: string; label: string }) {
+  return (
+    <View style={styles.featureRow}>
+      <View style={styles.featureEmojiWrap}>
+        <Text allowFontScaling={false} style={styles.featureEmoji}>
+          {emoji}
+        </Text>
+      </View>
+      <Text style={styles.featureLabel}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 24,
+    paddingTop: 10,
+    minHeight: 48,
+  },
+  stepPill: {
+    backgroundColor: Colors.softBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    alignSelf: "flex-start",
+  },
+  stepText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 12,
+    color: Colors.primaryDark,
+  },
+  personalize: {
+    width: "100%",
+    gap: 22,
+    marginTop: 26,
+  },
+  features: {
+    width: "100%",
+    gap: 12,
+    marginTop: 28,
+  },
+  featureRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    backgroundColor: Colors.chipBackground,
+    borderColor: Colors.border,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  featureEmojiWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: "#E3EFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  featureEmoji: {
+    fontSize: 19,
+  },
+  featureLabel: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 14.5,
+    color: Colors.textPrimary,
+    flexShrink: 1,
+  },
+  footer: {
+    paddingHorizontal: 24,
+    gap: 20,
+  },
+  controls: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  backButton: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  backIcon: {
+    fontSize: 30,
+    lineHeight: 34,
+    color: Colors.textPrimary,
+    marginTop: -2,
+  },
+  backSpacer: {
+    width: 0,
+  },
+  ctaWrapper: {
+    flex: 1,
+  },
+});
