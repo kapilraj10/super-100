@@ -1,5 +1,6 @@
 import {
   Nunito_400Regular,
+  Nunito_600SemiBold,
   Nunito_700Bold,
 } from "@expo-google-fonts/nunito";
 import { Raleway_700Bold, useFonts } from "@expo-google-fonts/raleway";
@@ -18,6 +19,7 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Raleway_700Bold,
     Nunito_400Regular,
+    Nunito_600SemiBold,
     Nunito_700Bold,
   });
 

@@ -18,6 +18,8 @@ export interface AuthUser {
     url: string;
   };
   role: string;
+  examType?: string;
+  targetYear?: string;
 }
 
 export interface AuthTokens {
@@ -234,4 +236,495 @@ export async function logoutUser(): Promise<void> {
   } finally {
     await clearAuthSession();
   }
+}
+
+// ---------------------------------------------------------------------------
+// Domain types
+// ---------------------------------------------------------------------------
+
+export interface QuizSummary {
+  _id: string;
+  title: string;
+  description: string;
+  category: string;
+  examType: string;
+  difficulty: "easy" | "medium" | "hard";
+  durationMinutes: number;
+  isPremium: boolean;
+  isActive: boolean;
+  totalMarks?: number;
+  questionCount?: number;
+  createdAt?: string;
+}
+
+export interface QuizQuestion {
+  questionText: string;
+  options: string[];
+  marks: number;
+}
+
+export interface QuizDetail extends QuizSummary {
+  questions: QuizQuestion[];
+}
+
+export interface AttemptAnswerPayload {
+  questionIndex: number;
+  selectedIndex: number | null;
+}
+
+export interface AttemptStartInfo {
+  attemptId: string;
+  startedAt: string;
+}
+
+export interface AttemptQuizPayload {
+  _id: string;
+  title: string;
+  durationMinutes: number;
+  questionCount: number;
+  questions: QuizQuestion[];
+}
+
+export interface QuizResultSummary {
+  _id: string;
+  quizId: string;
+  quizTitle: string;
+  score: number;
+  totalMarks: number;
+  percentage: number;
+  correctCount: number;
+  wrongCount: number;
+  skippedCount: number;
+  timeTaken: number;
+  submittedAt?: string;
+}
+
+export interface ReviewQuestion {
+  questionIndex: number;
+  questionText: string;
+  options: string[];
+  selectedIndex: number | null;
+  correctIndex: number;
+  explanation: string;
+  isCorrect: boolean;
+}
+
+export interface AttemptDetail {
+  _id: string;
+  userId?: string;
+  status: "in-progress" | "completed";
+  score: number;
+  totalMarks: number;
+  percentage: number;
+  correctCount: number;
+  wrongCount: number;
+  skippedCount: number;
+  timeTaken: number;
+  startedAt?: string;
+  submittedAt?: string;
+  quiz: { _id: string; title: string; category: string; examType: string };
+  review?: ReviewQuestion[];
+}
+
+export interface DashboardStats {
+  totalAttempts: number;
+  quizzesAttempted: number;
+  availableQuizzes: number;
+  totalCorrect: number;
+  totalWrong: number;
+  totalSkipped: number;
+  accuracy: number;
+  averagePercentage: number;
+  bestPercentage: number;
+  points: number;
+  rank: number | null;
+  totalRankedUsers: number;
+}
+
+export interface SubscriptionStatus {
+  hasActive: boolean;
+  planName: string | null;
+  planId?: string | null;
+  status: string | null;
+  startDate: string | null;
+  endDate: string | null;
+}
+
+export interface DashboardData {
+  stats: DashboardStats;
+  subscription: SubscriptionStatus;
+  recentAttempts: Array<{
+    _id: string;
+    quizId: string;
+    quizTitle: string;
+    score: number;
+    totalMarks: number;
+    percentage: number;
+    submittedAt: string;
+  }>;
+  recommendedQuizzes: Array<{
+    _id: string;
+    title: string;
+    category: string;
+    difficulty: string;
+    durationMinutes: number;
+    questionCount: number;
+    isPremium: boolean;
+  }>;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  name: string;
+  avatar?: { public_id: string; url: string };
+  points: number;
+  quizzesAttempted: number;
+  accuracy: number;
+}
+
+export interface LeaderboardData {
+  leaderboard: LeaderboardEntry[];
+  total: number;
+  me: LeaderboardEntry | null;
+}
+
+export interface Plan {
+  _id: string;
+  name: string;
+  description: string;
+  price: number;
+  durationDays: number;
+  features: string[];
+  isActive: boolean;
+}
+
+export interface AppNotification {
+  _id: string;
+  title: string;
+  message: string;
+  status: "unread" | "read";
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Quiz services
+// ---------------------------------------------------------------------------
+
+interface QuizzesEnvelope extends ApiEnvelope {
+  quizzes?: QuizSummary[];
+}
+interface QuizEnvelope extends ApiEnvelope {
+  quiz?: QuizDetail;
+}
+interface CategoriesEnvelope extends ApiEnvelope {
+  categories?: string[];
+}
+
+export async function fetchQuizzes(filters?: {
+  category?: string;
+}): Promise<QuizSummary[]> {
+  const query = filters?.category
+    ? `?category=${encodeURIComponent(filters.category)}`
+    : "";
+  const data = await request(`/get-quizzes${query}`);
+  return (data as QuizzesEnvelope).quizzes ?? [];
+}
+
+export async function fetchQuizCategories(): Promise<string[]> {
+  const data = await request("/get-quiz-categories");
+  return (data as CategoriesEnvelope).categories ?? [];
+}
+
+export async function fetchQuizDetail(quizId: string): Promise<QuizDetail> {
+  const data = await request(`/get-quiz/${quizId}`);
+  const quiz = (data as QuizEnvelope).quiz;
+  if (!quiz) throw new ApiError("Quiz not found", 404);
+  return quiz;
+}
+
+// ---------------------------------------------------------------------------
+// Attempt services
+// ---------------------------------------------------------------------------
+
+interface StartAttemptEnvelope extends ApiEnvelope {
+  attempt?: { _id: string; startedAt: string };
+  quiz?: AttemptQuizPayload;
+}
+
+export async function startAttempt(
+  quizId: string,
+): Promise<{ attempt: AttemptStartInfo; quiz: AttemptQuizPayload }> {
+  const data = await request("/start-attempt", {
+    method: "POST",
+    body: { quizId },
+    auth: true,
+  });
+  const envelope = data as StartAttemptEnvelope;
+  if (!envelope.attempt || !envelope.quiz) {
+    throw new ApiError("Could not start the quiz. Please try again.", 500);
+  }
+  return {
+    attempt: {
+      attemptId: String(envelope.attempt._id),
+      startedAt: envelope.attempt.startedAt,
+    },
+    quiz: envelope.quiz,
+  };
+}
+
+interface SubmitResultEnvelope extends ApiEnvelope {
+  result?: SubmitResult;
+}
+
+export interface SubmitResult {
+  _id: string;
+  quizId: string;
+  quizTitle: string;
+  score: number;
+  totalMarks: number;
+  percentage: number;
+  correctCount: number;
+  wrongCount: number;
+  skippedCount: number;
+  timeTaken: number;
+  submittedAt?: string;
+}
+
+export async function submitAttempt(
+  attemptId: string,
+  answers: AttemptAnswerPayload[],
+  timeTaken: number,
+): Promise<SubmitResult> {
+  const data = await request(`/attempts/${attemptId}/submit`, {
+    method: "POST",
+    body: { answers, timeTaken },
+    auth: true,
+  });
+  const result = (data as SubmitResultEnvelope).result;
+  if (!result) throw new ApiError("Could not submit the quiz.", 500);
+  return result as SubmitResult;
+}
+
+interface AttemptEnvelope extends ApiEnvelope {
+  attempt?: AttemptDetail;
+}
+
+export async function fetchAttempt(attemptId: string): Promise<AttemptDetail> {
+  const data = await request(`/attempts/${attemptId}`, { auth: true });
+  const attempt = (data as AttemptEnvelope).attempt;
+  if (!attempt) throw new ApiError("Attempt not found", 404);
+  return attempt;
+}
+
+interface AttemptsEnvelope extends ApiEnvelope {
+  attempts?: Array<{
+    _id: string;
+    quizId: string;
+    quizTitle: string;
+    category: string;
+    score: number;
+    totalMarks: number;
+    percentage: number;
+    correctCount: number;
+    wrongCount: number;
+    skippedCount: number;
+    timeTaken: number;
+    submittedAt?: string;
+  }>;
+}
+
+export type AttemptHistoryItem = NonNullable<
+  AttemptsEnvelope["attempts"]
+>[number];
+
+export async function fetchMyAttempts(): Promise<AttemptHistoryItem[]> {
+  const data = await request("/my-attempts?limit=50", { auth: true });
+  return (data as AttemptsEnvelope).attempts ?? [];
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard / leaderboard
+// ---------------------------------------------------------------------------
+
+interface DashboardEnvelope extends ApiEnvelope {
+  dashboard?: DashboardData;
+}
+
+export async function fetchDashboard(): Promise<DashboardData> {
+  const data = await request("/my-dashboard", { auth: true });
+  const dashboard = (data as DashboardEnvelope).dashboard;
+  if (!dashboard) throw new ApiError("Could not load your dashboard.", 500);
+  return dashboard;
+}
+
+interface LeaderboardEnvelope extends ApiEnvelope {
+  leaderboard?: LeaderboardEntry[];
+  total?: number;
+  me?: LeaderboardEntry | null;
+}
+
+export async function fetchLeaderboard(
+  category?: string,
+): Promise<LeaderboardData> {
+  const query = category ? `?category=${encodeURIComponent(category)}` : "";
+  const data = await request(`/leaderboard${query}`, { auth: true });
+  const envelope = data as LeaderboardEnvelope;
+  return {
+    leaderboard: envelope.leaderboard ?? [],
+    total: envelope.total ?? 0,
+    me: envelope.me ?? null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Subscription / plans
+// ---------------------------------------------------------------------------
+
+interface PlansEnvelope extends ApiEnvelope {
+  plans?: Plan[];
+}
+
+export async function fetchPlans(): Promise<Plan[]> {
+  const data = await request("/plans");
+  return (data as PlansEnvelope).plans ?? [];
+}
+
+interface SubscriptionEnvelope extends ApiEnvelope {
+  subscription?: SubscriptionStatus;
+}
+
+export async function fetchSubscription(): Promise<SubscriptionStatus> {
+  const data = await request("/subscription", { auth: true });
+  const subscription = (data as SubscriptionEnvelope).subscription;
+  if (!subscription) throw new ApiError("Could not load subscription.", 500);
+  return subscription;
+}
+
+interface KhaltiInitiateEnvelope extends ApiEnvelope {
+  pidx?: string;
+  payment_url?: string;
+}
+
+export async function initiateSubscriptionPayment(
+  planId: string,
+): Promise<{ pidx?: string; paymentUrl?: string }> {
+  const data = await request("/subscription/initiate-khalti", {
+    method: "POST",
+    body: { planId },
+    auth: true,
+  });
+  const envelope = data as KhaltiInitiateEnvelope;
+  if (!envelope.payment_url && !envelope.pidx) {
+    throw new ApiError("Could not start the payment. Please try again.", 500);
+  }
+  return { pidx: envelope.pidx, paymentUrl: envelope.payment_url };
+}
+
+interface CreateSubscriptionEnvelope extends ApiEnvelope {
+  message?: string;
+  subscription?: { endDate: string; planName: string };
+}
+
+export async function activateSubscription(payload: {
+  planId: string;
+  pidx: string;
+  transactionId?: string;
+}): Promise<{ message: string; endDate?: string; planName?: string }> {
+  const data = await request("/create-subscription", {
+    method: "POST",
+    body: {
+      planId: payload.planId,
+      payment_info: {
+        provider: "khalti",
+        pidx: payload.pidx,
+        transaction_id: payload.transactionId,
+      },
+    },
+    auth: true,
+  });
+  const envelope = data as CreateSubscriptionEnvelope;
+  return {
+    message:
+      envelope.message ?? "Subscription activated successfully",
+    endDate: envelope.subscription?.endDate,
+    planName: envelope.subscription?.planName,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (user scoped)
+// ---------------------------------------------------------------------------
+
+interface NotificationsEnvelope extends ApiEnvelope {
+  notifications?: AppNotification[];
+  unreadCount?: number;
+}
+
+export async function fetchMyNotifications(): Promise<{
+  notifications: AppNotification[];
+  unreadCount: number;
+}> {
+  const data = await request("/get-my-notifications", { auth: true });
+  const envelope = data as NotificationsEnvelope;
+  return {
+    notifications: envelope.notifications ?? [],
+    unreadCount: envelope.unreadCount ?? 0,
+  };
+}
+
+export async function markNotificationRead(notificationId: string): Promise<void> {
+  await request(`/update-my-notification/${notificationId}`, {
+    method: "PUT",
+    auth: true,
+  });
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  await request("/mark-all-notifications-read", { method: "PUT", auth: true });
+}
+
+export async function deleteNotification(notificationId: string): Promise<void> {
+  await request(`/delete-my-notification/${notificationId}`, {
+    method: "DELETE",
+    auth: true,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Profile
+// ---------------------------------------------------------------------------
+
+export async function updateProfileInfo(payload: {
+  name?: string;
+  examType?: string;
+  targetYear?: string;
+}): Promise<AuthUser> {
+  const data = await request("/update-user-info", {
+    method: "PUT",
+    body: payload,
+    auth: true,
+  });
+  if (!data.user) throw new ApiError("Could not update your profile.", 500);
+  // keep local session in sync with the updated profile
+  await saveAuthSessionPatch(data.user);
+  return data.user;
+}
+
+async function saveAuthSessionPatch(user: AuthUser): Promise<void> {
+  const session = await getAuthSession();
+  if (session) {
+    await saveAuthSession({ ...session, user });
+  }
+}
+
+export async function changePassword(payload: {
+  oldPassword: string;
+  newPassword: string;
+}): Promise<void> {
+  await request("/update-user-password", {
+    method: "PUT",
+    body: payload,
+    auth: true,
+  });
 }

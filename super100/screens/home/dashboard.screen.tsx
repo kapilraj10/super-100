@@ -1,0 +1,536 @@
+import { EmptyState, ErrorState, LoadingView } from "@components/common/states";
+import { Colors } from "@constants/Colors";
+import { useAuth } from "@hooks/useAuth";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+
+import {
+  DashboardData,
+  fetchDashboard,
+} from "@utils/api";
+
+function StatCard({
+  icon,
+  value,
+  label,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  value: string;
+  label: string;
+}) {
+  return (
+    <View style={styles.statCard}>
+      <View style={styles.statIconWrap}>
+        <Ionicons name={icon} size={18} color={Colors.primaryDark} />
+      </View>
+      <Text allowFontScaling={false} style={styles.statValue}>
+        {value}
+      </Text>
+      <Text allowFontScaling={false} style={styles.statLabel}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+export default function DashboardScreen() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const data = await fetchDashboard();
+      setDashboard(data);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not load your dashboard.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
+
+  const firstName = user?.name?.split(" ")[0] ?? "there";
+
+  const renderContent = () => {
+    if (loading) {
+      return <LoadingView label="Preparing your dashboard..." />;
+    }
+    if (error && !dashboard) {
+      return <ErrorState message={error} onRetry={() => void load()} />;
+    }
+    if (!dashboard) {
+      return (
+        <EmptyState
+          emoji="🧭"
+          title="Nothing here yet"
+          message="Start your first quiz to see your progress."
+        />
+      );
+    }
+
+    const { stats, subscription, recentAttempts, recommendedQuizzes } =
+      dashboard;
+
+    return (
+      <>
+        {/* stats grid */}
+        <View style={styles.statsGrid}>
+          <StatCard
+            icon="checkmark-circle"
+            value={String(stats.totalAttempts)}
+            label="Quizzes Taken"
+          />
+          <StatCard
+            icon="stats-chart"
+            value={`${stats.accuracy}%`}
+            label="Accuracy"
+          />
+          <StatCard
+            icon="trophy"
+            value={stats.rank ? `#${stats.rank}` : "—"}
+            label="Rank"
+          />
+          <StatCard
+            icon="star"
+            value={String(stats.points)}
+            label="Points"
+          />
+        </View>
+
+        {/* subscription banner */}
+        <Pressable
+          style={styles.subCard}
+          onPress={() => router.push("/(routes)/subscription")}
+        >
+          <LinearGradient
+            colors={[...Colors.gradient]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.subGradient}
+          >
+            <View style={{ flex: 1 }}>
+              <Text allowFontScaling={false} style={styles.subTitle}>
+                {subscription.hasActive
+                  ? `${subscription.planName} Active`
+                  : "Upgrade to Premium"}
+              </Text>
+              <Text allowFontScaling={false} style={styles.subMessage}>
+                {subscription.hasActive && subscription.endDate
+                  ? `Valid till ${new Date(subscription.endDate).toDateString()}`
+                  : "Unlock all premium mock tests & features"}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
+          </LinearGradient>
+        </Pressable>
+
+        {/* quick actions */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Quick Start</Text>
+        </View>
+        <View style={styles.quickRow}>
+          <Pressable
+            style={styles.quickCard}
+            onPress={() => router.push("/(tabs)/quiz")}
+          >
+            <Ionicons name="grid" size={22} color={Colors.primaryDark} />
+            <Text style={styles.quickLabel}>All Quizzes</Text>
+          </Pressable>
+          <Pressable
+            style={styles.quickCard}
+            onPress={() => router.push("/(routes)/history")}
+          >
+            <Ionicons name="time" size={22} color={Colors.primaryDark} />
+            <Text style={styles.quickLabel}>My History</Text>
+          </Pressable>
+        </View>
+
+        {/* recent attempts */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Recent Attempts</Text>
+          {recentAttempts.length > 0 ? (
+            <Pressable hitSlop={6} onPress={() => router.push("/(routes)/history")}>
+              <Text style={styles.sectionAction}>See All</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {recentAttempts.length === 0 ? (
+          <EmptyState
+            emoji="📝"
+            title="No attempts yet"
+            message="Take your first quiz and your results will appear here."
+          />
+        ) : (
+          recentAttempts.map((attempt) => (
+            <Pressable
+              key={attempt._id}
+              style={styles.attemptCard}
+              onPress={() =>
+                router.push({
+                  pathname: "/(routes)/quiz-result/[id]",
+                  params: { id: attempt._id },
+                })
+              }
+            >
+              <View style={styles.attemptLeft}>
+                <Text style={styles.attemptTitle} numberOfLines={1}>
+                  {attempt.quizTitle}
+                </Text>
+                <Text style={styles.attemptMeta}>
+                  {new Date(attempt.submittedAt).toLocaleDateString()}
+                </Text>
+              </View>
+              <View style={styles.scoreBadge}>
+                <Text style={styles.scoreText}>
+                  {attempt.score}/{attempt.totalMarks}
+                </Text>
+                <Text style={styles.scorePct}>{attempt.percentage}%</Text>
+              </View>
+            </Pressable>
+          ))
+        )}
+
+        {/* recommended quizzes */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Recommended For You</Text>
+          <Pressable hitSlop={6} onPress={() => router.push("/(tabs)/quiz")}>
+            <Text style={styles.sectionAction}>Browse</Text>
+          </Pressable>
+        </View>
+        {recommendedQuizzes.length === 0 ? (
+          <EmptyState
+            emoji="🎉"
+            title="All caught up!"
+            message="You have attempted every available quiz."
+          />
+        ) : (
+          recommendedQuizzes.map((quiz) => (
+            <Pressable
+              key={quiz._id}
+              style={styles.quizCard}
+              onPress={() =>
+                router.push({
+                  pathname: "/(routes)/quiz-details/[id]",
+                  params: { id: quiz._id },
+                })
+              }
+            >
+              <View style={styles.quizCardTop}>
+                <Text style={styles.quizCardTitle} numberOfLines={1}>
+                  {quiz.title}
+                </Text>
+                {quiz.isPremium ? (
+                  <View style={styles.premiumChip}>
+                    <Ionicons name="lock-closed" size={10} color="#B45309" />
+                    <Text style={styles.premiumText}>PRO</Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={styles.quizCardMeta}>
+                {quiz.questionCount} questions · {quiz.durationMinutes} min ·{" "}
+                {quiz.category}
+              </Text>
+            </Pressable>
+          ))
+        )}
+      </>
+    );
+  };
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 90 },
+      ]}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />
+      }
+    >
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.hello}>Hello 👋</Text>
+          <Text style={styles.name}>{firstName}</Text>
+        </View>
+        <View style={styles.headerActions}>
+          <Pressable
+            style={styles.iconButton}
+            hitSlop={4}
+            onPress={() => router.push("/(routes)/notifications")}
+          >
+            <Ionicons name="notifications-outline" size={22} color={Colors.textPrimary} />
+          </Pressable>
+          <Pressable
+            style={styles.avatarButton}
+            hitSlop={4}
+            onPress={() => router.push("/(tabs)/profile")}
+          >
+            <Ionicons name="person" size={18} color={Colors.textOnPrimary} />
+          </Pressable>
+        </View>
+      </View>
+
+      {renderContent()}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: Colors.softBackground,
+  },
+  content: {
+    paddingHorizontal: 16,
+    gap: 16,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  hello: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 14,
+    color: Colors.textMuted,
+  },
+  name: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 24,
+    color: Colors.textPrimary,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  statCard: {
+    flexGrow: 1,
+    minWidth: "47%",
+    backgroundColor: Colors.background,
+    borderRadius: 18,
+    padding: 14,
+    gap: 4,
+    shadowColor: Colors.primaryDeep,
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  statIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: Colors.chipBackground,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 2,
+  },
+  statValue: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 21,
+    color: Colors.textPrimary,
+  },
+  statLabel: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 11.5,
+    color: Colors.textMuted,
+  },
+  subCard: {
+    borderRadius: 18,
+    overflow: "hidden",
+    elevation: 3,
+    shadowColor: Colors.primary,
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  subGradient: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    gap: 8,
+  },
+  subTitle: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 15.5,
+    color: "#FFFFFF",
+  },
+  subMessage: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 12.5,
+    color: "#E3F0FF",
+    marginTop: 2,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 6,
+  },
+  sectionTitle: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 16.5,
+    color: Colors.textPrimary,
+  },
+  sectionAction: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13,
+    color: Colors.primaryDark,
+  },
+  quickRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  quickCard: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: Colors.background,
+    borderRadius: 16,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  quickLabel: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13.5,
+    color: Colors.textPrimary,
+  },
+  attemptCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: Colors.background,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  attemptLeft: {
+    flex: 1,
+    marginRight: 10,
+    gap: 2,
+  },
+  attemptTitle: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 14.5,
+    color: Colors.textPrimary,
+  },
+  attemptMeta: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 12,
+    color: Colors.textMuted,
+  },
+  scoreBadge: {
+    alignItems: "flex-end",
+    backgroundColor: Colors.chipBackground,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
+  },
+  scoreText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13,
+    color: Colors.primaryDark,
+  },
+  scorePct: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 11,
+    color: Colors.textMuted,
+  },
+  quizCard: {
+    backgroundColor: Colors.background,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 5,
+  },
+  quizCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  quizCardTitle: {
+    flexShrink: 1,
+    fontFamily: "Nunito_700Bold",
+    fontSize: 14.5,
+    color: Colors.textPrimary,
+  },
+  premiumChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: "#FEF3C7",
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 7,
+  },
+  premiumText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 9.5,
+    color: "#B45309",
+  },
+  quizCardMeta: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 12.5,
+    color: Colors.textMuted,
+  },
+});
