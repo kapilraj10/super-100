@@ -36,13 +36,17 @@ export async function getPreferences(): Promise<Partial<OnboardingPreferences>> 
 }
 
 export async function completeOnboarding(
-  preferences: OnboardingPreferences,
+  preferences: Partial<OnboardingPreferences>,
 ): Promise<void> {
-  await AsyncStorage.multiSet([
-    [KEYS.examType, preferences.examType],
-    [KEYS.targetYear, preferences.targetYear],
-    [KEYS.hasCompletedOnboarding, "true"],
-  ]);
+  const entries: [string, string][] = [];
+  if (preferences.examType !== undefined) {
+    entries.push([KEYS.examType, preferences.examType]);
+  }
+  if (preferences.targetYear !== undefined) {
+    entries.push([KEYS.targetYear, preferences.targetYear]);
+  }
+  entries.push([KEYS.hasCompletedOnboarding, "true"]);
+  await AsyncStorage.multiSet(entries);
 }
 
 export interface AuthSession {

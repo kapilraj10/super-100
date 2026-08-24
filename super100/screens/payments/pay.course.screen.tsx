@@ -99,11 +99,15 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
         quality: 0.7,
         base64: true,
       });
-      if (!result.canceled && result.assets[0]?.base64) {
-        const asset = result.assets[0];
-        setProofBase64(
-          `data:image/${asset.mimeType ?? "jpeg"};base64,${asset.base64}`
-        );
+      const asset = result.assets?.[0];
+      if (!result.canceled && asset?.base64) {
+        const base64: string = asset.base64;
+        // some Android pickers return base64 that already includes the
+        // data-url prefix — don't stack a second one on top of it
+        const dataUrl = base64.startsWith("data:")
+          ? base64
+          : `data:image/${asset.mimeType ?? "jpeg"};base64,${base64}`;
+        setProofBase64(dataUrl);
       }
     } catch {
       setError(

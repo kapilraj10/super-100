@@ -15,6 +15,8 @@ interface OnboardingSlideProps {
   index: number;
   scrollX: SharedValue<number>;
   itemWidth: number;
+  /** tighter layout for slides carrying interactive content */
+  compact?: boolean;
   children?: React.ReactNode;
 }
 
@@ -23,6 +25,7 @@ export default function OnboardingSlide({
   index,
   scrollX,
   itemWidth,
+  compact = false,
   children,
 }: OnboardingSlideProps) {
   const illustrationStyle = useAnimatedStyle(() => {
@@ -45,7 +48,13 @@ export default function OnboardingSlide({
 
   return (
     <View style={styles.slide}>
-      <Animated.View style={[styles.illustrationWrap, illustrationStyle]}>
+      <Animated.View
+        style={[
+          styles.illustrationWrap,
+          compact && styles.illustrationCompact,
+          illustrationStyle,
+        ]}
+      >
         <View style={styles.decorCircleLarge} />
         <View style={styles.decorCircleSmall} />
 
@@ -53,35 +62,42 @@ export default function OnboardingSlide({
           colors={["#EAF4FF", "#D6EAFF"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.heroCard}
+          style={[styles.heroCard, compact && styles.heroCardCompact]}
         >
-          <Text allowFontScaling={false} style={styles.heroEmoji}>
+          <Text
+            allowFontScaling={false}
+            style={[styles.heroEmoji, compact && styles.heroEmojiCompact]}
+          >
             {slide.heroEmoji}
           </Text>
         </LinearGradient>
 
-        <View style={[styles.badge, styles.badgeLeft]}>
-          <Text allowFontScaling={false} style={styles.badgeEmoji}>
-            {slide.badgeEmojis[0]}
-          </Text>
-        </View>
-        <View style={[styles.badge, styles.badgeRight]}>
-          <Text allowFontScaling={false} style={styles.badgeEmoji}>
-            {slide.badgeEmojis[1]}
-          </Text>
-        </View>
+        {!compact ? (
+          <>
+            <View style={[styles.badge, styles.badgeLeft]}>
+              <Text allowFontScaling={false} style={styles.badgeEmoji}>
+                {slide.badgeEmojis[0]}
+              </Text>
+            </View>
+            <View style={[styles.badge, styles.badgeRight]}>
+              <Text allowFontScaling={false} style={styles.badgeEmoji}>
+                {slide.badgeEmojis[1]}
+              </Text>
+            </View>
+          </>
+        ) : null}
       </Animated.View>
 
-      <Animated.View style={[styles.content, contentStyle]}>
+      <Animated.View style={[styles.content, compact && styles.contentCompact, contentStyle]}>
         <Animated.Text
           entering={entering.delay(60)}
-          style={styles.title}
+          style={[styles.title, compact && styles.titleCompact]}
         >
           {slide.title}
         </Animated.Text>
         <Animated.Text
           entering={entering.delay(140)}
-          style={styles.description}
+          style={[styles.description, compact && styles.descriptionCompact]}
         >
           {slide.description}
         </Animated.Text>
@@ -167,6 +183,31 @@ const styles = StyleSheet.create({
   content: {
     alignItems: "center",
     marginTop: 34,
+  },
+  contentCompact: {
+    marginTop: 16,
+  },
+  titleCompact: {
+    fontSize: 22,
+    lineHeight: 29,
+  },
+  descriptionCompact: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    marginTop: 8,
+  },
+  illustrationCompact: {
+    width: 150,
+    height: 150,
+    marginTop: 4,
+  },
+  heroCardCompact: {
+    width: 118,
+    height: 118,
+    borderRadius: 59,
+  },
+  heroEmojiCompact: {
+    fontSize: 54,
   },
   title: {
     fontFamily: "Raleway_700Bold",
