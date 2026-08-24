@@ -10,11 +10,17 @@ import {
   Text,
   View,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
-import { Course, fetchCourseDetail } from "@utils/api";
+import {
+  Course,
+  CoursePaymentStatus,
+  fetchCourseDetail,
+  fetchCoursePaymentStatus,
+} from "@utils/api";
+import { useAuth } from "@hooks/useAuth";
 
 const PLACEHOLDER_IMAGE =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -28,6 +34,9 @@ export default function CourseDetailsScreen() {
   const [course, setCourse] = useState<Course | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [payStatus, setPayStatus] = useState<CoursePaymentStatus | null>(null);
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+  const { user } = useAuth();
 
   const load = useCallback(async () => {
     if (!courseId) return;
@@ -48,6 +57,27 @@ export default function CourseDetailsScreen() {
     void load();
   }, [load]);
 
+  // refresh payment state every time the screen gains focus so a
+  // just-approved payment flips the CTA to "Start Learning"
+  const refreshPayStatus = useCallback(async () => {
+    if (!courseId || !user) return;
+    try {
+      const status = await fetchCoursePaymentStatus(courseId);
+      setPayStatus(status.status);
+      setRejectionReason(status.rejectionReason ?? null);
+    } catch {
+      // unauthenticated or transient failure — keep the optimistic default
+      setPayStatus(null);
+    }
+  }, [courseId, user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshPayStatus();
+      return undefined;
+    }, [refreshPayStatus])
+  );
+
   if (loading) return <LoadingView label="Loading course..." />;
 
   if (error || !course) {
@@ -55,16 +85,22 @@ export default function CourseDetailsScreen() {
   }
 
   const isFree = Number(course.price) === 0;
-  // the public detail endpoint does not reveal enrollment; content access is
-  // enforced server-side — we optimistically let logged-in users try to open
-  // free courses and route paid ones to the QR payment flow
-  const ctaLabel = isFree ? "Start Learning" : "Pay & Enroll";
+  // CTA reflects the real purchase state: owned → open the player,
+  // pending verification → disabled, otherwise → QR payment flow
+  const owned = isFree || payStatus === "OWNED";
+  const pendingPayment = !isFree && payStatus === "PENDING";
+  const ctaLabel = owned
+    ? "Start Learning"
+    : pendingPayment
+      ? "Pending Verification ⏳"
+      : "Pay & Enroll";
 
   const handleCta = () => {
-    if (isFree) {
+    if (owned) {
       router.push(`/(routes)/course-player/${course._id}`);
       return;
     }
+    if (pendingPayment) return;
     router.push(`/(routes)/pay/${course._id}`);
   };
 
@@ -173,7 +209,16 @@ export default function CourseDetailsScreen() {
       <View
         style={[styles.ctaBar, { paddingBottom: Math.max(insets.bottom, 14) + 10 }]}
       >
-        <PrimaryButton label={ctaLabel} onPress={handleCta} />
+        {payStatus === "REJECTED" && rejectionReason ? (
+          <Text style={styles.rejectionHint}>
+            Last payment rejected: {rejectionReason} — you can pay again.
+          </Text>
+        ) : null}
+        <PrimaryButton
+          label={ctaLabel}
+          onPress={handleCta}
+          disabled={pendingPayment}
+        />
       </View>
     </View>
   );
@@ -281,6 +326,17 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_400Regular",
     fontSize: 12.5,
     color: Colors.textMuted,
+  },
+  rejectionHint: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 12,
+    lineHeight: 17,
+    color: "#B91C1C",
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 8,
   },
   ctaBar: {
     position: "absolute",

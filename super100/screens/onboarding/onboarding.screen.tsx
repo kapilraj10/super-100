@@ -14,6 +14,7 @@ import React, { useCallback, useRef, useState } from "react";
 import {
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -38,6 +39,7 @@ export default function OnBoarding() {
   const [examType, setExamType] = useState<string | null>(null);
   const [targetYear, setTargetYear] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
+  const [showHint, setShowHint] = useState(false);
 
   const total = ONBOARDING_SLIDES.length;
   const isLast = activeIndex === total - 1;
@@ -46,6 +48,18 @@ export default function OnBoarding() {
   const handleScroll = useAnimatedScrollHandler((event) => {
     scrollX.value = event.contentOffset.x;
   });
+
+  // keep activeIndex in sync on BOTH drag-release and momentum-settle —
+  // momentum events alone can be missed, leaving the CTA stale
+  const syncActiveIndex = useCallback(
+    (event: { nativeEvent: { contentOffset: { x: number } } }) => {
+      const index = Math.round(
+        event.nativeEvent.contentOffset.x / itemWidth,
+      );
+      setActiveIndex((prev) => (prev === index ? prev : index));
+    },
+    [itemWidth],
+  );
 
   const scrollToIndex = useCallback((index: number) => {
     listRef.current?.scrollToIndex({ index, animated: true });
@@ -62,13 +76,36 @@ export default function OnBoarding() {
     }
   }, [canFinish, examType, finishing, router, targetYear]);
 
+  // skip personalization entirely — jump straight to auth with defaults
+  const handleSkip = useCallback(async () => {
+    if (finishing) return;
+    setFinishing(true);
+    try {
+      await completeOnboarding({});
+      router.replace("/login");
+    } catch {
+      setFinishing(false);
+    }
+  }, [finishing, router]);
+
   const handleNext = useCallback(() => {
     if (isLast) {
+      if (!canFinish) {
+        setShowHint(true);
+        return;
+      }
+      setShowHint(false);
       void handleFinish();
     } else {
+      setShowHint(false);
       scrollToIndex(activeIndex + 1);
     }
-  }, [activeIndex, handleFinish, isLast, scrollToIndex]);
+  }, [activeIndex, canFinish, handleFinish, isLast, scrollToIndex]);
+
+  // hide the hint as soon as both answers are in
+  React.useEffect(() => {
+    if (canFinish) setShowHint(false);
+  }, [canFinish]);
 
   const renderItem = useCallback(
     ({ item, index }: ListRenderItemInfo<OnboardingSlideData>) => (
@@ -78,22 +115,34 @@ export default function OnBoarding() {
           index={index}
           scrollX={scrollX}
           itemWidth={itemWidth}
+          compact={item.kind === "personalize"}
         >
           {item.kind === "personalize" ? (
-            <View style={styles.personalize}>
+            <ScrollView
+              style={styles.personalizeScroll}
+              contentContainerStyle={styles.personalize}
+              showsVerticalScrollIndicator={false}
+              nestedScrollEnabled
+            >
               <OptionSelector
                 label="What are you preparing for?"
                 options={EXAM_TYPES}
                 value={examType}
-                onChange={setExamType}
+                onChange={(value) => {
+                  setExamType(value);
+                  setShowHint(false);
+                }}
               />
               <OptionSelector
                 label="What is your target exam year?"
                 options={TARGET_YEARS}
                 value={targetYear}
-                onChange={setTargetYear}
+                onChange={(value) => {
+                  setTargetYear(value);
+                  setShowHint(false);
+                }}
               />
-            </View>
+            </ScrollView>
           ) : item.features && item.features.length > 0 ? (
             <View style={styles.features}>
               {item.features.map((feature) => (
@@ -119,6 +168,18 @@ export default function OnBoarding() {
             Step {activeIndex + 1} of {total}
           </Text>
         </View>
+        <Pressable
+          onPress={() => void handleSkip()}
+          disabled={finishing}
+          style={({ pressed }) => [
+            styles.skipButton,
+            (pressed || finishing) && { opacity: 0.5 },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Skip onboarding"
+        >
+          <Text style={styles.skipText}>Skip</Text>
+        </Pressable>
       </View>
 
       <Animated.FlatList
@@ -137,14 +198,16 @@ export default function OnBoarding() {
           offset: itemWidth * index,
           index,
         })}
-        onMomentumScrollEnd={(event) =>
-          setActiveIndex(
-            Math.round(event.nativeEvent.contentOffset.x / itemWidth),
-          )
-        }
+        onMomentumScrollEnd={syncActiveIndex}
+        onScrollEndDrag={syncActiveIndex}
       />
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+        {isLast && !canFinish ? (
+          <Text style={styles.hintText}>
+            Choose what you're preparing for and your target year to continue
+          </Text>
+        ) : null}
         <PaginationDots count={total} scrollX={scrollX} itemWidth={itemWidth} />
         <View style={styles.controls}>
           {activeIndex > 0 ? (
@@ -161,9 +224,15 @@ export default function OnBoarding() {
           )}
           <View style={styles.ctaWrapper}>
             <PrimaryButton
-              label={ONBOARDING_SLIDES[activeIndex].ctaLabel}
+              label={
+                isLast && !canFinish
+                  ? finishing
+                    ? "Starting..."
+                    : "Start Learning 🚀"
+                  : ONBOARDING_SLIDES[activeIndex].ctaLabel
+              }
               onPress={handleNext}
-              disabled={isLast && !canFinish}
+              disabled={finishing}
             />
           </View>
         </View>
@@ -211,10 +280,36 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.primaryDark,
   },
+  hintText: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 12.5,
+    textAlign: "center",
+    color: "#B45309",
+    backgroundColor: "#FEF3C7",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    overflow: "hidden",
+  },
+  personalizeScroll: {
+    width: "100%",
+    flexShrink: 1,
+  },
   personalize: {
     width: "100%",
-    gap: 22,
-    marginTop: 26,
+    gap: 18,
+    marginTop: 14,
+    paddingBottom: 8,
+  },
+  skipButton: {
+    marginLeft: "auto",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  skipText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 14,
+    color: Colors.textMuted,
   },
   features: {
     width: "100%",

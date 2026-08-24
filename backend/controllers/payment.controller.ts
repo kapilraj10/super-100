@@ -15,8 +15,21 @@ import { redis } from "../utils/redis";
 
 const isValidId = (id: string) => mongoose.Types.ObjectId.isValid(id);
 
+// mobile clients may send a double-prefixed or unprefixed base64 payload —
+// normalize to a single, valid data URL so cloudinary never sees garbage
+function normalizeProofImage(input: string): string {
+  const matches = input.match(/base64,([A-Za-z0-9+/=]+)/g);
+  if (matches && matches.length > 0) {
+    // use the raw base64 after the LAST "base64," marker (handles double prefixes)
+    const last = matches[matches.length - 1];
+    return `data:image/jpeg;base64,${last.slice("base64,".length)}`;
+  }
+  // no marker at all — assume bare base64
+  return `data:image/jpeg;base64,${input}`;
+}
+
 async function uploadImage(image: string, folder: string) {
-  const result = await cloudinary.v2.uploader.upload(image, { folder });
+  const result = await cloudinary.v2.uploader.upload(normalizeProofImage(image), { folder });
   return { public_id: result.public_id, url: result.secure_url };
 }
 
@@ -333,7 +346,11 @@ export const submitPayment = CatchAsyncError(
           new ErrorHandler("This transaction code has already been submitted", 409)
         );
       }
-      return next(new ErrorHandler(error.message, 500));
+      // cloudinary rejects with a plain { error: { message } } object,
+      // not an Error instance — surface its nested message
+      const message: string =
+        error?.message ?? error?.error?.message ?? "Payment proof upload failed";
+      return next(new ErrorHandler(message, 500));
     }
   }
 );

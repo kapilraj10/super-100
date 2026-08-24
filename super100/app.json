@@ -13,16 +13,16 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/expo.icon",
+        "backgroundImage": "./assets/images/expo.icon",
+        "monochromeImage": "./assets/images/expo.icon"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.kapil_5.super100"
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/expo.icon"
     },
     "plugins": [
       "expo-router",
@@ -30,15 +30,27 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/expo.icon",
           "imageWidth": 76
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Super100 to access your photos so you can attach a payment screenshot."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "2115453d-df2d-4c89-a324-62e4cbbb6564"
+      }
     }
   }
 }
