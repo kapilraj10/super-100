@@ -33,7 +33,6 @@ interface ApiEnvelope {
   user?: AuthUser;
   accessToken?: string;
   refreshToken?: string;
-  loginToken?: string;
   activationToken?: string;
 }
 
@@ -46,7 +45,7 @@ export class ApiError extends Error {
   }
 }
 
-const AUTH_FAILURE_PATTERN = "please login";
+const AUTH_FAILURE_MESSAGES = ["please login", "access token expired"];
 
 async function parseResponse(response: Response): Promise<ApiEnvelope> {
   let data: ApiEnvelope | null = null;
@@ -122,6 +121,19 @@ async function refreshSession(): Promise<boolean> {
   }
 }
 
+// De-duplicates concurrent refresh calls — many in-flight requests may hit a
+// 401 at the same time but we only want ONE /refreshtoken round-trip.
+let refreshPromise: Promise<boolean> | null = null;
+
+function refreshSessionOnce(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = refreshSession().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
 async function request(
   path: string,
   options: RequestOptions = {},
@@ -133,11 +145,14 @@ async function request(
       error instanceof ApiError &&
       options.auth &&
       options.allowRefreshRetry !== false &&
-      error.message.toLowerCase().includes(AUTH_FAILURE_PATTERN);
+      (error.status === 401 ||
+        AUTH_FAILURE_MESSAGES.some((pattern) =>
+          error.message.toLowerCase().includes(pattern),
+        ));
 
     if (!isAuthFailure) throw error;
 
-    const refreshed = await refreshSession();
+    const refreshed = await refreshSessionOnce();
     if (!refreshed) throw error;
 
     return (await rawRequest(path, options)).data;
@@ -179,19 +194,14 @@ export async function activateAccount(payload: {
   });
 }
 
-// Login — step 1: verify credentials, backend emails a 6 digit code
-export async function requestLoginOtp(payload: {
+// Login — direct email + password login (no OTP). Returns the signed-in user
+// and persists the refreshed token pair.
+export async function loginUser(payload: {
   email: string;
   password: string;
-}): Promise<{ message: string; loginToken: string }> {
+}): Promise<AuthUser> {
   const data = await request("/login", { method: "POST", body: payload });
-  if (!data.loginToken) {
-    throw new ApiError("Login failed. Please try again.", 500);
-  }
-  return {
-    message: data.message ?? `We sent a verification code to your email`,
-    loginToken: data.loginToken,
-  };
+  return persistTokens(data);
 }
 
 async function persistTokens(data: ApiEnvelope): Promise<AuthUser> {
@@ -205,18 +215,6 @@ async function persistTokens(data: ApiEnvelope): Promise<AuthUser> {
     refreshToken: data.refreshToken,
   });
   return user;
-}
-
-// Login — step 2: verify the emailed code to start a session
-export async function verifyLoginOtp(payload: {
-  loginToken: string;
-  otp: string;
-}): Promise<AuthUser> {
-  const data = await request("/verify-login", {
-    method: "POST",
-    body: { loginToken: payload.loginToken, otp: payload.otp.trim() },
-  });
-  return persistTokens(data);
 }
 
 export async function fetchCurrentUser(): Promise<AuthUser | null> {

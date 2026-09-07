@@ -229,6 +229,27 @@ const Sidebar = () => {
               setSelected={setSelected}
             />
             <Item
+              title="Quizzes"
+              to="/admin/quizzes"
+              icon={<QuizIcon />}
+              selected={selected}
+              setSelected={setSelected}
+            />
+            <Item
+              title="Create Quiz"
+              to="/admin/create-quiz"
+              icon={<QuizIcon />}
+              selected={selected}
+              setSelected={setSelected}
+            />
+            <Item
+              title="Quiz Import"
+              to="/admin/bulk-import-quiz"
+              icon={<WysiwygIcon />}
+              selected={selected}
+              setSelected={setSelected}
+            />
+            <Item
               title="Payment QR"
               to="/admin/payment-qr"
               icon={<QrCode2Icon />}

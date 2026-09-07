@@ -7,6 +7,7 @@ export const apiSlice = createApi({
     baseUrl: process.env.NEXT_PUBLIC_SERVER_URI,
     credentials: "include",
   }),
+  tagTypes: ["Quiz"],
   endpoints: (builder) => ({
     refreshToken: builder.query({
       query: (data) => ({

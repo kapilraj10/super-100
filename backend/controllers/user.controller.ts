@@ -181,33 +181,11 @@ export const activateUser = CatchAsyncError(
   }
 );
 
-// Login user — step 1: verify credentials and email a 6 digit code
+// Login user — verify credentials and start a session directly (no OTP)
 interface ILoginRequest {
   email: string;
   password: string;
 }
-
-interface ILoginToken {
-  token: string;
-  loginCode: string;
-}
-
-export const createLoginToken = (userId: string): ILoginToken => {
-  const loginCode = Math.floor(100000 + Math.random() * 900000).toString();
-
-  const token = jwt.sign(
-    {
-      userId,
-      loginCode,
-    },
-    process.env.ACTIVATION_SECRET as Secret,
-    {
-      expiresIn: "5m",
-    }
-  );
-
-  return { token, loginCode };
-};
 
 export const loginUser = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -227,72 +205,6 @@ export const loginUser = CatchAsyncError(
       const isPasswordMatch = await user.comparePassword(password);
       if (!isPasswordMatch) {
         return next(new ErrorHandler("Invalid email or password", 400));
-      }
-
-      const loginToken = createLoginToken(user._id as string);
-
-      const data = { user: { name: user.name }, loginCode: loginToken.loginCode };
-      try {
-        await sendMail({
-          email: user.email,
-          subject: "Your login verification code",
-          template: "login-otp.ejs",
-          data,
-        });
-
-        res.status(200).json({
-          success: true,
-          message: `We sent a verification code to your email`,
-          loginToken: loginToken.token,
-        });
-      } catch (error: any) {
-        return next(
-          new ErrorHandler(error.message || "Could not send login code", 400)
-        );
-      }
-    } catch (error: any) {
-      return next(new ErrorHandler(error.message, 400));
-    }
-  }
-);
-
-// Login user — step 2: verify the emailed code and start a session
-interface IVerifyLoginRequest {
-  loginToken: string;
-  otp: string;
-}
-
-export const verifyLoginUser = CatchAsyncError(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const { loginToken, otp } = req.body as IVerifyLoginRequest;
-
-      if (!loginToken || !otp) {
-        return next(new ErrorHandler("Please enter the verification code", 400));
-      }
-
-      let decoded: { userId?: string; loginCode?: string };
-      try {
-        decoded = jwt.verify(
-          loginToken,
-          process.env.ACTIVATION_SECRET as Secret
-        ) as { userId?: string; loginCode?: string };
-      } catch {
-        return next(new ErrorHandler("Verification code expired, please login again", 400));
-      }
-
-      if (!decoded?.userId || !decoded?.loginCode) {
-        return next(new ErrorHandler("Invalid verification request", 400));
-      }
-
-      if (decoded.loginCode !== otp.trim()) {
-        return next(new ErrorHandler("Invalid verification code", 400));
-      }
-
-      const user = await userModel.findById(decoded.userId);
-
-      if (!user) {
-        return next(new ErrorHandler("User not found", 404));
       }
 
       sendToken(user, 200, res);
