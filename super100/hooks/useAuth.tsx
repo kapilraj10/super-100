@@ -10,10 +10,9 @@ import React, {
 import {
   activateAccount,
   fetchCurrentUser,
+  loginUser,
   logoutUser,
   registerUser,
-  requestLoginOtp,
-  verifyLoginOtp,
   type AuthUser,
 } from "@utils/api";
 import {
@@ -27,11 +26,7 @@ type AuthStatus = "initializing" | "authenticated" | "unauthenticated";
 interface AuthContextValue {
   user: AuthUser | null;
   status: AuthStatus;
-  beginSignIn: (
-    email: string,
-    password: string
-  ) => Promise<{ loginToken: string; message: string }>;
-  confirmSignIn: (loginToken: string, otp: string) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<AuthUser>;
   beginSignUp: (
     name: string,
     email: string,
@@ -76,16 +71,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const beginSignIn = useCallback(
-    (email: string, password: string) =>
-      requestLoginOtp({ email, password }),
-    []
-  );
-
-  const confirmSignIn = useCallback(async (loginToken: string, otp: string) => {
-    const signedInUser = await verifyLoginOtp({ loginToken, otp });
+  const signIn = useCallback(async (email: string, password: string) => {
+    const signedInUser = await loginUser({ email, password });
     setUser(signedInUser);
     setStatus("authenticated");
+    return signedInUser;
   }, []);
 
   const beginSignUp = useCallback(
@@ -110,16 +100,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       user,
       status,
-      beginSignIn,
-      confirmSignIn,
+      signIn,
       beginSignUp,
       confirmSignUp,
       signOut,
     }),
     [
       status,
-      beginSignIn,
-      confirmSignIn,
+      signIn,
       beginSignUp,
       confirmSignUp,
       signOut,

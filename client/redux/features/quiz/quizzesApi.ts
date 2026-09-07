@@ -67,6 +67,59 @@ export const quizzesApi = apiSlice.injectEndpoints({
         };
       },
     }),
+
+    // ─────────── ADMIN ───────────
+    getAdminQuizzes: builder.query({
+      query: () => ({
+        url: "get-admin-quizzes",
+        method: "GET",
+        credentials: "include" as const,
+      }),
+      providesTags: ["Quiz"],
+    }),
+    createQuiz: builder.mutation({
+      query: (data) => ({
+        url: "create-quiz",
+        method: "POST",
+        body: data,
+        credentials: "include" as const,
+      }),
+      invalidatesTags: ["Quiz"],
+    }),
+    editQuiz: builder.mutation({
+      query: ({ id, data }) => ({
+        url: `edit-quiz/${id}`,
+        method: "PUT",
+        body: data,
+        credentials: "include" as const,
+      }),
+      invalidatesTags: ["Quiz"],
+    }),
+    deleteQuiz: builder.mutation({
+      query: (id) => ({
+        url: `delete-quiz/${id}`,
+        method: "DELETE",
+        credentials: "include" as const,
+      }),
+      invalidatesTags: ["Quiz"],
+    }),
+    downloadQuizTemplate: builder.query<Blob, void>({
+      query: () => ({
+        url: "quiz-template",
+        method: "GET",
+        responseHandler: (response: Response) => response.blob(),
+        credentials: "include" as const,
+      }),
+    }),
+    bulkImportQuiz: builder.mutation({
+      query: (formData) => ({
+        url: "bulk-import-quiz",
+        method: "POST",
+        body: formData,
+        credentials: "include" as const,
+      }),
+      invalidatesTags: ["Quiz"],
+    }),
   }),
 });
 
@@ -78,4 +131,14 @@ export const {
   useSubmitAttemptMutation,
   useGetAttemptQuery,
   useGetMyAttemptsQuery,
+  useGetAdminQuizzesQuery,
+  useCreateQuizMutation,
+  useEditQuizMutation,
+  useDeleteQuizMutation,
+  useDownloadQuizTemplateQuery,
+  useLazyDownloadQuizTemplateQuery,
+  useBulkImportQuizMutation,
 } = quizzesApi;
+
+// append tag types used by quizzesApi (typed at runtime via provider)
+export const QUIZ_TAGS = ["Quiz"] as const;

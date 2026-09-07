@@ -19,7 +19,7 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useVideoPlayer, VideoView } from "expo-video";
+import { useVideoPlayer, VideoView, VideoTrack } from "expo-video";
 
 import {
   CourseLecture,
@@ -29,6 +29,45 @@ import {
 } from "@utils/api";
 
 const PROGRESS_SAVE_INTERVAL_MS = 15000;
+const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+// derive alternative-resolution URLs for Cloudinary-hosted videos so the user
+// can actually switch quality. Returns null for any non-Cloudinary source.
+function cloudinaryQualities(
+  url: string,
+): Array<{ label: string; url: string }> | null {
+  if (!/res\.cloudinary\.com/i.test(url)) return null;
+  const marker = "/video/upload/";
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  const prefix = url.slice(0, idx + marker.length);
+  const rest = url.slice(idx + marker.length);
+
+  const options: Array<{ label: string; w?: number }> = [
+    { label: "Auto" },
+    { label: "1080p", w: 1920 },
+    { label: "720p", w: 1280 },
+    { label: "480p", w: 854 },
+    { label: "360p", w: 640 },
+  ];
+
+  return options.map((o) => ({
+    label: o.label,
+    url: o.w ? `${prefix}w_${o.w},q_auto/${rest}` : url,
+  }));
+}
+
+function trackLabel(track: VideoTrack): string {
+  const { width, height } = track.size ?? {};
+  if (height) return `${height}${width && height % 2 ? "p" : "p"}`;
+  if (track.averageBitrate) return `${Math.round(track.averageBitrate / 1000)}k`;
+  return "Adaptive";
+}
+
+function formatMinutes(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60);
+  return `${mins} min`;
+}
 
 export default function CoursePlayerScreen() {
   const router = useRouter();
@@ -42,7 +81,16 @@ export default function CoursePlayerScreen() {
   const [error, setError] = useState<string | null>(null);
   const [activeLectureId, setActiveLectureId] = useState<string | null>(null);
   const [playbackFailed, setPlaybackFailed] = useState(false);
+  const [playbackErrorMsg, setPlaybackErrorMsg] = useState<string | null>(null);
+  const [playerStatus, setPlayerStatus] = useState<string>("idle");
+  const [speed, setSpeed] = useState(1);
+  const [qualityVisible, setQualityVisible] = useState(false);
   const [sheetVisible, setSheetVisible] = useState(false);
+  const [selectedQualityLabel, setSelectedQualityLabel] = useState("Auto");
+  const [qualityOptions, setQualityOptions] = useState<
+    Array<{ label: string; url: string }> | null
+  >(null);
+  const [adaptiveTracks, setAdaptiveTracks] = useState<VideoTrack[]>([]);
 
   // refs mirroring state for use inside player listeners without re-subscribing
   const activeRef = useRef<{ id: string | null; completed: boolean }>({
@@ -50,6 +98,10 @@ export default function CoursePlayerScreen() {
     completed: false,
   });
   const lastSavedAtRef = useRef(0);
+  const lastWatchPositionRef = useRef(0);
+  const watchedAccumulatorRef = useRef(0);
+  const pendingSeekRef = useRef<number | null>(null);
+  const playOnReadyRef = useRef(false);
 
   const activeLecture =
     content.find((l) => l._id === activeLectureId) ?? null;
@@ -67,7 +119,11 @@ export default function CoursePlayerScreen() {
   const persistProgress = useCallback(
     async (
       lectureId: string,
-      payload: { completed?: boolean; positionSeconds?: number },
+      payload: {
+        completed?: boolean;
+        positionSeconds?: number;
+        watchedSeconds?: number;
+      },
     ) => {
       try {
         const updated = await saveLectureProgress(courseId!, {
@@ -83,17 +139,23 @@ export default function CoursePlayerScreen() {
     [courseId],
   );
 
-  const player = useVideoPlayer(activeLecture?.videoUrl ?? null, (p) => {
+  // one player instance for the whole screen; source managed via replace()
+  const player = useVideoPlayer(null, (p) => {
     p.loop = false;
+    // the default 0 means NO timeUpdate events fire at all — this made
+    // periodic progress saves, resume positions and watch-time tracking fail
+    p.timeUpdateEventInterval = 5;
   });
 
   const startLecture = useCallback(
     async (lecture: CourseLecture) => {
       if (!lecture.videoUrl) {
         setPlaybackFailed(true);
+        setPlaybackErrorMsg("This lesson has no video attached.");
         return;
       }
       setPlaybackFailed(false);
+      setPlaybackErrorMsg(null);
       setActiveLectureId(lecture._id);
       activeRef.current = {
         id: lecture._id,
@@ -101,16 +163,22 @@ export default function CoursePlayerScreen() {
           progress?.completedLectureIds.includes(lecture._id) ?? false,
       };
 
-      const resumeAt =
-        progress?.lastPositionByLecture[lecture._id] ?? 0;
+      // reset watch-time tracking for the new segment
+      lastWatchPositionRef.current = 0;
+      watchedAccumulatorRef.current = 0;
+      setSelectedQualityLabel("Auto");
 
-      player.replace(lecture.videoUrl as any);
-      player.currentTime = Math.max(0, resumeAt - 3); // small rewind for context
-      player.play();
+      const resumeAt = progress?.lastPositionByLecture[lecture._id] ?? 0;
+      pendingSeekRef.current = Math.max(0, resumeAt - 3); // small rewind for context
+      playOnReadyRef.current = true;
+
+      player.playbackRate = speed;
+      if (player.playing) player.pause();
+      await player.replaceAsync(lecture.videoUrl as any);
 
       void persistProgress(lecture._id, {});
     },
-    [player, progress, persistProgress],
+    [player, progress, persistProgress, speed],
   );
 
   // initial load
@@ -122,13 +190,6 @@ export default function CoursePlayerScreen() {
         if (cancelled) return;
         setContent(result.content);
         setProgress(result.progress);
-        const first =
-          result.content.find((l) => l.videoUrl && !result.progress.completedLectureIds.includes(l._id)) ??
-          result.content.find((l) => l.videoUrl) ??
-          result.content[0];
-        if (!first) {
-          setError(null);
-        }
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -159,15 +220,63 @@ export default function CoursePlayerScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, content]);
 
-  // time tracking → periodic saves + end-of-video completion
+  // detect load errors + apply pending seek/play once the source is ready
+  useEffect(() => {
+    const statusSub = player.addListener("statusChange", ({ status, error }) => {
+      setPlayerStatus(status);
+      if (status === "error") {
+        setPlaybackFailed(true);
+        setPlaybackErrorMsg(
+          error?.message || "This video could not be played. Please retry.",
+        );
+        return;
+      }
+      if (status === "readyToPlay") {
+        if (pendingSeekRef.current != null) {
+          player.currentTime = Math.max(0, pendingSeekRef.current);
+          pendingSeekRef.current = null;
+        }
+        if (playOnReadyRef.current) {
+          playOnReadyRef.current = false;
+          player.play();
+        }
+      }
+    });
+
+    const loadedSub = player.addListener("sourceLoad", ({ availableVideoTracks }) => {
+      setAdaptiveTracks(availableVideoTracks ?? []);
+    });
+
+    return () => {
+      statusSub.remove();
+      loadedSub.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player]);
+
+  // time tracking → periodic saves + watch-time + end-of-video completion
   useEffect(() => {
     const timeSub = player.addListener("timeUpdate", (event) => {
       const lectureId = activeRef.current.id;
       if (!lectureId) return;
+
       const now = Date.now();
+      const currentTime = event.currentTime;
+
+      // accumulate monotonic playback (skips seeks/rewinds and jumps)
+      const prev = lastWatchPositionRef.current;
+      lastWatchPositionRef.current = currentTime;
+      const delta = currentTime - prev;
+      if (prev > 0 && delta > 0 && delta < 10) {
+        watchedAccumulatorRef.current += delta;
+      }
+
       if (now - lastSavedAtRef.current >= PROGRESS_SAVE_INTERVAL_MS) {
+        const watched = Math.max(1, Math.floor(watchedAccumulatorRef.current));
+        watchedAccumulatorRef.current = 0;
         void persistProgress(lectureId, {
-          positionSeconds: Math.floor(event.currentTime),
+          positionSeconds: Math.floor(currentTime),
+          watchedSeconds: watched,
         });
       }
     });
@@ -176,7 +285,9 @@ export default function CoursePlayerScreen() {
       const lectureId = activeRef.current.id;
       if (!lectureId || activeRef.current.completed) return;
       activeRef.current.completed = true;
-      void persistProgress(lectureId, { completed: true });
+      const watched = Math.max(1, Math.floor(watchedAccumulatorRef.current));
+      watchedAccumulatorRef.current = 0;
+      void persistProgress(lectureId, { completed: true, watchedSeconds: watched });
       // advance to the next unfinished lecture
       const currentIndex = content.findIndex((l) => l._id === lectureId);
       const next = content
@@ -192,7 +303,7 @@ export default function CoursePlayerScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player, content, persistProgress, startLecture]);
 
-  // flush final position when leaving the screen or switching lectures
+  // flush final position + watch-time when leaving the screen or switching lectures
   useEffect(() => {
     return () => {
       const lectureId = activeRef.current.id;
@@ -200,11 +311,40 @@ export default function CoursePlayerScreen() {
         void saveLectureProgress(courseId!, {
           lectureId,
           positionSeconds: Math.floor(player.currentTime || 0),
+          watchedSeconds: Math.max(
+            1,
+            Math.floor(watchedAccumulatorRef.current),
+          ),
         }).catch(() => undefined);
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeLectureId]);
+
+  const handleSpeedChange = (rate: number) => {
+    setSpeed(rate);
+    player.playbackRate = rate;
+  };
+
+  const openQualityMenu = () => {
+    const cloudinary = activeLecture?.videoUrl
+      ? cloudinaryQualities(activeLecture.videoUrl)
+      : null;
+    setQualityOptions(cloudinary);
+    setQualityVisible(true);
+  };
+
+  const applyQuality = (label: string, url: string) => {
+    setQualityVisible(false);
+    if (!url || url === activeLecture?.videoUrl) {
+      setSelectedQualityLabel(label);
+      return;
+    }
+    setSelectedQualityLabel(label);
+    pendingSeekRef.current = player.currentTime || 0;
+    playOnReadyRef.current = player.playing;
+    void player.replaceAsync(url as any);
+  };
 
   if (loading) return <LoadingView label="Opening course..." />;
 
@@ -221,6 +361,13 @@ export default function CoursePlayerScreen() {
       />
     );
   }
+
+  const currentQualityLabel =
+    qualityOptions !== null
+      ? selectedQualityLabel
+      : adaptiveTracks.length > 0
+        ? trackLabel(adaptiveTracks[adaptiveTracks.length - 1])
+        : "Auto";
 
   return (
     <View style={styles.screen}>
@@ -244,10 +391,58 @@ export default function CoursePlayerScreen() {
           />
         </View>
 
+        {/* playback controls bar — speed + quality */}
+        <View style={styles.controlsRow}>
+          <View style={styles.controlGroup}>
+            <Ionicons name="speedometer-outline" size={15} color={Colors.primaryDark} />
+            {PLAYBACK_RATES.map((rate) => {
+              const activeRate = Math.abs(rate - speed) < 0.001;
+              return (
+                <Pressable
+                  key={rate}
+                  onPress={() => handleSpeedChange(rate)}
+                  style={[styles.chipBtn, activeRate && styles.chipBtnActive]}
+                >
+                  <Text
+                    style={[
+                      styles.chipBtnText,
+                      activeRate && styles.chipBtnTextActive,
+                    ]}
+                  >
+                    {rate === 1 ? "1x" : `${rate}x`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Pressable style={styles.controlGroup} onPress={openQualityMenu}>
+            <Ionicons name="settings-outline" size={15} color={Colors.primaryDark} />
+            <Text style={styles.qualityLabel}>{currentQualityLabel}</Text>
+            <Ionicons name="chevron-down" size={12} color={Colors.textMuted} />
+          </Pressable>
+        </View>
+
         {playbackFailed ? (
-          <Text style={styles.playbackError}>
-            This video could not be played. Please try another lesson.
-          </Text>
+          <View style={styles.playbackErrorWrap}>
+            <Text style={styles.playbackError}>
+              {playbackErrorMsg ??
+                "This video could not be played. Please try another lesson."}
+            </Text>
+            {activeLecture ? (
+              <Pressable
+                style={styles.retryBtn}
+                onPress={() => void startLecture(activeLecture)}
+              >
+                <Ionicons name="refresh" size={14} color="#FFFFFF" />
+                <Text style={styles.retryBtnText}>Retry</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
+        {playerStatus === "loading" ? (
+          <Text style={styles.buffering}>Buffering video…</Text>
         ) : null}
 
         {/* current lecture info */}
@@ -324,7 +519,7 @@ export default function CoursePlayerScreen() {
                     </Text>
                     {lecture.videoLength ? (
                       <Text style={styles.lectureLength}>
-                        {lecture.videoLength} min
+                        {formatMinutes(lecture.videoLength * 60)}
                       </Text>
                     ) : null}
                   </Pressable>
@@ -381,6 +576,59 @@ export default function CoursePlayerScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      {/* quality picker */}
+      <Modal visible={qualityVisible} transparent animationType="fade">
+        <Pressable
+          style={styles.qualityBackdrop}
+          onPress={() => setQualityVisible(false)}
+        >
+          <Pressable style={styles.qualityCard} onPress={() => undefined}>
+            <Text style={styles.qualityTitle}>Video quality</Text>
+            {(qualityOptions ?? []).map((option) => {
+              const isCurrent = option.label === selectedQualityLabel;
+              return (
+                <Pressable
+                  key={option.label}
+                  style={styles.qualityRow}
+                  onPress={() => applyQuality(option.label, option.url)}
+                >
+                  <Text
+                    style={[
+                      styles.qualityRowText,
+                      isCurrent && styles.qualityRowTextActive,
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                  {isCurrent ? (
+                    <Ionicons name="checkmark" size={16} color={Colors.primary} />
+                  ) : null}
+                </Pressable>
+              );
+            })}
+
+            {qualityOptions === null ? (
+              <View style={styles.adaptiveNote}>
+                <Ionicons
+                  name="sparkles-outline"
+                  size={15}
+                  color={Colors.textMuted}
+                />
+                <Text style={styles.adaptiveNoteText}>
+                  This video uses adaptive quality — the device picks the best
+                  resolution automatically (up to {currentQualityLabel}).
+                  {adaptiveTracks.length > 0
+                    ? ` Available: ${adaptiveTracks
+                        .map(trackLabel)
+                        .join(", ")}.`
+                    : ""}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -397,16 +645,77 @@ const styles = StyleSheet.create({
     width: "100%",
     aspectRatio: 16 / 9,
   },
+  controlsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+  },
+  controlGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  chipBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: Colors.chipBackground,
+  },
+  chipBtnActive: {
+    backgroundColor: Colors.primary,
+  },
+  chipBtnText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 11.5,
+    color: Colors.textMuted,
+  },
+  chipBtnTextActive: {
+    color: "#FFFFFF",
+  },
+  qualityLabel: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 12,
+    color: Colors.primaryDark,
+  },
+  playbackErrorWrap: {
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+  },
   playbackError: {
     fontFamily: "Nunito_600SemiBold",
     fontSize: 12,
     color: "#D93025",
     textAlign: "center",
-    paddingVertical: 8,
+  },
+  retryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: Colors.primary,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  retryBtnText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 12.5,
+    color: "#FFFFFF",
+  },
+  buffering: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 11.5,
+    color: Colors.textMuted,
+    textAlign: "center",
+    paddingVertical: 6,
   },
   nowCard: {
     marginHorizontal: 16,
-    marginTop: 14,
+    marginTop: 12,
     backgroundColor: Colors.background,
     borderRadius: 16,
     padding: 14,
@@ -548,5 +857,58 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_600SemiBold",
     fontSize: 13.5,
     color: Colors.textPrimary,
+  },
+  qualityBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(11,31,58,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  qualityCard: {
+    width: "100%",
+    backgroundColor: Colors.background,
+    borderRadius: 18,
+    padding: 16,
+    gap: 4,
+  },
+  qualityTitle: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 16,
+    color: Colors.textPrimary,
+    marginBottom: 8,
+  },
+  qualityRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+  },
+  qualityRowText: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  qualityRowTextActive: {
+    color: Colors.primaryDark,
+    fontFamily: "Nunito_700Bold",
+  },
+  adaptiveNote: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 7,
+    backgroundColor: Colors.chipBackground,
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 8,
+  },
+  adaptiveNoteText: {
+    flex: 1,
+    fontFamily: "Nunito_400Regular",
+    fontSize: 12,
+    lineHeight: 17,
+    color: Colors.textMuted,
   },
 });

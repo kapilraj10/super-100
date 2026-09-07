@@ -13,7 +13,6 @@ import {
   updateProfilePicture,
   updateUserInfo,
   updateUserRole,
-  verifyLoginUser,
 } from "../controllers/user.controller";
 import { authorizeRoles, isAutheticated, optionalAuth } from "../middleware/auth";
 const userRouter = express.Router();
@@ -23,8 +22,6 @@ userRouter.post("/registration", registrationUser);
 userRouter.post("/activate-user", activateUser);
 
 userRouter.post("/login", loginUser);
-
-userRouter.post("/verify-login", verifyLoginUser);
 
 userRouter.get("/refreshtoken", refreshTokenUser);
 

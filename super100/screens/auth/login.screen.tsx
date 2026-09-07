@@ -17,32 +17,24 @@ import { Link, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const OTP_LENGTH = 6;
-
-type Step = "credentials" | "otp";
 
 interface FormErrors {
   email?: string;
   password?: string;
-  otp?: string;
 }
 
 export default function LoginScreen() {
-  const { beginSignIn, confirmSignIn } = useAuth();
+  const { signIn } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const [step, setStep] = useState<Step>("credentials");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [otp, setOtp] = useState("");
-  const [loginToken, setLoginToken] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmitCredentials = async () => {
+  const handleSubmit = async () => {
     setFormError(null);
     const nextErrors: FormErrors = {};
     if (!email.trim()) {
@@ -58,10 +50,8 @@ export default function LoginScreen() {
 
     setSubmitting(true);
     try {
-      const result = await beginSignIn(email.trim().toLowerCase(), password);
-      setLoginToken(result.loginToken);
-      setNotice(result.message);
-      setStep("otp");
+      await signIn(email.trim().toLowerCase(), password);
+      router.replace("/(tabs)");
     } catch (error) {
       setFormError(
         error instanceof Error
@@ -71,38 +61,6 @@ export default function LoginScreen() {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleSubmitOtp = async () => {
-    setFormError(null);
-    if (!otp.trim()) {
-      setErrors((prev) => ({ ...prev, otp: "Verification code is required" }));
-      return;
-    }
-    if (submitting) return;
-
-    setSubmitting(true);
-    try {
-      await confirmSignIn(loginToken, otp);
-      router.replace("/(tabs)");
-    } catch (error) {
-      setFormError(
-        error instanceof Error
-          ? error.message
-          : "Unable to verify the code. Please try again.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleBackToCredentials = () => {
-    setStep("credentials");
-    setOtp("");
-    setLoginToken("");
-    setNotice(null);
-    setFormError(null);
-    setErrors({});
   };
 
   return (
@@ -132,13 +90,9 @@ export default function LoginScreen() {
               </Text>
             </LinearGradient>
           </View>
-          <Text style={styles.title}>
-            {step === "credentials" ? "Welcome Back" : "Verify It's You"}
-          </Text>
+          <Text style={styles.title}>Welcome Back</Text>
           <Text style={styles.subtitle}>
-            {step === "credentials"
-              ? "Login to continue your preparation"
-              : `Enter the ${OTP_LENGTH}-digit code sent to your email`}
+            Login to continue your preparation
           </Text>
         </View>
 
@@ -148,89 +102,51 @@ export default function LoginScreen() {
               <Text style={styles.bannerText}>{formError}</Text>
             </View>
           ) : null}
-          {notice && step === "otp" ? (
-            <View style={styles.noticeBanner}>
-              <Text style={styles.bannerText}>{notice}</Text>
-            </View>
-          ) : null}
 
-          {step === "credentials" ? (
-            <>
-              <TextField
-                label="Email"
-                placeholder="you@example.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-                value={email}
-                onChangeText={(value) => {
-                  setEmail(value);
-                  if (errors.email)
-                    setErrors((prev) => ({ ...prev, email: undefined }));
-                }}
-                error={errors.email}
-              />
-
-              <TextField
-                label="Password"
-                placeholder="Enter your password"
-                secureTextEntry
-                autoCapitalize="none"
-                value={password}
-                onChangeText={(value) => {
-                  setPassword(value);
-                  if (errors.password)
-                    setErrors((prev) => ({ ...prev, password: undefined }));
-                }}
-                error={errors.password}
-              />
-            </>
-          ) : (
-            <TextField
-              label={`Verification Code (${OTP_LENGTH} digits)`}
-              placeholder={`${"•".repeat(OTP_LENGTH)}`}
-              keyboardType="number-pad"
-              maxLength={OTP_LENGTH}
-              autoCapitalize="none"
-              value={otp}
-              onChangeText={(value) => {
-                setOtp(value.replace(/[^0-9]/g, ""));
-                if (errors.otp)
-                  setErrors((prev) => ({ ...prev, otp: undefined }));
-              }}
-              error={errors.otp}
-            />
-          )}
-
-          <PrimaryButton
-            label={step === "credentials" ? "Continue" : "Verify & Login"}
-            onPress={() =>
-              void (step === "credentials"
-                ? handleSubmitCredentials()
-                : handleSubmitOtp())
-            }
-            loading={submitting}
+          <TextField
+            label="Email"
+            placeholder="you@example.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            value={email}
+            onChangeText={(value) => {
+              setEmail(value);
+              if (errors.email)
+                setErrors((prev) => ({ ...prev, email: undefined }));
+            }}
+            error={errors.email}
           />
 
-          {step === "otp" ? (
-            <Pressable onPress={handleBackToCredentials} hitSlop={10}>
-              <Text style={styles.secondaryAction}>
-                Wrong email? Go back and login again
-              </Text>
-            </Pressable>
-          ) : null}
+          <TextField
+            label="Password"
+            placeholder="Enter your password"
+            secureTextEntry
+            autoCapitalize="none"
+            value={password}
+            onChangeText={(value) => {
+              setPassword(value);
+              if (errors.password)
+                setErrors((prev) => ({ ...prev, password: undefined }));
+            }}
+            error={errors.password}
+          />
+
+          <PrimaryButton
+            label="Login"
+            onPress={() => void handleSubmit()}
+            loading={submitting}
+          />
         </View>
 
-        {step === "credentials" ? (
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Don't have an account?</Text>
-            <Link href="/register" asChild>
-              <Pressable hitSlop={8}>
-                <Text style={styles.footerLink}>Register</Text>
-              </Pressable>
-            </Link>
-          </View>
-        ) : null}
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Don't have an account?</Text>
+          <Link href="/register" asChild>
+            <Pressable hitSlop={8}>
+              <Text style={styles.footerLink}>Register</Text>
+            </Pressable>
+          </Link>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -291,24 +207,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
   },
-  noticeBanner: {
-    backgroundColor: "#EAF4FF",
-    borderColor: "#BFDDFB",
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
   bannerText: {
     fontFamily: "Nunito_400Regular",
     fontSize: 13.5,
     color: Colors.textPrimary,
-  },
-  secondaryAction: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 13.5,
-    color: Colors.textMuted,
-    textAlign: "center",
   },
   footer: {
     flexDirection: "row",
