@@ -8,6 +8,12 @@ import {
   getActiveSubscription,
   getLatestSubscription,
 } from "../services/subscription.service";
+import {
+  computeStudyStreak,
+  lifetimeStudyTotals,
+  recentDailyStudy,
+  studyCounts,
+} from "../services/study.service";
 
 // everything the user dashboard needs in a single request
 export const getUserDashboard = CatchAsyncError(
@@ -118,6 +124,58 @@ export const getUserDashboard = CatchAsyncError(
             submittedAt: a.submittedAt,
           })),
           recommendedQuizzes,
+        },
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// study analytics for the logged-in user: hours spent on videos & quizzes
+// ("kati ghanta padyo") broken down per day, plus streak and completion counts
+export const getMyAnalytics = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = String(req.user?._id);
+
+      const [totals, daily, streakDays, counts, quizRows] = await Promise.all([
+        lifetimeStudyTotals(userId),
+        recentDailyStudy(userId, 7),
+        computeStudyStreak(userId),
+        studyCounts(userId),
+        AttemptModel.aggregate([
+          { $match: { userId, status: "completed" } },
+          {
+            $group: {
+              _id: null,
+              avgPercentage: { $avg: "$percentage" },
+              bestPercentage: { $max: "$percentage" },
+            },
+          },
+        ]),
+      ]);
+
+      const quizStats = quizRows[0] ?? {};
+
+      res.status(200).json({
+        success: true,
+        analytics: {
+          totals: {
+            quizSeconds: totals.quizSeconds,
+            videoSeconds: totals.videoSeconds,
+            totalSeconds: totals.totalSeconds,
+            quizHours: Math.round((totals.quizSeconds / 3600) * 100) / 100,
+            videoHours: Math.round((totals.videoSeconds / 3600) * 100) / 100,
+            totalHours: Math.round((totals.totalSeconds / 3600) * 100) / 100,
+          },
+          counts,
+          quiz: {
+            averagePercentage: Math.round((quizStats.avgPercentage ?? 0) * 100) / 100,
+            bestPercentage: Math.round((quizStats.bestPercentage ?? 0) * 100) / 100,
+          },
+          streakDays,
+          daily,
         },
       });
     } catch (error: any) {

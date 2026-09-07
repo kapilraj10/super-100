@@ -6,6 +6,7 @@ import { signOut } from "next-auth/react";
 import ProfileInfo from "./ProfileInfo";
 import ChangePassword from "./ChangePassword";
 import CourseCard from "../Course/CourseCard";
+import MyAnalytics from "./MyAnalytics";
 import { useGetUsersAllCoursesQuery } from "@/redux/features/courses/coursesApi";
 
 type Props = {
@@ -97,6 +98,12 @@ const Profile: FC<Props> = ({ user }) => {
               You don&apos;t have any purchased courses!
             </h1>
           )}
+        </div>
+      )}
+
+      {active === 4 && (
+        <div className="w-full pl-7 px-2 800px:px-10 800px:pl-8 mt-[80px]">
+          <MyAnalytics user={user} />
         </div>
       )}
     </div>

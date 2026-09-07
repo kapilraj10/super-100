@@ -4,6 +4,7 @@ import ErrorHandler from "../utils/ErrorHandler";
 import QuizModel, { IQuiz } from "../models/quiz.model";
 import AttemptModel, { IAttemptAnswer } from "../models/attempt.model";
 import { hasActiveSubscription } from "../services/subscription.service";
+import { recordStudyActivity } from "../services/study.service";
 
 // start (or resume) an attempt for a quiz
 export const startAttempt = CatchAsyncError(
@@ -185,6 +186,11 @@ export const submitAttempt = CatchAsyncError(
       attempt.submittedAt = new Date();
 
       await attempt.save();
+
+      // count the time spent on this quiz toward today's study analytics
+      await recordStudyActivity(String(req.user?._id), {
+        quizSeconds: attempt.timeTaken,
+      });
 
       res.status(200).json({
         success: true,

@@ -12,6 +12,7 @@ import ejs from "ejs";
 import sendMail from "../utils/sendMail";
 import NotificationModel from "../models/notification.Model";
 import CourseProgressModel from "../models/progress.model";
+import { recordStudyActivity } from "../services/study.service";
 import userModel from "../models/user.model";
 
 // a user can open course content when enrolled/purchased, the course is free,
@@ -323,10 +324,11 @@ export const updateCourseProgress = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const courseId = req.params.id;
-      const { lectureId, completed, positionSeconds } = req.body as {
+      const { lectureId, completed, positionSeconds, watchedSeconds } = req.body as {
         lectureId?: string;
         completed?: boolean;
         positionSeconds?: number;
+        watchedSeconds?: number;
       };
 
       if (!lectureId) {
@@ -345,20 +347,29 @@ export const updateCourseProgress = CatchAsyncError(
         return next(new ErrorHandler("Lecture not found in this course", 404));
       }
 
+      const userId = String(req.user?._id);
+
       const doc = await CourseProgressModel.findOne({
-        userId: String(req.user?._id),
+        userId,
         courseId,
       });
 
+      // incremental seconds of actual playback (not position jumps)
+      const deltaWatch =
+        typeof watchedSeconds === "number" && watchedSeconds > 0
+          ? Math.min(Math.round(watchedSeconds), 30 * 60)
+          : 0;
+
       if (!doc) {
         await CourseProgressModel.create({
-          userId: String(req.user?._id),
+          userId,
           courseId,
           lectures: [
             {
               lectureId,
               completed: Boolean(completed),
               positionSeconds: Math.max(0, Number(positionSeconds) || 0),
+              watchedSeconds: deltaWatch,
               updatedAt: new Date(),
             },
           ],
@@ -376,20 +387,27 @@ export const updateCourseProgress = CatchAsyncError(
               0,
               Math.min(Number(positionSeconds) || 0, 24 * 60 * 60)
             );
+          if (deltaWatch > 0) lecture.watchedSeconds += deltaWatch;
           lecture.updatedAt = new Date();
         } else {
           doc.lectures.push({
             lectureId,
             completed: Boolean(completed),
             positionSeconds: Math.max(0, Number(positionSeconds) || 0),
+            watchedSeconds: deltaWatch,
             updatedAt: new Date(),
           });
         }
         await doc.save();
       }
 
+      // count playback time toward today's study analytics
+      if (deltaWatch > 0) {
+        await recordStudyActivity(userId, { videoSeconds: deltaWatch });
+      }
+
       const progress = await buildCourseProgress(
-        String(req.user?._id),
+        userId,
         courseId,
         course.courseData?.length ?? 0
       );

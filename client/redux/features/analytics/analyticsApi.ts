@@ -23,7 +23,20 @@ export const analyticsApi = apiSlice.injectEndpoints({
                 credentials: 'include' as const,
             })
         }),
+        // logged-in user's own study analytics (video + MCQ hours)
+        getMyAnalytics: builder.query({
+            query: () => ({
+                url: 'my-analytics',
+                method: 'GET',
+                credentials: 'include' as const,
+            }),
+        }),
     }),
 });
 
-export const { useGetCoursesAnalyticsQuery,useGetUsersAnalyticsQuery,useGetOrdersAnalyticsQuery } = analyticsApi;
+export const {
+    useGetCoursesAnalyticsQuery,
+    useGetUsersAnalyticsQuery,
+    useGetOrdersAnalyticsQuery,
+    useGetMyAnalyticsQuery,
+} = analyticsApi;

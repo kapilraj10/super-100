@@ -19,6 +19,7 @@ import {
   changePassword,
   updateProfileInfo,
 } from "@utils/api";
+import StudyAnalytics from "./study.analytics";
 
 interface MenuItemProps {
   icon: keyof typeof Ionicons.glyphMap;
@@ -208,6 +209,9 @@ export default function ProfileScreen() {
             <Text style={styles.quickStatLabel}>Alerts</Text>
           </Pressable>
         </View>
+
+        {/* study analytics */}
+        <StudyAnalytics />
 
         {/* account section */}
         <Text style={styles.sectionTitle}>Account</Text>

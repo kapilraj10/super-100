@@ -4,6 +4,7 @@ export interface ILectureProgress {
   lectureId: string;
   completed: boolean;
   positionSeconds: number;
+  watchedSeconds: number;
   updatedAt: Date;
 }
 
@@ -18,6 +19,7 @@ const lectureProgressSchema = new Schema<ILectureProgress>(
     lectureId: { type: String, required: true },
     completed: { type: Boolean, default: false },
     positionSeconds: { type: Number, default: 0 },
+    watchedSeconds: { type: Number, default: 0 },
     updatedAt: { type: Date, default: Date.now },
   },
   { _id: false }

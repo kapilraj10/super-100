@@ -840,6 +840,7 @@ export async function saveLectureProgress(
     lectureId: string;
     completed?: boolean;
     positionSeconds?: number;
+    watchedSeconds?: number;
   }
 ): Promise<CourseProgressSummary> {
   const data = await request(`/update-course-progress/${courseId}`, {
@@ -848,6 +849,48 @@ export async function saveLectureProgress(
     auth: true,
   });
   return (data as ProgressEnvelope).progress;
+}
+
+// ---------------------------------------------------------------------------
+// Study analytics ("kati ghanta padyo")
+// ---------------------------------------------------------------------------
+
+export interface DailyStudy {
+  date: string;
+  quizSeconds: number;
+  videoSeconds: number;
+  totalSeconds: number;
+}
+
+export interface MyAnalytics {
+  totals: {
+    quizSeconds: number;
+    videoSeconds: number;
+    totalSeconds: number;
+    quizHours: number;
+    videoHours: number;
+    totalHours: number;
+  };
+  counts: {
+    quizzesTaken: number;
+    lecturesCompleted: number;
+    coursesStarted: number;
+  };
+  quiz: {
+    averagePercentage: number;
+    bestPercentage: number;
+  };
+  streakDays: number;
+  daily: DailyStudy[];
+}
+
+interface AnalyticsEnvelope extends ApiEnvelope {
+  analytics: MyAnalytics;
+}
+
+export async function fetchMyAnalytics(): Promise<MyAnalytics> {
+  const data = await request("/my-analytics", { method: "GET", auth: true });
+  return (data as AnalyticsEnvelope).analytics;
 }
 
 // ---------------------------------------------------------------------------
