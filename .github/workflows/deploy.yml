@@ -1,13 +1,46 @@
-name: Deploy Super100
+name: Build, Push and Deploy Super100
 
 on:
   push:
     branches:
       - development
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and Push Backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/super100-backend:development
+
+      - name: Build and Push Client
+        uses: docker/build-push-action@v6
+        with:
+          context: ./client
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/super100-client:development
+
   deploy:
     runs-on: ubuntu-latest
+    needs: build-and-push
 
     steps:
       - name: Deploy to VPS
@@ -31,6 +64,7 @@ jobs:
             echo "Cleaning old images..."
             docker image prune -f
 
-            echo "Deployment completed!"
-
+            echo "Checking container status..."
             docker compose ps
+
+            echo "Deployment completed successfully!"
