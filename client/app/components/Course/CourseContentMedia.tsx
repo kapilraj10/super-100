@@ -95,7 +95,7 @@ const CourseContentMedia = ({
     if (!ENDPOINT) return;
 
     const socket = socketIO(ENDPOINT, {
-      transports: ["polling", "websocket"],
+      transports: ["websocket"],
       reconnectionAttempts: 3,
       timeout: 5000,
     });

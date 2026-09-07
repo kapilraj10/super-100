@@ -1,6 +1,7 @@
 import { styles } from "@/app/styles/style";
 import { useGetHeroDataQuery } from "@/redux/features/layout/layoutApi";
 import React, { FC, useEffect, useState } from "react";
+import toast from "react-hot-toast";
 
 type Props = {
   courseInfo: any;
@@ -8,6 +9,40 @@ type Props = {
   active: number;
   setActive: (active: number) => void;
 };
+
+// The thumbnail is sent to the API as a base64 data-URL, so uploads are limited
+// by the server's body size (currently nginx's ~1MB cap). Resize + re-encode to
+// JPEG so a camera photo stays well under 1MB instead of sending multi-MB base64.
+const MAX_THUMB_WIDTH = 1280;
+const THUMBNAIL_QUALITY = 0.8;
+
+function compressThumbnail(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const image = new window.Image();
+    image.onload = () => {
+      const scale = Math.min(1, MAX_THUMB_WIDTH / image.width);
+      const width = Math.round(image.width * scale);
+      const height = Math.round(image.height * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      URL.revokeObjectURL(objectUrl);
+      if (!ctx) {
+        reject(new Error("Canvas is not supported in this browser"));
+        return;
+      }
+      ctx.drawImage(image, 0, 0, width, height);
+      resolve(canvas.toDataURL("image/jpeg", THUMBNAIL_QUALITY));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Could not read the image file"));
+    };
+    image.src = objectUrl;
+  });
+}
 
 const CourseInformation: FC<Props> = ({
   courseInfo,
@@ -32,17 +67,14 @@ const CourseInformation: FC<Props> = ({
     setActive(active + 1);
   };
 
-  const handleFileChange = (e: any) => {
+  const handleFileChange = async (e: any) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-
-      reader.onload = (e: any) => {
-        if (reader.readyState === 2) {
-          setCourseInfo({ ...courseInfo, thumbnail: reader.result });
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      const thumbnail = await compressThumbnail(file);
+      setCourseInfo({ ...courseInfo, thumbnail });
+    } catch (error: any) {
+      toast.error(error?.message || "Could not read the image file");
     }
   };
 
@@ -56,19 +88,17 @@ const CourseInformation: FC<Props> = ({
     setDragging(false);
   };
 
-  const handleDrop = (e: any) => {
+  const handleDrop = async (e: any) => {
     e.preventDefault();
     setDragging(false);
 
     const file = e.dataTransfer.files?.[0];
-
-    if (file) {
-      const reader = new FileReader();
-
-      reader.onload = () => {
-        setCourseInfo({ ...courseInfo, thumbnail: reader.result });
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      const thumbnail = await compressThumbnail(file);
+      setCourseInfo({ ...courseInfo, thumbnail });
+    } catch (error: any) {
+      toast.error(error?.message || "Could not read the image file");
     }
   };
 

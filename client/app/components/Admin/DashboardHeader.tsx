@@ -50,7 +50,7 @@ const DashboardHeader: FC<Props> = ({ open, setOpen }) => {
     if (!ENDPOINT) return;
 
     const socket = socketIO(ENDPOINT, {
-      transports: ["polling", "websocket"],
+      transports: ["websocket"],
       reconnectionAttempts: 3,
       timeout: 5000,
     });
