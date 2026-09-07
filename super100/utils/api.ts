@@ -852,6 +852,53 @@ export async function saveLectureProgress(
 }
 
 // ---------------------------------------------------------------------------
+// Video source resolution
+// ---------------------------------------------------------------------------
+// `courseData[].videoUrl` can be one of:
+//   1. a direct media URL (.mp4 / .m3u8 / .webm)           → play as-is
+//   2. a YouTube link                                      → not natively playable
+//   3. a VdoCipher video ID (what admins usually paste)    → exchange for a
+//      real stream URL via the backend, keeping the API secret server-side
+
+const RESOLVED_SOURCE_TTL_MS = 10 * 60 * 1000;
+const resolvedSourceCache = new Map<string, { url: string; at: number }>();
+
+const isDirectMediaUrl = (value: string): boolean =>
+  /^https?:\/\//i.test(value) && /\.(mp4|m3u8|webm)(\?|#|$)/i.test(value);
+
+const isYouTubeUrl = (value: string): boolean =>
+  /youtu\.?be/i.test(value);
+
+interface VideoSourceEnvelope extends ApiEnvelope {
+  video?: { url?: string; sources?: string[] };
+}
+
+// Returns a directly playable stream URL for the stored `videoUrl`, or null
+// when the lesson cannot be played natively (e.g. YouTube).
+export async function resolveVideoSource(videoUrl?: string): Promise<string | null> {
+  if (!videoUrl || typeof videoUrl !== "string") return null;
+
+  if (isDirectMediaUrl(videoUrl)) return videoUrl;
+  if (isYouTubeUrl(videoUrl)) return null;
+
+  // otherwise treat as a VdoCipher video id — cache the resolved stream
+  const cached = resolvedSourceCache.get(videoUrl);
+  if (cached && Date.now() - cached.at < RESOLVED_SOURCE_TTL_MS) return cached.url;
+
+  const data = await request("/resolve-video-url", {
+    method: "POST",
+    body: { videoId: videoUrl.trim() },
+    auth: true,
+  });
+  const url = (data as VideoSourceEnvelope).video?.url;
+  if (url) {
+    resolvedSourceCache.set(videoUrl, { url, at: Date.now() });
+    return url;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Study analytics ("kati ghanta padyo")
 // ---------------------------------------------------------------------------
 

@@ -746,3 +746,134 @@ export const generateVideoUrl = CatchAsyncError(
     }
   }
 );
+
+const VDOPLAYER_API = "https://dev.vdocipher.com/api";
+
+// Resolve a VdoCipher video ID into a directly playable stream URL for native
+// players (ExoPlayer/Media3 on Android). The web app plays VdoCipher through an
+// iframe, but React Native has no iframe — so the ID must be exchanged for a
+// real HLS/MP4 URL. Two-step exchange keeps VDOCIPHER_API_SECRET server-side.
+export const resolveDirectVideo = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { videoId } = req.body as { videoId?: string };
+
+      if (!videoId || typeof videoId !== "string") {
+        return next(new ErrorHandler("videoId is required", 400));
+      }
+
+      if (!process.env.VDOCIPHER_API_SECRET) {
+        return next(
+          new ErrorHandler("VDOCIPHER_API_SECRET is not configured", 500)
+        );
+      }
+
+      // step 1: obtain a short-lived otp + opaque playbackInfo
+      const otpRes = await axios.post(
+        `${VDOPLAYER_API}/videos/${encodeURIComponent(videoId)}/otp`,
+        { ttl: 900 },
+        {
+          timeout: 15000,
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: `Apisecret ${process.env.VDOCIPHER_API_SECRET.trim()}`,
+          },
+        }
+      );
+
+      const otp = otpRes.data?.otp as string | undefined;
+      const playbackInfo = otpRes.data?.playbackInfo as string | undefined;
+
+      if (!otp || !playbackInfo) {
+        console.error("[video] VdoCipher OTP response missing otp/playbackInfo", {
+          status: otpRes.status,
+          videoId,
+        });
+        return next(
+          new ErrorHandler("Could not obtain a video access token", 502)
+        );
+      }
+
+      // step 2: exchange otp for the actual stream manifest (hls) / mp4 tracks
+      const metaRes = await axios.post(
+        `${VDOPLAYER_API}/meta/${encodeURIComponent(videoId)}/tokens/otp`,
+        { otp, playbackInfo },
+        {
+          timeout: 15000,
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: `Apisecret ${process.env.VDOCIPHER_API_SECRET.trim()}`,
+          },
+        }
+      );
+
+      const media = metaRes.data?.playbackInfo?.media ?? {};
+
+      // collect candidate stream URLs in preferred order (mp4 progressive first)
+      const sources: string[] = [];
+      let preferredUrl: string | null = null;
+
+      if (Array.isArray(media.videos)) {
+        const tracks = media.videos
+          .map((v: any) => ({ w: Number(v?.width) || 0, url: v?.src?.[0]?.url as string | undefined }))
+          .filter((t: any) => typeof t.url === "string" && t.url.startsWith("http"))
+          .sort((a: any, b: any) => b.w - a.w);
+        for (const t of tracks) {
+          sources.push(t.url);
+          if (!preferredUrl) preferredUrl = t.url;
+        }
+      }
+
+      const hls = media.hls?.url as string | undefined;
+      if (typeof hls === "string" && hls.startsWith("http")) {
+        if (!preferredUrl) preferredUrl = hls;
+        sources.push(hls);
+      }
+
+      const dash = media.dash?.url as string | undefined;
+      if (typeof dash === "string" && dash.startsWith("http")) {
+        sources.push(dash);
+      }
+
+      if (!preferredUrl) {
+        console.error("[video] VdoCipher returned no playable streams", {
+          videoId,
+          metaStatus: metaRes.status,
+          mediaKeys: Object.keys(media),
+        });
+        return next(
+          new ErrorHandler("VdoCipher did not return a playable stream", 502)
+        );
+      }
+
+      console.log("[video] resolved VdoCipher source", {
+        videoId,
+        type: preferredUrl.includes(".m3u8") ? "hls" : "mp4",
+        sourceCount: sources.length,
+      });
+
+      res.status(200).json({
+        success: true,
+        video: {
+          url: preferredUrl,
+          sources: Array.from(new Set(sources)),
+        },
+      });
+    } catch (error: any) {
+      console.error("[video] VdoCipher resolution failed", {
+        videoId: req.body?.videoId,
+        message: error?.message,
+        status: error?.response?.status,
+        responseBody: error?.response?.data ?? null,
+      });
+      return next(
+        new ErrorHandler(
+          `Video source resolution failed: ${error?.message ?? "unknown error"}`,
+          502
+        )
+      );
+    }
+  }
+);

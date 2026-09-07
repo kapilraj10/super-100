@@ -8,21 +8,21 @@
     "scheme": "super100",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/icon.png"
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/expo.icon",
-        "backgroundImage": "./assets/images/expo.icon",
-        "monochromeImage": "./assets/images/expo.icon"
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundImage": "./assets/images/icon.png",
+        "monochromeImage": "./assets/images/icon.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.kapil_5.super100"
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/expo.icon"
+      "favicon": "./assets/images/icon.png"
     },
     "plugins": [
       "expo-router",
@@ -30,7 +30,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",
-          "image": "./assets/images/expo.icon",
+          "image": "./assets/images/icon.png",
           "imageWidth": 76
         }
       ],

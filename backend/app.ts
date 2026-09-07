@@ -24,7 +24,7 @@ import connectDB from "./utils/db";
 import { initSocketServer } from "./socketServer";
 
 const allowedOrigins = [
-  "http://localhost:3000",
+  "https://apilms.kapilrajkc.com.np",
   ...(process.env.ORIGIN
     ? process.env.ORIGIN.split(",")
       .map((origin) => origin.trim())

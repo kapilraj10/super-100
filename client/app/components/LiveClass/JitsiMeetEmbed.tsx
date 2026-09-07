@@ -16,10 +16,15 @@ type Props = {
   displayName?: string;
 };
 
+// If the in-page meeting has not come up within this window the overlay shows
+// a clear "open in new tab" fallback instead of spinning forever.
+const READY_TIMEOUT_MS = 15000;
+
 /**
- * Embeds a Jitsi Meet conference directly inside the page using the
- * official external API (iframe). Falls back to opening a new tab
- * when the meeting server cannot be reached.
+ * Embeds a Jitsi Meet conference directly inside the page using the official
+ * external API (iframe). The free meet.jit.si instance is often slow/unstable,
+ * so we always surface an "open in new tab" escape hatch, and never rely on a
+ * stale <script> tag or a single failed attempt.
  */
 const JitsiMeetEmbed: FC<Props> = ({ url, displayName }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -30,14 +35,24 @@ const JitsiMeetEmbed: FC<Props> = ({ url, displayName }) => {
   useEffect(() => {
     let api: { dispose: () => void } | null = null;
     let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const fail = () => {
+      if (!disposed) setStatus("error");
+    };
 
     const start = () => {
+      if (disposed || !window.JitsiMeetExternalAPI) {
+        fail();
+        return;
+      }
       try {
         const parsed = new URL(url);
         const domain = parsed.hostname;
         const roomName = parsed.pathname.replace(/^\/+/, "");
-        if (!window.JitsiMeetExternalAPI || !roomName) {
-          throw new Error("Jitsi unavailable");
+        if (!roomName) {
+          fail();
+          return;
         }
         api = new window.JitsiMeetExternalAPI(domain, {
           roomName,
@@ -50,37 +65,41 @@ const JitsiMeetEmbed: FC<Props> = ({ url, displayName }) => {
             startWithAudioMuted: true,
           },
           interfaceConfigOverwrite: {
-            DEFAULT_LOGO_URL: "",
             SHOW_JITSI_WATERMARK: false,
           },
         });
         setStatus("ready");
       } catch {
-        if (!disposed) setStatus("error");
+        fail();
       }
     };
 
-    const domain = new URL(url).hostname;
-    const src = `https://${domain}/external_api.js`;
+    // A fresh script element per mount — reusing a previously-loaded/failed
+    // <script> and attaching listeners afterwards never fires, which left the
+    // overlay stuck on "loading" (black box) on second visits.
+    const loadScript = () => {
+      const parsed = new URL(url);
+      const src = `https://${parsed.hostname}/external_api.js`;
+      const script = document.createElement("script");
+      script.src = src;
+      script.async = true;
+      script.addEventListener("load", () => !disposed && start());
+      script.addEventListener("error", () => !disposed && fail());
+      document.body.appendChild(script);
+    };
 
     if (window.JitsiMeetExternalAPI) {
       start();
     } else {
-      const existing = document.querySelector<HTMLScriptElement>(
-        `script[src="${src}"]`,
-      );
-      const script = existing ?? document.createElement("script");
-      if (!existing) {
-        script.src = src;
-        script.async = true;
-        document.body.appendChild(script);
-      }
-      script.addEventListener("load", () => !disposed && start());
-      script.addEventListener("error", () => !disposed && setStatus("error"));
+      loadScript();
     }
+
+    // never hang on "Connecting…" — fall back to a new-tab join after a while
+    timer = setTimeout(fail, READY_TIMEOUT_MS);
 
     return () => {
       disposed = true;
+      if (timer) clearTimeout(timer);
       try {
         api?.dispose();
       } catch {
@@ -102,18 +121,19 @@ const JitsiMeetEmbed: FC<Props> = ({ url, displayName }) => {
           ) : (
             <>
               <p className="text-[14px] px-4 text-center">
-                Could not load the meeting inside this page.
+                The meeting could not start inside this page (the free Jitsi
+                server is often slow in Nepal). Join it in a new tab instead.
               </p>
-              <a
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                className="bg-[#2190ff] text-white px-4 py-2 rounded-lg text-[14px]"
-              >
-                Open in new tab instead
-              </a>
             </>
           )}
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="bg-[#2190ff] hover:bg-[#147dd8] text-white px-5 py-2.5 rounded-lg text-[14px] font-semibold"
+          >
+            Open meeting in new tab
+          </a>
         </div>
       )}
     </div>

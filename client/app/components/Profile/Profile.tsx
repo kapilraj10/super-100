@@ -49,10 +49,13 @@ const Profile: FC<Props> = ({ user }) => {
 
   useEffect(() => {
     if (data) {
+      // user.courses entries are stored as { courseId } on the backend; older/
+      // edge cases may have flattened the doc under _id, so match both forms
       const filteredCourses = user.courses
-        .map((userCourse: any) =>
-          data.courses.find((course: any) => course._id === userCourse._id),
-        )
+        .map((userCourse: any) => {
+          const refId = userCourse.courseId ?? userCourse._id;
+          return data.courses.find((course: any) => course._id === refId);
+        })
         .filter((course: any) => course !== undefined);
       setCourses(filteredCourses);
     }
