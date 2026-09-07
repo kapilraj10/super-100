@@ -33,7 +33,13 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
   const discountPercentengePrice = dicountPercentenge.toFixed(0);
 
   const isPurchased =
-    user && user?.courses?.find((item: any) => item._id === data._id);
+    (user &&
+      user?.courses?.find(
+        (item: any) =>
+          item.courseId === data._id ||
+          item._id === data._id,
+      )) ||
+    Number(data.price) === 0;
 
   const handleOrder = async () => {
     if (user) {

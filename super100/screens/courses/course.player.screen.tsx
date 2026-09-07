@@ -19,12 +19,13 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useVideoPlayer, VideoView, VideoTrack } from "expo-video";
+import { useVideoPlayer, VideoView, VideoSource, VideoTrack } from "expo-video";
 
 import {
   CourseLecture,
   CourseProgressSummary,
   fetchCourseContent,
+  resolveVideoSource,
   saveLectureProgress,
 } from "@utils/api";
 
@@ -55,6 +56,15 @@ function cloudinaryQualities(
     label: o.label,
     url: o.w ? `${prefix}w_${o.w},q_auto/${rest}` : url,
   }));
+}
+
+// give ExoPlayer/Media3 an explicit hint for HLS manifests so it doesn't fall
+// back to content sniffing (which produced "NoDeclaredBrand" for live streams)
+function toVideoSource(url: string): VideoSource {
+  if (/\.m3u8(\?|#|$)/i.test(url)) {
+    return { uri: url, contentType: "hls" };
+  }
+  return url;
 }
 
 function trackLabel(track: VideoTrack): string {
@@ -102,6 +112,8 @@ export default function CoursePlayerScreen() {
   const watchedAccumulatorRef = useRef(0);
   const pendingSeekRef = useRef<number | null>(null);
   const playOnReadyRef = useRef(false);
+  // the actual URL handed to the player, so playback errors can be diagnosed
+  const sourceUrlRef = useRef<string | null>(null);
 
   const activeLecture =
     content.find((l) => l._id === activeLectureId) ?? null;
@@ -168,13 +180,47 @@ export default function CoursePlayerScreen() {
       watchedAccumulatorRef.current = 0;
       setSelectedQualityLabel("Auto");
 
+      // videoUrl may be an mp4/m3u8 URL, a YouTube link, or — most commonly — a
+      // VdoCipher video ID. Only the first is directly playable; the ID must be
+      // exchanged for a real stream URL via the backend first.
+      let sourceUrl: string | null;
+      try {
+        sourceUrl = await resolveVideoSource(lecture.videoUrl);
+      } catch (err) {
+        setPlaybackFailed(true);
+        setPlaybackErrorMsg(
+          err instanceof Error
+            ? `Could not load video source: ${err.message}`
+            : "Could not load video source.",
+        );
+        return;
+      }
+
+      if (!sourceUrl) {
+        setPlaybackFailed(true);
+        setPlaybackErrorMsg(
+          "This lesson isn't playable in the mobile app yet (YouTube lessons are not natively supported).",
+        );
+        return;
+      }
+
+      sourceUrlRef.current = sourceUrl;
+      console.log("[course-player] starting lecture", {
+        lectureId: lecture._id,
+        kind: /\.m3u8(\?|#|$)/i.test(sourceUrl) ? "hls" : "mp4",
+        storedType: /^https?:\/\//i.test(lecture.videoUrl)
+          ? "url"
+          : "vdocipher-id",
+        sourceIsStoredUrl: sourceUrl === lecture.videoUrl,
+      });
+
       const resumeAt = progress?.lastPositionByLecture[lecture._id] ?? 0;
       pendingSeekRef.current = Math.max(0, resumeAt - 3); // small rewind for context
       playOnReadyRef.current = true;
 
       player.playbackRate = speed;
       if (player.playing) player.pause();
-      await player.replaceAsync(lecture.videoUrl as any);
+      await player.replaceAsync(toVideoSource(sourceUrl));
 
       void persistProgress(lecture._id, {});
     },
@@ -229,6 +275,11 @@ export default function CoursePlayerScreen() {
         setPlaybackErrorMsg(
           error?.message || "This video could not be played. Please retry.",
         );
+        console.log("[course-player] playback error", {
+          lectureId: activeRef.current.id,
+          source: sourceUrlRef.current,
+          message: error?.message,
+        });
         return;
       }
       if (status === "readyToPlay") {
@@ -341,9 +392,10 @@ export default function CoursePlayerScreen() {
       return;
     }
     setSelectedQualityLabel(label);
+    sourceUrlRef.current = url;
     pendingSeekRef.current = player.currentTime || 0;
     playOnReadyRef.current = player.playing;
-    void player.replaceAsync(url as any);
+    void player.replaceAsync(toVideoSource(url));
   };
 
   if (loading) return <LoadingView label="Opening course..." />;

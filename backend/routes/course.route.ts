@@ -13,6 +13,7 @@ import {
   getCourseProgress,
   getMyCourses,
   getSingleCourse,
+  resolveDirectVideo,
   updateCourseProgress,
   uploadCourse,
 } from "../controllers/course.controller";
@@ -69,6 +70,9 @@ courseRouter.put(
 );
 
 courseRouter.post("/getVdoCipherOTP", generateVideoUrl);
+
+// exchange a VdoCipher video ID for a directly playable stream URL (native apps)
+courseRouter.post("/resolve-video-url", isAutheticated, resolveDirectVideo);
 
 courseRouter.delete(
   "/delete-course/:id",
