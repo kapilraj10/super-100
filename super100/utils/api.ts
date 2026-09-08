@@ -855,7 +855,8 @@ export async function saveLectureProgress(
 // Video source resolution
 // ---------------------------------------------------------------------------
 // `courseData[].videoUrl` can be one of:
-//   1. a direct media URL (.mp4 / .m3u8 / .webm)           → play as-is
+//   1. a direct media URL (.mp4 / .m3u8 / .webm / any Cloudinary video link)
+//                                                                     → play as-is
 //   2. a YouTube link                                      → not natively playable
 //   3. a VdoCipher video ID (what admins usually paste)    → exchange for a
 //      real stream URL via the backend, keeping the API secret server-side
@@ -863,8 +864,13 @@ export async function saveLectureProgress(
 const RESOLVED_SOURCE_TTL_MS = 10 * 60 * 1000;
 const resolvedSourceCache = new Map<string, { url: string; at: number }>();
 
+const isCloudinaryVideoUrl = (value: string): boolean =>
+  /^https?:\/\/res\.cloudinary\.com\//i.test(value) &&
+  value.includes("/video/upload/");
+
 const isDirectMediaUrl = (value: string): boolean =>
-  /^https?:\/\//i.test(value) && /\.(mp4|m3u8|webm)(\?|#|$)/i.test(value);
+  /^https?:\/\//i.test(value) &&
+  (isCloudinaryVideoUrl(value) || /\.(mp4|m3u8|webm)(\?|#|$)/i.test(value));
 
 const isYouTubeUrl = (value: string): boolean =>
   /youtu\.?be/i.test(value);

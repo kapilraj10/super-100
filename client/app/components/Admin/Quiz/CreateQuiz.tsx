@@ -17,6 +17,7 @@ interface Question {
   correctAnswer: string;
   explanation: string;
   marks: number;
+  timePerQuestion: number;
 }
 
 const emptyQuestion = (): Question => ({
@@ -28,6 +29,7 @@ const emptyQuestion = (): Question => ({
   correctAnswer: "A",
   explanation: "",
   marks: 1,
+  timePerQuestion: 30,
 });
 
 const ANSWER_INDEX: Record<string, number> = { A: 0, B: 1, C: 2, D: 3 };
@@ -51,6 +53,7 @@ const CreateQuiz: FC<Props> = () => {
     difficulty: "medium",
     durationMinutes: 15,
     isPremium: false,
+    negativeMarking: false,
     isActive: true,
   });
   const [questions, setQuestions] = useState<Question[]>([emptyQuestion()]);
@@ -128,6 +131,7 @@ const CreateQuiz: FC<Props> = () => {
           correctIndex: ANSWER_INDEX[q.correctAnswer],
           explanation: q.explanation.trim() || undefined,
           marks: Number(q.marks) || 1,
+          timePerQuestion: Number(q.timePerQuestion) || 30,
         };
       }),
     };
@@ -233,6 +237,15 @@ const CreateQuiz: FC<Props> = () => {
             </label>
             <label className="flex items-center gap-2 text-black dark:text-white">
               <input
+                name="negativeMarking"
+                type="checkbox"
+                checked={quizMeta.negativeMarking}
+                onChange={handleMetaChange}
+              />
+              Negative Marking
+            </label>
+            <label className="flex items-center gap-2 text-black dark:text-white">
+              <input
                 name="isActive"
                 type="checkbox"
                 checked={quizMeta.isActive}
@@ -298,7 +311,7 @@ const CreateQuiz: FC<Props> = () => {
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-3">
                 <div>
                   <label className={`${styles.label} !text-[14px]`}>
                     Correct Answer *
@@ -325,6 +338,18 @@ const CreateQuiz: FC<Props> = () => {
                     value={q.marks}
                     onChange={(e) =>
                       handleQuestionChange(index, "marks", Number(e.target.value))
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={`${styles.label} !text-[14px]`}>Time (sec)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    className={`${styles.input}`}
+                    value={q.timePerQuestion}
+                    onChange={(e) =>
+                      handleQuestionChange(index, "timePerQuestion", Number(e.target.value))
                     }
                   />
                 </div>

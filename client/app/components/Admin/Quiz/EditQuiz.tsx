@@ -18,6 +18,7 @@ interface Question {
   correctAnswer: string;
   explanation: string;
   marks: number;
+  timePerQuestion: number;
 }
 
 const ANSWER_LETTERS = ["A", "B", "C", "D"] as const;
@@ -32,6 +33,7 @@ const toFormQuestion = (q: any): Question => ({
   correctAnswer: ANSWER_LETTERS[q.correctIndex] || "A",
   explanation: q.explanation || "",
   marks: q.marks ?? 1,
+  timePerQuestion: q.timePerQuestion ?? 30,
 });
 
 type Props = {
@@ -59,6 +61,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
     difficulty: "medium",
     durationMinutes: 15,
     isPremium: false,
+    negativeMarking: false,
     isActive: true,
   });
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -73,6 +76,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
         difficulty: quiz.difficulty || "medium",
         durationMinutes: quiz.durationMinutes || 15,
         isPremium: !!quiz.isPremium,
+        negativeMarking:!!quiz.negativeMarking,
         isActive: quiz.isActive !== false,
       });
       setQuestions((quiz.questions || []).map(toFormQuestion));
@@ -114,6 +118,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
         correctAnswer: "A",
         explanation: "",
         marks: 1,
+        timePerQuestion: 30,
       },
     ]);
   };
@@ -164,6 +169,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
           correctIndex: ANSWER_LETTERS.indexOf(q.correctAnswer as any),
           explanation: q.explanation.trim() || undefined,
           marks: Number(q.marks) || 1,
+          timePerQuestion: Number(q.timePerQuestion) || 30,
         };
       }),
     };
@@ -272,6 +278,15 @@ const EditQuiz: FC<Props> = ({ id }) => {
             </label>
             <label className="flex items-center gap-2 text-black dark:text-white">
               <input
+                name="negativeMarking"
+                type="checkbox"
+                checked={quizMeta.negativeMarking}
+                onChange={handleMetaChange}
+              />
+              Negative Marking
+            </label>
+            <label className="flex items-center gap-2 text-black dark:text-white">
+              <input
                 name="isActive"
                 type="checkbox"
                 checked={quizMeta.isActive}
@@ -335,7 +350,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-3">
                 <div>
                   <label className={`${styles.label} !text-[14px]`}>
                     Correct Answer *
@@ -363,6 +378,18 @@ const EditQuiz: FC<Props> = ({ id }) => {
                     value={q.marks}
                     onChange={(e) =>
                       handleQuestionChange(index, "marks", Number(e.target.value))
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={`${styles.label} !text-[14px]`}>Time (sec)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    className={`${styles.input}`}
+                    value={q.timePerQuestion}
+                    onChange={(e) =>
+                      handleQuestionChange(index, "timePerQuestion", Number(e.target.value))
                     }
                   />
                 </div>

@@ -78,11 +78,12 @@ const QuizImport: FC<Props> = () => {
   return (
     <div className="w-full max-w-3xl mx-auto p-6">
       <h1 className={`${styles.title}`}>Bulk Import Quizzes (Excel)</h1>
-      <p className="pb-5 text-[15px] text-black dark:text-white">
-        Download the template, fill it with your questions (rows with the same
-        Quiz Title become one quiz), then upload it back. Mark{" "}
-        <b>Is Premium</b> = <b>TRUE</b> to publish a quiz as paid.
-      </p>
+<p className="pb-5 text-[15px] text-black dark:text-white">
+          Download the template, fill it with your questions (rows with the same
+          Quiz Title become one quiz), then upload it back. Mark{" "}
+          <b>Is Premium</b> = <b>TRUE</b> to publish a quiz as paid, and{" "}
+          <b>Negative Marking</b> = <b>TRUE</b> to deduct marks for wrong answers.
+        </p>
 
       <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-5 mb-6">
         <h2 className="text-[18px] font-Poppins font-semibold mb-2 text-black dark:text-white">
@@ -130,7 +131,7 @@ const QuizImport: FC<Props> = () => {
       </div>
 
       <div className="mt-6 text-[13px] text-slate-500 space-y-1">
-        <p>Columns: Quiz Title, Description, Category, Exam Type, Difficulty, Duration (min), Is Premium, Question Text, Option A-D, Correct Answer (A/B/C/D), Explanation, Marks.</p>
+        <p>Columns: Quiz Title, Description, Category, Exam Type, Difficulty, Duration (min), Is Premium, Negative Marking, Question Text, Option A-D, Correct Answer (A/B/C/D), Explanation, Marks, Time per Question (sec).</p>
         <p>Minimum: 2 options (A and B) and one correct answer per question.</p>
       </div>
     </div>

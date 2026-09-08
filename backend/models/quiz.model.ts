@@ -6,6 +6,7 @@ export interface IQuizQuestion {
   correctIndex: number;
   explanation?: string;
   marks: number;
+  timePerQuestion?: number;
 }
 
 export interface IQuiz extends Document {
@@ -17,6 +18,7 @@ export interface IQuiz extends Document {
   durationMinutes: number;
   questions: IQuizQuestion[];
   isPremium: boolean;
+  negativeMarking: boolean;
   isActive: boolean;
   totalMarks: number;
   questionCount: number;
@@ -49,6 +51,11 @@ const questionSchema = new Schema<IQuizQuestion>(
       type: Number,
       default: 1,
       min: 1,
+    },
+    timePerQuestion: {
+      type: Number,
+      default: 30,
+      min: 0,
     },
   },
   { _id: false }
@@ -90,6 +97,10 @@ const quizSchema = new Schema<IQuiz>(
       },
     },
     isPremium: {
+      type: Boolean,
+      default: false,
+    },
+    negativeMarking: {
       type: Boolean,
       default: false,
     },
