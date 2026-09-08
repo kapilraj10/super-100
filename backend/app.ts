@@ -25,6 +25,7 @@ import { initSocketServer } from "./socketServer";
 
 const allowedOrigins = [
   "https://apilms.kapilrajkc.com.np",
+  "http://localhost:3000",
   ...(process.env.ORIGIN
     ? process.env.ORIGIN.split(",")
       .map((origin) => origin.trim())
