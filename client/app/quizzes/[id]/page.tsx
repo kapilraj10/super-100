@@ -84,7 +84,7 @@ const QuizDetailsPage: FC<Props> = ({ params }) => {
                   { label: "Total Marks", value: quiz.totalMarks },
                   {
                     label: "Negative",
-                    value: quiz.negativeMarks ? "Yes" : "No",
+                    value: quiz.negativeMarking ? "Yes" : "No",
                   },
                 ].map((item) => (
                   <div

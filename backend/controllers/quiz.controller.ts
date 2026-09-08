@@ -9,6 +9,7 @@ const toPublicQuestion = (q: IQuiz["questions"][number]) => ({
   questionText: q.questionText,
   options: q.options,
   marks: q.marks,
+  timePerQuestion: q.timePerQuestion,
 });
 
 export const toPublicQuiz = (quiz: IQuiz) => {
@@ -22,6 +23,7 @@ export const toPublicQuiz = (quiz: IQuiz) => {
     difficulty: obj.difficulty,
     durationMinutes: obj.durationMinutes,
     isPremium: obj.isPremium,
+    negativeMarking: obj.negativeMarking,
     isActive: obj.isActive,
     totalMarks: obj.totalMarks,
     questionCount: obj.questionCount,
@@ -39,6 +41,7 @@ interface ICreateQuizBody {
   difficulty?: string;
   durationMinutes?: number;
   isPremium?: boolean;
+  negativeMarking?: boolean;
   isActive?: boolean;
   questions: Array<{
     questionText: string;
@@ -46,6 +49,7 @@ interface ICreateQuizBody {
     correctIndex: number;
     explanation?: string;
     marks?: number;
+    timePerQuestion?: number;
   }>;
 }
 
@@ -103,6 +107,7 @@ export const editQuiz = CatchAsyncError(
       if (data.difficulty !== undefined) quiz.difficulty = data.difficulty!;
       if (data.durationMinutes !== undefined) quiz.durationMinutes = data.durationMinutes!;
       if (data.isPremium !== undefined) quiz.isPremium = data.isPremium!;
+      if (data.negativeMarking !== undefined) quiz.negativeMarking = data.negativeMarking!;
       if (data.isActive !== undefined) quiz.isActive = data.isActive!;
       if (data.questions !== undefined && Array.isArray(data.questions)) {
         for (let i = 0; i < data.questions.length; i++) {
@@ -263,6 +268,7 @@ export const downloadQuizTemplate = CatchAsyncError(
         { header: "Difficulty", key: "difficulty", width: 14 },
         { header: "Duration (min)", key: "durationMinutes", width: 16 },
         { header: "Is Premium", key: "isPremium", width: 12 },
+        { header: "Negative Marking", key: "negativeMarking", width: 18 },
         { header: "Question Text*", key: "questionText", width: 50 },
         { header: "Option A*", key: "optionA", width: 30 },
         { header: "Option B*", key: "optionB", width: 30 },
@@ -271,6 +277,7 @@ export const downloadQuizTemplate = CatchAsyncError(
         { header: "Correct Answer*", key: "correctAnswer", width: 18 },
         { header: "Explanation", key: "explanation", width: 40 },
         { header: "Marks", key: "marks", width: 10 },
+        { header: "Time per Question (sec)", key: "timePerQuestion", width: 24 },
       ];
 
       // Style header row
@@ -292,6 +299,7 @@ export const downloadQuizTemplate = CatchAsyncError(
         difficulty: "medium",
         durationMinutes: 15,
         isPremium: false,
+        negativeMarking: false,
         questionText: "What is the capital of Nepal?",
         optionA: "Kathmandu",
         optionB: "Pokhara",
@@ -300,6 +308,7 @@ export const downloadQuizTemplate = CatchAsyncError(
         correctAnswer: "A",
         explanation: "Kathmandu is the capital city of Nepal.",
         marks: 1,
+        timePerQuestion: 30,
       });
 
       // Add data validation on Difficulty column (E)
@@ -309,14 +318,20 @@ export const downloadQuizTemplate = CatchAsyncError(
           allowBlank: true,
           formulae: ['"easy,medium,hard"'],
         };
-        // Correct Answer validation (M)
-        sheet.getCell(`M${row}`).dataValidation = {
+        // Correct Answer validation (N)
+        sheet.getCell(`N${row}`).dataValidation = {
           type: "list",
           allowBlank: true,
           formulae: ['"A,B,C,D"'],
         };
         // Is Premium validation (G)
         sheet.getCell(`G${row}`).dataValidation = {
+          type: "list",
+          allowBlank: true,
+          formulae: ['"TRUE,FALSE"'],
+        };
+        // Negative Marking validation (H)
+        sheet.getCell(`H${row}`).dataValidation = {
           type: "list",
           allowBlank: true,
           formulae: ['"TRUE,FALSE"'],
@@ -346,6 +361,7 @@ export const downloadQuizTemplate = CatchAsyncError(
         { field: "Difficulty", required: "No", description: "easy, medium, or hard. Default: medium." },
         { field: "Duration (min)", required: "No", description: "Quiz duration in minutes. Default: 15." },
         { field: "Is Premium", required: "No", description: "TRUE or FALSE. Default: FALSE." },
+        { field: "Negative Marking", required: "No", description: "TRUE or FALSE. If TRUE, wrong answers deduct marks. Default: FALSE." },
         { field: "Question Text*", required: "Yes", description: "The question text." },
         { field: "Option A*", required: "Yes", description: "First option." },
         { field: "Option B*", required: "Yes", description: "Second option." },
@@ -354,6 +370,7 @@ export const downloadQuizTemplate = CatchAsyncError(
         { field: "Correct Answer*", required: "Yes", description: "A, B, C, or D — which option is correct." },
         { field: "Explanation", required: "No", description: "Explanation shown after the quiz." },
         { field: "Marks", required: "No", description: "Marks per question. Default: 1." },
+        { field: "Time per Question (sec)", required: "No", description: "Time limit per question in seconds. Default: 30." },
       ];
       instructions.forEach((row) => instrSheet.addRow(row));
 
@@ -385,6 +402,7 @@ interface IExcelRow {
   difficulty?: string;
   durationMinutes?: number;
   isPremium?: boolean | string;
+  negativeMarking?: boolean | string;
   questionText: string;
   optionA: string;
   optionB: string;
@@ -393,6 +411,7 @@ interface IExcelRow {
   correctAnswer: string;
   explanation?: string;
   marks?: number;
+  timePerQuestion?: number;
 }
 
 const ANSWER_MAP: Record<string, number> = { A: 0, B: 1, C: 2, D: 3 };
@@ -427,18 +446,20 @@ export const bulkImportQuiz = CatchAsyncError(
         const quizTitle = String(row.getCell(1).text || "").trim();
         const description = String(row.getCell(2).text || "").trim();
         const category = String(row.getCell(3).text || "").trim();
-        const questionText = String(row.getCell(8).text || "").trim();
-        const optionA = String(row.getCell(9).text || "").trim();
-        const optionB = String(row.getCell(10).text || "").trim();
-        const optionC = String(row.getCell(11).text || "").trim();
-        const optionD = String(row.getCell(12).text || "").trim();
-        const correctAnswer = String(row.getCell(13).text || "").trim().toUpperCase();
-        const explanation = String(row.getCell(14).text || "").trim();
+        const questionText = String(row.getCell(9).text || "").trim();
+        const optionA = String(row.getCell(10).text || "").trim();
+        const optionB = String(row.getCell(11).text || "").trim();
+        const optionC = String(row.getCell(12).text || "").trim();
+        const optionD = String(row.getCell(13).text || "").trim();
+        const correctAnswer = String(row.getCell(14).text || "").trim().toUpperCase();
+        const explanation = String(row.getCell(15).text || "").trim();
         const examType = String(row.getCell(4).text || "").trim();
         const difficulty = String(row.getCell(5).text || "").trim();
         const durationRaw = row.getCell(6).text;
         const premiumRaw = String(row.getCell(7).text || "").trim();
-        const marksRaw = row.getCell(15).text;
+        const negativeMarkingRaw = String(row.getCell(8).text || "").trim();
+        const marksRaw = row.getCell(16).text;
+        const timePerQuestionRaw = row.getCell(17).text;
 
         // Skip completely empty rows
         if (!quizTitle && !questionText) return;
@@ -489,8 +510,13 @@ export const bulkImportQuiz = CatchAsyncError(
           ? parseInt(String(durationRaw), 10)
           : 15;
         const marks = marksRaw ? parseInt(String(marksRaw), 10) : 1;
+        const timePerQuestion = timePerQuestionRaw
+          ? parseInt(String(timePerQuestionRaw), 10)
+          : 30;
         const isPremium =
           premiumRaw.toUpperCase() === "TRUE" || premiumRaw === "1";
+        const negativeMarking =
+          negativeMarkingRaw.toUpperCase() === "TRUE" || negativeMarkingRaw === "1";
 
         rows.push({
           quizTitle,
@@ -500,6 +526,7 @@ export const bulkImportQuiz = CatchAsyncError(
           difficulty: difficulty || "medium",
           durationMinutes: isNaN(durationMinutes) ? 15 : durationMinutes,
           isPremium,
+          negativeMarking,
           questionText,
           optionA,
           optionB,
@@ -508,6 +535,7 @@ export const bulkImportQuiz = CatchAsyncError(
           correctAnswer,
           explanation,
           marks: isNaN(marks) ? 1 : marks,
+          timePerQuestion: isNaN(timePerQuestion) ? 30 : timePerQuestion,
         });
       });
 
@@ -537,6 +565,7 @@ export const bulkImportQuiz = CatchAsyncError(
           difficulty: string;
           durationMinutes: number;
           isPremium: boolean;
+          negativeMarking: boolean;
           questions: IQuiz["questions"];
         }
       >();
@@ -551,6 +580,7 @@ export const bulkImportQuiz = CatchAsyncError(
             difficulty: row.difficulty || "medium",
             durationMinutes: row.durationMinutes || 15,
             isPremium: !!row.isPremium,
+            negativeMarking: !!row.negativeMarking,
             questions: [],
           });
         }
@@ -562,6 +592,7 @@ export const bulkImportQuiz = CatchAsyncError(
           correctIndex: ANSWER_MAP[row.correctAnswer],
           explanation: row.explanation || "",
           marks: row.marks || 1,
+          timePerQuestion: row.timePerQuestion || 30,
         });
       }
 

@@ -61,11 +61,13 @@ export const startAttempt = CatchAsyncError(
           _id: quiz._id,
           title: quiz.title,
           durationMinutes: quiz.durationMinutes,
+          negativeMarking: quiz.negativeMarking,
           questionCount: quiz.questions.length,
           questions: quiz.questions.map((q) => ({
             questionText: q.questionText,
             options: q.options,
             marks: q.marks,
+            timePerQuestion: q.timePerQuestion,
           })),
         },
       });
@@ -165,6 +167,9 @@ export const submitAttempt = CatchAsyncError(
           correctCount++;
         } else {
           wrongCount++;
+          if (quiz.negativeMarking) {
+            score -= question.marks || 0;
+          }
         }
       });
 

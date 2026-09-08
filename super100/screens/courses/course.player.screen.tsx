@@ -199,7 +199,10 @@ export default function CoursePlayerScreen() {
       if (!sourceUrl) {
         setPlaybackFailed(true);
         setPlaybackErrorMsg(
-          "This lesson isn't playable in the mobile app yet (YouTube lessons are not natively supported).",
+          "Could not resolve a playable video source for this lesson. " +
+            (lecture.videoUrl && /youtu\.?be/i.test(lecture.videoUrl)
+              ? "YouTube lessons are not natively supported on mobile."
+              : "Check that the video URL in this lesson is a direct mp4/m3u8 or Cloudinary link."),
         );
         return;
       }
