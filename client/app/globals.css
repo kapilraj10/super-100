@@ -2,108 +2,154 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --foreground-rgb: 255, 255, 255;
-    --background-start-rgb: 0, 0, 0;
-    --background-end-rgb: 0, 0, 0;
+    --foreground: 15 23 42;
+    --background: 255 255 255;
+    --muted: 241 245 249;
+    --muted-foreground: 100 116 139;
+    --border: 226 232 240;
+    --ring: 37 99 235;
+    --radius: 0.625rem;
+  }
+
+  .dark {
+    --foreground: 241 245 249;
+    --background: 15 23 42;
+    --muted: 30 41 59;
+    --muted-foreground: 148 163 184;
+    --border: 51 65 85;
+    --ring: 96 165 250;
   }
 }
 
-/* Chrome, Safari, Edge, Opera */
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-Poppins antialiased;
+    color: rgb(var(--foreground));
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer components {
+  .container-main {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+  .container-narrow {
+    @apply mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8;
+  }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-surface-300 dark:bg-surface-600 rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-surface-400 dark:bg-surface-500;
+}
+
+/* Chrome, Safari, Edge */
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-::-webkit-scrollbar {
-  width: 8px;
-}
-
-/* Track */
-::-webkit-scrollbar-track {
-  background: #1771c6;
-}
-
-/* Handle */
-::-webkit-scrollbar-thumb {
-  background: #f5f5f5b0;
-}
-
-/* Handle on hover */
-::-webkit-scrollbar-thumb:hover {
-  background: #32ae7e;
-}
-
-/* Firefox */
 input[type="number"] {
   -moz-appearance: textfield;
 }
-body {
-  color: rgb(var(--foreground-rgb));
+
+/* Thin scrollbar for scrollable panels */
+.hover-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
 }
-.hero_animation {
-  background-image: linear-gradient(147.92deg, hsla(239, 76%, 53%, 0.456) 10.41%, hsla(0, 0%, 100%, 0) 89.25%);
-  animation: changeBackgroundColor 8s infinite alternate;
+.hover-scroll::-webkit-scrollbar-thumb {
+  @apply bg-surface-300 dark:bg-surface-600 rounded-full;
+}
+.hover-scroll:hover::-webkit-scrollbar-thumb {
+  @apply bg-surface-400 dark:bg-surface-500;
 }
 
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--muted)) 25%,
+    rgb(var(--muted) / 0.5) 50%,
+    rgb(var(--muted)) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+/* Text gradient */
 .text-gradient {
-  background: linear-gradient(90deg, #3e7fd9 2.34%, #5c3bd6 100.78%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  text-fill-color: transparent;
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-brand-500 to-brand-700;
 }
 
+/* Glass effect */
+.glass {
+  @apply bg-white/70 dark:bg-surface-900/70 backdrop-blur-xl;
+}
 
-@keyframes changeBackgroundColor {
-  0%, 100% {
-    opacity: 1;
-  }
-  16.67% {
-    opacity: 0.9;
-  }
-  33.33% {
-    opacity: 0.8;
-  }
-  50% {
+/* Hero animation */
+.hero-orb {
+  background: linear-gradient(
+    135deg,
+    hsla(239, 76%, 53%, 0.15) 0%,
+    hsla(262, 83%, 58%, 0.1) 50%,
+    transparent 100%
+  );
+  animation: orbFloat 12s ease-in-out infinite alternate;
+}
+
+@keyframes orbFloat {
+  0% {
+    transform: translate(0, 0) scale(1);
     opacity: 0.6;
   }
-  66.67% {
-    opacity: 0.5;
-  }
-  83.33% {
-    opacity: 0.4;
-  }
-}
-
-@keyframes shake {
-  0% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-2px);
-  }
-  40% {
-    transform: translateX(2px);
-  }
-  60% {
-    transform: translateX(-2px);
-  }
-  80% {
-    transform: translateX(2px);
+  50% {
+    transform: translate(20px, -30px) scale(1.05);
+    opacity: 0.8;
   }
   100% {
-    transform: translateX(0);
+    transform: translate(-10px, 20px) scale(0.95);
+    opacity: 0.6;
   }
 }
 
-.shake {
-  animation: shake 0.5s ease-in-out;
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+/* Focus ring */
+.focus-ring {
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-surface-900;
 }

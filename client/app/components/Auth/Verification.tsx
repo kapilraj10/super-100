@@ -1,8 +1,6 @@
-import { styles } from "@/app/styles/style";
 import { useActivationMutation } from "@/redux/features/auth/authApi";
 import React, { FC, useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
-import { VscWorkspaceTrusted } from "react-icons/vsc";
 import { useSelector } from "react-redux";
 
 type Props = {
@@ -23,17 +21,12 @@ const Verification: FC<Props> = ({ setRoute }) => {
 
   useEffect(() => {
     if (isSuccess) {
-      toast.success("Account activated successfully");
+      toast.success("Account activated successfully!");
       setRoute("Login");
     }
-    if (error) {
-      if ("data" in error) {
-        const errorData = error as any;
-        toast.error(errorData.data.message);
-        setInvalidError(true);
-      } else {
-        console.log("An error occured:", error);
-      }
+    if (error && "data" in error) {
+      toast.error((error as any).data?.message || "Verification failed");
+      setInvalidError(true);
     }
   }, [isSuccess, error]);
 
@@ -67,7 +60,6 @@ const Verification: FC<Props> = ({ setRoute }) => {
     setInvalidError(false);
     const newVerifyNumber = { ...verifyNumber, [index]: value };
     setVerifyNumber(newVerifyNumber);
-
     if (value === "" && index > 0) {
       inputRefs[index - 1].current?.focus();
     } else if (value.length === 1 && index < 3) {
@@ -76,51 +68,52 @@ const Verification: FC<Props> = ({ setRoute }) => {
   };
 
   return (
-    <div>
-      <h1 className={`${styles.title}`}>Verify Your Account</h1>
-      <br />
-      <div className="w-full flex items-center justify-center mt-2">
-        <div className="w-[80px] h-[80px] rounded-full bg-[#497DF2] flex items-center justify-center">
-          <VscWorkspaceTrusted size={40} />
+    <div className="w-full">
+      <div className="text-center mb-6">
+        <div className="w-16 h-16 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center text-brand-600 mx-auto mb-4">
+          <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+          </svg>
         </div>
+        <h2 className="text-2xl font-bold text-surface-900 dark:text-white font-Poppins">
+          Verify your email
+        </h2>
+        <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins mt-1">
+          Enter the 4-digit code sent to your email
+        </p>
       </div>
-      <br />
-      <br />
-      <div className="m-auto flex items-center justify-around">
+      <div className="flex items-center justify-center gap-3 mb-6">
         {Object.keys(verifyNumber).map((key, index) => (
           <input
             type="number"
             key={key}
             ref={inputRefs[index]}
-            className={`w-[65px] h-[65px] bg-transparent border-[3px] rounded-[10px] flex items-center text-black dark:text-white justify-center text-[18px] font-Poppins outline-none text-center ${
+            className={`w-14 h-14 text-center text-xl font-bold font-Poppins bg-surface-50 dark:bg-surface-800/50 border-2 rounded-xl outline-none transition-all ${
               invalidError
-                ? "shake border-red-500"
-                : "dark:border-white border-[#0000004a]"
+                ? "animate-pulse border-red-500 text-red-500"
+                : "border-surface-200 dark:border-surface-700 text-surface-900 dark:text-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
             }`}
-            placeholder=""
             maxLength={1}
             value={verifyNumber[key as keyof VerifyNumber]}
             onChange={(e) => handleInputChange(index, e.target.value)}
           />
         ))}
       </div>
-      <br />
-      <br />
-      <div className="w-full flex justify-center">
-        <button className={`${styles.button}`} onClick={verificationHandler}>
-          Verify OTP
-        </button>
-      </div>
-      <br />
-      <h5 className="text-center pt-4 font-Poppins text-[14px] text-black dark:text-white">
-        Go back to sign in?{" "}
-        <span
-          className="text-[#2190ff] pl-1 cursor-pointer"
+      <button
+        onClick={verificationHandler}
+        className="w-full h-11 rounded-xl bg-brand-600 text-white text-sm font-semibold font-Poppins hover:bg-brand-700 transition-all active:scale-[0.98]"
+      >
+        Verify Code
+      </button>
+      <p className="mt-6 text-center text-sm text-surface-500 font-Poppins">
+        Go back to{" "}
+        <button
           onClick={() => setRoute("Login")}
+          className="text-brand-600 hover:text-brand-700 font-semibold"
         >
           Sign in
-        </span>
-      </h5>
+        </button>
+      </p>
     </div>
   );
 };

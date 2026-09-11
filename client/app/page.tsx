@@ -1,42 +1,44 @@
 "use client";
-import React, { FC, useEffect, useState } from "react";
+import React from "react";
 import Heading from "./utils/Heading";
 import Header from "./components/Header";
 import Hero from "./components/Route/Hero";
+import Stats from "./components/Route/Stats";
+import Features from "./components/Route/Features";
 import Courses from "./components/Route/Courses";
 import Reviews from "./components/Route/Reviews";
+import CTA from "./components/Route/CTA";
 import FAQ from "./components/FAQ/FAQ";
 import Footer from "./components/Footer";
 
-interface Props { }
-
-const Page: FC<Props> = (props) => {
-  const [open, setOpen] = useState(false);
-  const [activeItem, setActiveItem] = useState(0);
-  const [route, setRoute] = useState("Login");
+const Page = () => {
+  const [open, setOpen] = React.useState(false);
+  const [activeItem, setActiveItem] = React.useState(0);
+  const [route, setRoute] = React.useState("Login");
 
   return (
-    <>
+    <div className="min-h-screen bg-white dark:bg-surface-900">
       <Heading
-        title="ELearning"
-        description="ELearning is a platform for students to learn and get help from teachers"
-        keywords="Prograaming,MERN,Redux,Machine Learning"
+        title="Super100 - Medical Entrance Preparation Platform"
+        description="Prepare for medical entrance exams with structured courses, realistic mock tests, powerful practice tools, and performance analytics."
+        keywords="medical entrance, MBBS, BDS, CEE, NEET, mock tests, practice questions, Study smart"
       />
-      <div>
-        <Header
-          open={open}
-          setOpen={setOpen}
-          activeItem={activeItem}
-          setRoute={setRoute}
-          route={route}
-        />
-        <Hero />
-        <Courses />
-        <Reviews />
-        <FAQ />
-        <Footer />
-      </div>
-    </>
+      <Header
+        open={open}
+        setOpen={setOpen}
+        activeItem={activeItem}
+        setRoute={setRoute}
+        route={route}
+      />
+      <Hero />
+      <Stats />
+      <Features />
+      <Courses />
+      <Reviews />
+      <CTA />
+      <FAQ />
+      <Footer />
+    </div>
   );
 };
 

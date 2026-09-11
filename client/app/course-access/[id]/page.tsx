@@ -6,16 +6,15 @@ import { useGetCourseDetailsQuery } from "@/redux/features/courses/coursesApi";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import React, { useEffect } from "react";
+import { FiBookOpen, FiLock } from "react-icons/fi";
 
 type Props = {
-    params:any;
-}
+  params: any;
+};
 
-const Page = ({params}: Props) => {
-    const id = params.id;
+const Page = ({ params }: Props) => {
+  const id = params.id;
   const { isLoading, error, data } = useLoadUserQuery(undefined, {});
-  // course light doc includes `price` so we can tell free courses apart (they
-  // are never pushed to user.courses)
   const { data: courseData } = useGetCourseDetailsQuery(id);
 
   const accessAllowed =
@@ -23,8 +22,6 @@ const Page = ({params}: Props) => {
     !error &&
     (data.user.role === "admin" ||
       Number(courseData?.course?.price) === 0 ||
-      // user.courses entries are stored as { courseId }; older docs may have
-      // the object flattened under _id — accept both forms
       data.user.courses.some((item: any) => {
         const refId = item.courseId ?? item._id;
         return refId === id;
@@ -42,14 +39,23 @@ const Page = ({params}: Props) => {
 
   if (data && !accessAllowed) {
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 px-5">
-        <p className="text-black dark:text-white text-[18px] font-Poppins text-center">
-          This course has not been purchased yet.
-        </p>
+      <div className="min-h-[70vh] flex flex-col items-center justify-center gap-5 px-5">
+        <div className="w-16 h-16 rounded-2xl bg-red-50 dark:bg-red-950/40 flex items-center justify-center">
+          <FiLock size={26} className="text-red-500" />
+        </div>
+        <div className="text-center">
+          <p className="text-surface-900 dark:text-white text-lg font-Poppins font-semibold">
+            This course has not been purchased yet.
+          </p>
+          <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins mt-1">
+            Enroll now to unlock the full course content.
+          </p>
+        </div>
         <Link
           href={`/course/${id}`}
-          className="bg-[#2190ff] hover:bg-[#147dd8] text-white px-6 py-2.5 rounded-lg font-semibold"
+          className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-7 py-3 rounded-xl font-Poppins font-semibold text-sm transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98]"
         >
+          <FiBookOpen size={16} />
           Buy this course
         </Link>
       </div>
@@ -65,6 +71,6 @@ const Page = ({params}: Props) => {
       <CourseContent id={id} user={data.user} />
     </div>
   );
-}
+};
 
-export default Page
+export default Page;

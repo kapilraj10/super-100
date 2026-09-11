@@ -77,7 +77,7 @@ const QuizImport: FC<Props> = () => {
 
   return (
     <div className="w-full max-w-3xl mx-auto p-6">
-      <h1 className={`${styles.title}`}>Bulk Import Quizzes (Excel)</h1>
+      <h1 className={`${styles.heading3}`}>Bulk Import Quizzes (Excel)</h1>
 <p className="pb-5 text-[15px] text-black dark:text-white">
           Download the template, fill it with your questions (rows with the same
           Quiz Title become one quiz), then upload it back. Mark{" "}

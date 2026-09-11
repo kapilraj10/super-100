@@ -58,6 +58,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
     description: "",
     category: "",
     examType: "CEE",
+    type: "Mock",
     difficulty: "medium",
     durationMinutes: 15,
     isPremium: false,
@@ -73,6 +74,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
         description: quiz.description || "",
         category: quiz.category || "",
         examType: quiz.examType || "CEE",
+        type: quiz.type || "Mock",
         difficulty: quiz.difficulty || "medium",
         durationMinutes: quiz.durationMinutes || 15,
         isPremium: !!quiz.isPremium,
@@ -198,7 +200,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
 
   return (
     <div className="w-full max-w-4xl mx-auto p-6">
-      <h1 className={`${styles.title}`}>Edit Quiz</h1>
+      <h1 className={`${styles.heading3}`}>Edit Quiz</h1>
       <p className="pb-5 text-[15px] text-black dark:text-white">
         Update quiz details. Toggle <b>Paid</b> to make it premium (requires
         subscription) or <b>Active</b> to show/hide from students.
@@ -232,6 +234,19 @@ const EditQuiz: FC<Props> = ({ id }) => {
               value={quizMeta.category}
               onChange={handleMetaChange}
             />
+          </div>
+          <div>
+            <label className={`${styles.label}`}>Quiz Type</label>
+            <select
+              name="type"
+              className={`${styles.input}`}
+              value={quizMeta.type}
+              onChange={handleMetaChange}
+            >
+              <option value="Weekly">Weekly</option>
+              <option value="Course">Course</option>
+              <option value="Mock">Mock</option>
+            </select>
           </div>
           <div>
             <label className={`${styles.label}`}>Exam Type</label>

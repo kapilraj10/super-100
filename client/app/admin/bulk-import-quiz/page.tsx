@@ -17,11 +17,11 @@ const page = (props: Props) => {
           description="Import multiple quizzes from an Excel template"
           keywords="quiz,import,excel,admin"
         />
-        <div className="flex h-screen">
-          <div className="1500px:w-[16%] w-1/5">
+        <div className="flex min-h-screen">
+          <div className="flex-shrink-0">
             <AdminSidebar />
           </div>
-          <div className="w-[85%]">
+          <div className="flex-1 min-w-0">
             <DashboardHero />
             <QuizImport />
           </div>

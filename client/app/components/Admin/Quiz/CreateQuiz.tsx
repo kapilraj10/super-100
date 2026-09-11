@@ -50,6 +50,7 @@ const CreateQuiz: FC<Props> = () => {
     description: "",
     category: "",
     examType: "CEE",
+    type: "Mock",
     difficulty: "medium",
     durationMinutes: 15,
     isPremium: false,
@@ -153,7 +154,7 @@ const CreateQuiz: FC<Props> = () => {
 
   return (
     <div className="w-full max-w-4xl mx-auto p-6">
-      <h1 className={`${styles.title}`}>Create New Quiz</h1>
+      <h1 className={`${styles.heading3}`}>Create New Quiz</h1>
       <p className="pb-5 text-[15px] text-black dark:text-white">
         Build a quiz manually, then choose Free or Paid (premium) &amp; Active.
         For many questions at once use the Excel import page instead.
@@ -190,6 +191,19 @@ const CreateQuiz: FC<Props> = () => {
               onChange={handleMetaChange}
               placeholder="e.g. Physics, GK, Math"
             />
+          </div>
+          <div>
+            <label className={`${styles.label}`}>Quiz Type</label>
+            <select
+              name="type"
+              className={`${styles.input}`}
+              value={quizMeta.type}
+              onChange={handleMetaChange}
+            >
+              <option value="Weekly">Weekly</option>
+              <option value="Course">Course</option>
+              <option value="Mock">Mock</option>
+            </select>
           </div>
           <div>
             <label className={`${styles.label}`}>Exam Type</label>

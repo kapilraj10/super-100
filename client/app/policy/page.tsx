@@ -15,9 +15,9 @@ const Page = (props: Props) => {
   return (
     <div>
       <Heading
-        title="Policy - Elearning"
-        description="Elearning is a learning management system for helping programmers."
-        keywords="programming,mern"
+        title="Policy - Super100"
+        description="Terms and conditions for using the Super100 medical entrance preparation platform."
+        keywords="terms,policy,Super100"
       />
       <Header
         open={open}

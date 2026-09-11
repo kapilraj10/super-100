@@ -1,4 +1,3 @@
-import { styles } from "@/app/styles/style";
 import { useUpdatePasswordMutation } from "@/redux/features/user/userApi";
 import React, { FC, useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
@@ -9,7 +8,8 @@ const ChangePassword: FC<Props> = (props) => {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [updatePassword, { isSuccess, error }] = useUpdatePasswordMutation();
+  const [updatePassword, { isSuccess, error, isLoading }] =
+    useUpdatePasswordMutation();
 
   const passwordChangeHandler = async (e: any) => {
     e.preventDefault();
@@ -17,6 +17,9 @@ const ChangePassword: FC<Props> = (props) => {
       toast.error("Passwords do not match");
     } else {
       await updatePassword({ oldPassword, newPassword });
+      setOldPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
     }
   };
 
@@ -32,61 +35,63 @@ const ChangePassword: FC<Props> = (props) => {
     }
   }, [isSuccess, error]);
 
+  const inputClass =
+    "w-full h-11 px-4 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-surface-900 dark:text-white font-Poppins text-sm transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
+
   return (
-    <div className="w-full pl-7 px-2 800px:px-5 800px:pl-0">
-      <h1 className="block text-[25px] 800px:text-[30px] font-Poppins text-center font-[500] text-black dark:text-[#fff] pb-2">
+    <div className="max-w-xl mx-auto">
+      <h1 className="text-2xl font-bold font-Poppins text-surface-900 dark:text-white mb-8">
         Change Password
       </h1>
-      <div className="w-full">
-        <form
-          aria-required
-          onSubmit={passwordChangeHandler}
-          className="flex flex-col items-center"
+      <form
+        aria-required
+        onSubmit={passwordChangeHandler}
+        className="rounded-3xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-6 sm:p-8 space-y-6"
+      >
+        <div>
+          <label className="block font-Poppins text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+            Enter your old password
+          </label>
+          <input
+            type="password"
+            className={inputClass}
+            required
+            value={oldPassword}
+            onChange={(e) => setOldPassword(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="block font-Poppins text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+            Enter your new password
+          </label>
+          <input
+            type="password"
+            className={inputClass}
+            required
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="block font-Poppins text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+            Confirm new password
+          </label>
+          <input
+            type="password"
+            className={inputClass}
+            required
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="w-full sm:w-auto h-11 px-8 rounded-xl bg-brand-600 text-white font-Poppins text-sm font-semibold hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          <div className=" w-[100%] 800px:w-[60%] mt-5">
-            <label className="block pb-2 text-black dark:text-[#fff]">
-              Enter your old password
-            </label>
-            <input
-              type="password"
-              className={`${styles.input} !w-[95%] mb-4 800px:mb-0 text-black dark:text-[#fff]`}
-              required
-              value={oldPassword}
-              onChange={(e) => setOldPassword(e.target.value)}
-            />
-          </div>
-          <div className=" w-[100%] 800px:w-[60%] mt-2">
-            <label className="block pb-2 text-black dark:text-[#fff]">
-              Enter your new password
-            </label>
-            <input
-              type="password"
-              className={`${styles.input} !w-[95%] mb-4 800px:mb-0 text-black dark:text-[#fff]`}
-              required
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-            />
-          </div>
-          <div className=" w-[100%] 800px:w-[60%] mt-2">
-            <label className="block pb-2 text-black dark:text-[#fff]">
-              Enter your confirm password
-            </label>
-            <input
-              type="password"
-              className={`${styles.input} !w-[95%] mb-4 800px:mb-0 text-black dark:text-[#fff]`}
-              required
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-            />
-            <input
-              className={`w-[95%] h-[40px] border border-[#37a39a] text-center text-black dark:text-[#fff] rounded-[3px] mt-8 cursor-pointer`}
-              required
-              value="Update"
-              type="submit"
-            />
-          </div>
-        </form>
-      </div>
+          {isLoading ? "Updating..." : "Update"}
+        </button>
+      </form>
     </div>
   );
 };

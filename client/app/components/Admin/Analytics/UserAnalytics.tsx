@@ -49,7 +49,7 @@ const UserAnalytics = ({isDashboard}:Props) => {
         ) : (
             <div className={`${!isDashboard ? "mt-[50px]" : "mt-[50px] dark:bg-[#111C43] shadow-sm pb-5 rounded-sm"}`}>
             <div className={`${isDashboard ? "!ml-8 mb-5" : ''}`}>
-            <h1 className={`${styles.title} ${isDashboard && '!text-[20px]'} px-5 !text-start`}>
+            <h1 className={`${styles.heading3} ${isDashboard && '!text-[20px]'} px-5 !text-start`}>
                Users Analytics
              </h1>
              {

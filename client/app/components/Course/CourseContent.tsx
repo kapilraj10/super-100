@@ -8,13 +8,16 @@ import CourseContentList from "./CourseContentList";
 
 type Props = {
   id: string;
-  user:any;
+  user: any;
 };
 
-const CourseContent = ({ id,user }: Props) => {
-  const { data: contentData, isLoading,refetch } = useGetCourseContentQuery(id,{refetchOnMountOrArgChange:true});
+const CourseContent = ({ id, user }: Props) => {
+  const { data: contentData, isLoading, refetch } = useGetCourseContentQuery(
+    id,
+    { refetchOnMountOrArgChange: true },
+  );
   const [open, setOpen] = useState(false);
-  const [route, setRoute] = useState('Login')
+  const [route, setRoute] = useState("Login");
   const data = contentData?.content;
 
   const [activeVideo, setActiveVideo] = useState(0);
@@ -25,30 +28,38 @@ const CourseContent = ({ id,user }: Props) => {
         <Loader />
       ) : (
         <>
-          <Header activeItem={1} open={open} setOpen={setOpen} route={route} setRoute={setRoute} />
-          <div className="w-full grid 800px:grid-cols-10">
+          <Header
+            activeItem={1}
+            open={open}
+            setOpen={setOpen}
+            route={route}
+            setRoute={setRoute}
+          />
+          <div className="bg-white dark:bg-surface-900 min-h-screen">
             <Heading
               title={data[activeVideo]?.title}
               description="anything"
               keywords={data[activeVideo]?.tags}
             />
-            <div className="col-span-7">
-              <CourseContentMedia
-                data={data}
-                id={id}
-                activeVideo={activeVideo}
-                setActiveVideo={setActiveVideo}
-                user={user}
-                refetch={refetch}
-              />
+            <div className="container-main py-6 grid grid-cols-1 lg:grid-cols-10 gap-6 items-start">
+              <div className="lg:col-span-7 min-w-0">
+                <CourseContentMedia
+                  data={data}
+                  id={id}
+                  activeVideo={activeVideo}
+                  setActiveVideo={setActiveVideo}
+                  user={user}
+                  refetch={refetch}
+                />
+              </div>
+              <div className="hidden lg:block lg:col-span-3">
+                <CourseContentList
+                  setActiveVideo={setActiveVideo}
+                  data={data}
+                  activeVideo={activeVideo}
+                />
+              </div>
             </div>
-            <div className="hidden 800px:block 800px:col-span-3">
-            <CourseContentList
-              setActiveVideo={setActiveVideo}
-              data={data}
-              activeVideo={activeVideo}
-            />
-          </div>
           </div>
         </>
       )}

@@ -4,14 +4,19 @@ import Protected from "../../hooks/useProtected";
 import Heading from "../../../app/utils/Heading";
 import Header from "../../../app/components/Header";
 import Footer from "../../../app/components/Footer";
-import Loader from "../../../app/components/Loader/Loader";
-import { styles } from "../../../app/styles/style";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useGetAttemptQuery, useGetQuizQuery } from "@/redux/features/quiz/quizzesApi";
+import { Skeleton } from "../../../app/components/ui/Skeleton";
 import {
-  useGetAttemptQuery,
-  useGetQuizQuery,
-} from "@/redux/features/quiz/quizzesApi";
+  FiCheckCircle,
+  FiXCircle,
+  FiMinusCircle,
+  FiClock,
+  FiAward,
+  FiTrendingUp,
+  FiTarget,
+  FiChevronDown,
+} from "react-icons/fi";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -20,12 +25,11 @@ type Props = { params: { id: string } };
 const ResultPage: FC<Props> = ({ params }) => {
   const [open, setOpen] = useState(false);
   const [route, setRoute] = useState("Login");
-  const [showReview, setShowReview] = useState(false);
+  const [showReview, setShowReview] = useState(true);
 
   const { data, isLoading } = useGetAttemptQuery(params.id);
   const attempt = data?.attempt;
 
-  // fetch full quiz for review explanations (only needed when reviewing)
   const attemptQuizId = attempt?.quiz?._id || attempt?.quiz;
   const shouldFetchReview = showReview && !!attempt && attempt.status === "completed";
   const quizIdForReview = typeof attemptQuizId === "string" ? attemptQuizId : "";
@@ -35,11 +39,14 @@ const ResultPage: FC<Props> = ({ params }) => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen">
+      <div className="min-h-screen bg-white dark:bg-surface-900">
         <Protected>
-          <Heading title="Result - ELearning" description="Quiz result" keywords="Result" />
+          <Heading title="Result - Super100" description="Quiz result" keywords="Result" />
           <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
-          <Loader />
+          <div className="container-narrow py-10 space-y-6">
+            <Skeleton className="h-80 w-full rounded-2xl" />
+          </div>
+          <Footer />
         </Protected>
       </div>
     );
@@ -47,11 +54,11 @@ const ResultPage: FC<Props> = ({ params }) => {
 
   if (!attempt || attempt.status !== "completed") {
     return (
-      <div className="min-h-screen">
+      <div className="min-h-screen bg-white dark:bg-surface-900">
         <Protected>
-          <Heading title="Result - ELearning" description="Quiz result" keywords="Result" />
+          <Heading title="Result - Super100" description="Quiz result" keywords="Result" />
           <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
-          <div className="text-center py-24 font-Poppins text-black/60 dark:text-white/60">
+          <div className="container-narrow py-24 text-center font-Poppins text-surface-500">
             This attempt has not been completed yet.
           </div>
           <Footer />
@@ -67,49 +74,73 @@ const ResultPage: FC<Props> = ({ params }) => {
     answersByIndex[a.questionIndex] = a.selectedIndex;
   });
 
+  const timeTaken = attempt.timeTaken || 0;
+  const minutes = Math.floor(timeTaken / 60);
+  const seconds = timeTaken % 60;
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-white dark:bg-surface-900">
       <Protected>
         <Heading
-          title={`Result - ${attempt.quiz?.title ?? "Quiz"} | ELearning`}
+          title={`Result - ${attempt.quiz?.title ?? "Quiz"} | Super100`}
           description="Your quiz result"
           keywords="Result"
         />
         <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
 
-        <div className="mx-auto max-w-[760px] px-4 py-10">
-          {/* hero */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-8 text-center border border-black/5 dark:border-white/10 shadow-sm mb-6">
+        <div className="container-narrow py-10">
+          {/* Score hero */}
+          <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-surface-900 border border-surface-100 dark:border-surface-800 shadow-soft dark:shadow-none p-8 sm:p-10 text-center mb-6">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-brand-500 via-emerald-500 to-brand-600" />
             <div
-              className={`inline-flex items-center justify-center w-28 h-28 rounded-full mb-4 ${
-                passed ? "bg-green-100 dark:bg-green-500/15" : "bg-red-100 dark:bg-red-500/15"
+              className={`inline-flex items-center justify-center w-32 h-32 rounded-full border-8 mb-6 ${
+                passed
+                  ? "border-emerald-100 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30"
+                  : "border-red-100 dark:border-red-500/30 bg-red-50 dark:bg-red-950/30"
               }`}
             >
-              <span
-                className={`font-Poppins font-bold text-[26px] ${
-                  passed ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"
-                }`}
-              >
-                {Math.round(attempt.percentage)}%
-              </span>
+              <div>
+                <p
+                  className={`font-Poppins font-bold text-3xl ${
+                    passed ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
+                  }`}
+                >
+                  {Math.round(attempt.percentage)}%
+                </p>
+                <p className="text-[10px] font-Poppins uppercase tracking-wider text-surface-400 mt-0.5">
+                  Score
+                </p>
+              </div>
             </div>
-            <h1 className="font-Poppins font-bold text-black dark:text-white text-[22px] mb-1">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-50 dark:bg-surface-800 text-xs font-semibold font-Poppins text-surface-600 dark:text-surface-400 mb-3">
+              <FiAward size={14} />
               {attempt.quiz?.title}
+            </div>
+            <h1 className="text-2xl font-bold text-surface-900 dark:text-white font-Poppins mb-2">
+              {passed ? "Well done! Keep it up." : "Keep practicing to improve."}
             </h1>
-            <p className="font-Poppins text-black/50 dark:text-white/50 mb-6">
-              {passed ? "Well done — keep it up!" : "Keep practicing to improve."}
+            <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins">
+              {passed
+                ? "You're on track. Review your answers and continue."
+                : "Don't be discouraged. Review your weak areas and try again."}
             </p>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {/* Stats grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-8">
               {[
-                { label: "Score", value: `${attempt.score}/${attempt.totalMarks}` },
-                { label: "Correct", value: attempt.correctCount },
-                { label: "Wrong", value: attempt.wrongCount },
-                { label: "Skipped", value: attempt.skippedCount },
-              ].map((item) => (
-                <div key={item.label} className="rounded-xl bg-black/[0.03] dark:bg-white/5 p-3">
-                  <div className="font-Poppins font-bold text-[#2190ff]">{item.value}</div>
-                  <div className="text-[12px] font-Poppins text-black/50 dark:text-white/50">
+                { icon: <FiAward size={16} />, label: "Score", value: `${attempt.score}/${attempt.totalMarks}`, color: "text-brand-600 bg-brand-50 dark:bg-brand-950/50" },
+                { icon: <FiCheckCircle size={16} />, label: "Correct", value: attempt.correctCount, color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50" },
+                { icon: <FiXCircle size={16} />, label: "Wrong", value: attempt.wrongCount, color: "text-red-600 bg-red-50 dark:bg-red-950/50" },
+                { icon: <FiClock size={16} />, label: "Time", value: `${minutes}m ${seconds}s`, color: "text-purple-600 bg-purple-50 dark:bg-purple-950/50" },
+              ].map((item, i) => (
+                <div key={i} className="rounded-xl bg-surface-50 dark:bg-surface-800/50 p-4">
+                  <div className={`inline-flex items-center justify-center w-8 h-8 rounded-lg ${item.color} mb-2`}>
+                    {item.icon}
+                  </div>
+                  <div className="font-Poppins font-bold text-surface-900 dark:text-white text-lg">
+                    {item.value}
+                  </div>
+                  <div className="text-[11px] font-Poppins text-surface-500 dark:text-surface-400">
                     {item.label}
                   </div>
                 </div>
@@ -117,65 +148,91 @@ const ResultPage: FC<Props> = ({ params }) => {
             </div>
           </div>
 
+          {/* CTAs */}
           <div className="flex flex-wrap gap-3 justify-center mb-10">
-            <button onClick={() => setShowReview((s) => !s)} className={styles.button}>
+            <button
+              onClick={() => setShowReview((s) => !s)}
+              className="inline-flex items-center justify-center gap-2 h-11 px-6 bg-brand-600 text-white text-sm font-semibold font-Poppins rounded-xl hover:bg-brand-700 transition-all active:scale-[0.98]"
+            >
+              <FiChevronDown size={16} className={showReview ? "rotate-180 transition-transform" : "transition-transform"} />
               {showReview ? "Hide Review" : "Review Answers"}
             </button>
-            <Link href="/quizzes" className="flex items-center px-6 rounded-full border border-[#2190ff] text-[#2190ff] min-h-[45px] font-Poppins font-semibold hover:bg-[#2190ff]/10 transition">
+            <Link
+              href="/quizzes"
+              className="inline-flex items-center justify-center gap-2 h-11 px-6 border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 text-sm font-semibold font-Poppins rounded-xl hover:bg-surface-50 dark:hover:bg-surface-800 transition-all"
+            >
+              <FiTarget size={16} />
               Practice More
+            </Link>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center justify-center gap-2 h-11 px-6 border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 text-sm font-semibold font-Poppins rounded-xl hover:bg-surface-50 dark:hover:bg-surface-800 transition-all"
+            >
+              <FiTrendingUp size={16} />
+              View Dashboard
             </Link>
           </div>
 
-          {/* review section */}
-          {showReview && (
+          {/* Review section */}
+          {showReview && questions.length > 0 && (
             <div className="space-y-4 pb-8">
+              <h2 className="text-lg font-bold text-surface-900 dark:text-white font-Poppins flex items-center gap-2">
+                <FiTrendingUp size={18} className="text-brand-600" />
+                Answer Review
+              </h2>
               {questions.map((q, qi) => {
                 const selected = answersByIndex[qi];
-                const isCorrect = selected === q.correctAnswer;
+                const isCorrect = selected === q.correctIndex;
                 return (
                   <div
                     key={qi}
-                    className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-black/5 dark:border-white/10"
+                    className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-5 overflow-hidden"
                   >
                     <div className="flex items-start gap-3 mb-3">
                       <span
-                        className={`shrink-0 mt-0.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-white text-[12px] font-bold ${
+                        className={`shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-lg text-white text-xs font-bold ${
                           selected === undefined
-                            ? "bg-gray-400"
+                            ? "bg-surface-400"
                             : isCorrect
-                              ? "bg-green-600"
+                              ? "bg-emerald-600"
                               : "bg-red-500"
                         }`}
                       >
                         {qi + 1}
                       </span>
-                      <p className="font-Poppins font-medium text-black dark:text-white whitespace-pre-wrap">
+                      <p className="font-Poppins font-medium text-surface-900 dark:text-white whitespace-pre-wrap">
                         {q.questionText}
                       </p>
                     </div>
-                    <div className="space-y-1.5 pl-9 mb-2">
+                    <div className="space-y-1.5 pl-10 mb-2">
                       {(q.options ?? []).map((opt: string, oi: number) => (
                         <div
                           key={oi}
-                          className={`text-[13.5px] font-Poppins rounded-lg px-3 py-2 ${
-                            oi === q.correctAnswer
-                              ? "bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-300 font-semibold"
+                          className={`text-sm font-Poppins rounded-xl px-3.5 py-2.5 border ${
+                            oi === q.correctIndex
+                              ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 font-semibold"
                               : oi === selected
-                                ? "bg-red-100 dark:bg-red-500/15 text-red-600 dark:text-red-300 line-through"
-                                : "text-black/60 dark:text-white/60"
+                                ? "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900 text-red-600 dark:text-red-300 line-through"
+                                : "border-surface-100 dark:border-surface-800 text-surface-600 dark:text-surface-400"
                           }`}
                         >
-                          {LETTERS[oi]}. {opt}
+                          <span className="font-bold mr-2">{LETTERS[oi]}.</span>
+                          {opt}
                         </div>
                       ))}
                       {selected === undefined && (
-                        <p className="text-[12.5px] font-Poppins text-gray-400 italic">Not attempted</p>
+                        <p className="text-xs font-Poppins text-surface-400 italic pl-1">
+                          Not attempted
+                        </p>
                       )}
                     </div>
                     {q.explanation && (
-                      <p className="pl-9 text-[13px] font-Poppins text-black/60 dark:text-white/60 bg-blue-50 dark:bg-blue-500/10 rounded-lg p-3">
-                        💡 {q.explanation}
-                      </p>
+                      <div className="pl-10 mt-3">
+                        <div className="text-sm font-Poppins text-surface-600 dark:text-surface-400 bg-brand-50 dark:bg-brand-950/30 border border-brand-100 dark:border-brand-950 rounded-xl p-3.5">
+                          <span className="font-semibold text-brand-700 dark:text-brand-400">Explanation: </span>
+                          {q.explanation}
+                        </div>
+                      </div>
                     )}
                   </div>
                 );

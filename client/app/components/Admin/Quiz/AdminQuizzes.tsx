@@ -1,9 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { DataGrid } from "@mui/x-data-grid";
-import { Box, Button, Modal } from "@mui/material";
 import { AiOutlineDelete } from "react-icons/ai";
-import { useTheme } from "next-themes";
 import { FiEdit2 } from "react-icons/fi";
 import {
   useDeleteQuizMutation,
@@ -12,127 +9,40 @@ import {
 } from "@/redux/features/quiz/quizzesApi";
 import Loader from "../../Loader/Loader";
 import { format } from "timeago.js";
-import { styles } from "@/app/styles/style";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
+import Modal from "../../ui/Modal";
 
-type Props = {};
-
-const AdminQuizzes = (props: Props) => {
-  const { theme } = useTheme();
+const AdminQuizzes = () => {
   const [open, setOpen] = useState(false);
   const [quizId, setQuizId] = useState("");
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const PER_PAGE = 15;
+
   const { isLoading, data, refetch } = useGetAdminQuizzesQuery(
     undefined,
-    { refetchOnMountOrArgChange: true }
+    { refetchOnMountOrArgChange: true },
   );
   const [deleteQuiz, { isSuccess, error }] = useDeleteQuizMutation({});
   const [editQuiz, { isSuccess: editSuccess }] = useEditQuizMutation({});
 
-  const columns = [
-    { field: "id", headerName: "ID", flex: 0.4 },
-    { field: "title", headerName: "Quiz Title", flex: 1 },
-    { field: "category", headerName: "Category", flex: 0.6 },
-    { field: "difficulty", headerName: "Difficulty", flex: 0.5 },
-    { field: "questions", headerName: "Qns", flex: 0.4 },
-    { field: "duration", headerName: "Mins", flex: 0.4 },
-    { field: "totalMarks", headerName: "Marks", flex: 0.5 },
-    {
-      field: "premium",
-      headerName: "Premium",
-      flex: 0.5,
-      renderCell: (params: any) => {
-        const isPremium = params.row.is_premium;
-        return (
-          <span
-            className={`px-2 py-1 rounded text-[12px] font-semibold ${
-              isPremium
-                ? "bg-purple-100 text-purple-700"
-                : "bg-green-100 text-green-700"
-            }`}
-          >
-            {isPremium ? "PAID" : "FREE"}
-          </span>
-        );
-      },
-    },
-    {
-      field: "active",
-      headerName: "Active",
-      flex: 0.5,
-      renderCell: (params: any) => {
-        const isActive = params.row.is_active;
-        return (
-          <span
-            className={`px-2 py-1 rounded text-[12px] font-semibold ${
-              isActive
-                ? "bg-green-100 text-green-700"
-                : "bg-red-100 text-red-700"
-            }`}
-          >
-            {isActive ? "ACTIVE" : "HIDDEN"}
-          </span>
-        );
-      },
-    },
-    { field: "created_at", headerName: "Created At", flex: 0.6 },
-    {
-      field: "  ",
-      headerName: "Edit",
-      flex: 0.2,
-      renderCell: (params: any) => {
-        return (
-          <>
-            <Link href={`/admin/edit-quiz/${params.row.id}`}>
-              <FiEdit2 className="dark:text-white text-black" size={20} />
-            </Link>
-          </>
-        );
-      },
-    },
-    {
-      field: " ",
-      headerName: "Delete",
-      flex: 0.2,
-      renderCell: (params: any) => {
-        return (
-          <>
-            <Button
-              onClick={() => {
-                setOpen(!open);
-                setQuizId(params.row.id);
-              }}
-            >
-              <AiOutlineDelete
-                className="dark:text-white text-black"
-                size={20}
-              />
-            </Button>
-          </>
-        );
-      },
-    },
-  ];
-
-  const rows: any[] = [];
-
-  {
-    data &&
-      data.quizzes.forEach((item: any) => {
-        rows.push({
-          id: item._id,
-          title: item.title,
-          category: item.category,
-          difficulty: item.difficulty,
-          questions: item.questionCount ?? item.questions?.length ?? 0,
-          duration: item.durationMinutes,
-          totalMarks: item.totalMarks,
-          is_premium: item.isPremium,
-          is_active: item.isActive,
-          created_at: format(item.createdAt),
-        });
-      });
-  }
+  const rawRows: any[] = [];
+  data?.quizzes?.forEach((item: any) => {
+    rawRows.push({
+      id: item._id,
+      title: item.title,
+      category: item.category,
+      type: item.type || "Mock",
+      difficulty: item.difficulty,
+      questions: item.questionCount ?? item.questions?.length ?? 0,
+      duration: item.durationMinutes,
+      totalMarks: item.totalMarks,
+      is_premium: item.isPremium,
+      is_active: item.isActive,
+      created_at: format(item.createdAt),
+    });
+  });
 
   useEffect(() => {
     if (isSuccess) {
@@ -146,15 +56,22 @@ const AdminQuizzes = (props: Props) => {
     }
     if (error) {
       if ("data" in error) {
-        const errorMessage = error as any;
-        toast.error(errorMessage.data.message);
+        toast.error((error as any).data.message);
       }
     }
   }, [isSuccess, error, editSuccess, refetch]);
 
+  const filtered = rawRows.filter(
+    (r) =>
+      r.title?.toLowerCase().includes(search.toLowerCase()) ||
+      r.category?.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const rows = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
   const handleDelete = async () => {
-    const id = quizId;
-    await deleteQuiz(id);
+    await deleteQuiz(quizId);
   };
 
   const togglePremium = async (row: any) => {
@@ -171,97 +88,228 @@ const AdminQuizzes = (props: Props) => {
     });
   };
 
+  if (isLoading) return <Loader />;
+
   return (
     <div className="mt-[120px]">
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <Box m="20px">
-          <Box
-            display="flex"
-            justifyContent="space-between"
-            alignItems="center"
-            mb="20px"
-          >
-            <h1 className="text-[22px] font-Poppins font-semibold text-black dark:text-white">
-              Quiz Management
-            </h1>
-            <div className="flex gap-3">
-              <Link
-                href="/admin/create-quiz"
-                className="bg-[#2190ff] text-white px-4 py-2 rounded text-[14px] font-Poppins"
-              >
-                + Create Quiz
-              </Link>
-              <Link
-                href="/admin/bulk-import-quiz"
-                className="bg-purple-600 text-white px-4 py-2 rounded text-[14px] font-Poppins"
-              >
-                Excel Import
-              </Link>
-            </div>
-          </Box>
-          <Box
-            m="40px 0 0 0"
-            height="70vh"
-            sx={{
-              "& .MuiDataGrid-root": {
-                border: "none",
-                outline: "none",
-              },
-              "& .css-pqjvzy-MuiSvgIcon-root-MuiSelect-icon": {
-                color: theme === "dark" ? "#fff" : "#000",
-              },
-              "& .MuiDataGrid-sortIcon": {
-                color: theme === "dark" ? "#fff" : "#000",
-              },
-              "& .MuiDataGrid-row": {
-                color: theme === "dark" ? "#fff" : "#000",
-                borderBottom:
-                  theme === "dark"
-                    ? "1px solid #ffffff30!important"
-                    : "1px solid #ccc!important",
-              },
-              "& .MuiTablePagination-root": {
-                color: theme === "dark" ? "#fff" : "#000",
-              },
-              "& .MuiDataGrid-cell": {
-                borderBottom: "none!important",
-              },
-              "& .MuiDataGrid-columnHeaders": {
-                backgroundColor: theme === "dark" ? "#3e4396" : "#A4A9FC",
-                borderBottom: "none",
-                color: theme === "dark" ? "#fff" : "#000",
-              },
-              "& .MuiDataGrid-virtualScroller": {
-                backgroundColor: theme === "dark" ? "#1F2A40" : "#F2F0F0",
-              },
-              "& .MuiDataGrid-footerContainer": {
-                color: theme === "dark" ? "#fff" : "#000",
-                borderTop: "none",
-                backgroundColor: theme === "dark" ? "#3e4396" : "#A4A9FC",
-              },
-              "& .MuiCheckbox-root": {
-                color:
-                  theme === "dark" ? `#b7ebde !important` : `#000 !important`,
-              },
-            }}
-          >
-            <DataGrid
-              checkboxSelection
-              rows={rows}
-              columns={columns}
-              getRowHeight={() => "auto"}
-            />
-          </Box>
+      <div className="mx-auto max-w-[1400px] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <h1 className="text-[22px] font-Poppins font-semibold text-black dark:text-white">
+            Quiz Management
+          </h1>
+          <div className="flex gap-3">
+            <Link
+              href="/admin/create-quiz"
+              className="px-4 py-2 rounded-xl text-[14px] font-Poppins font-medium text-white bg-brand-600 hover:bg-brand-700 transition-colors"
+            >
+              + Create Quiz
+            </Link>
+            <Link
+              href="/admin/bulk-import-quiz"
+              className="px-4 py-2 rounded-xl text-[14px] font-Poppins font-medium text-white bg-purple-600 hover:bg-purple-700 transition-colors"
+            >
+              Excel Import
+            </Link>
+          </div>
+        </div>
 
-          <div className="mt-4 flex gap-6 text-[14px] font-Poppins text-black dark:text-white flex-wrap">
-            <label className="flex items-center gap-2">
-              Toggle {" "}
+        <div className="rounded-2xl bg-white dark:bg-surface-900 ring-1 ring-surface-100 dark:ring-surface-800 shadow-soft dark:shadow-none overflow-hidden">
+          <div className="p-4 border-b border-surface-100 dark:border-surface-800">
+            <input
+              type="text"
+              placeholder="Search quizzes..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              className="w-full sm:w-72 px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 focus:border-brand-500 outline-none transition-colors"
+            />
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="bg-surface-50 dark:bg-surface-800/40 border-b border-surface-100 dark:border-surface-800">
+                  <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
+                    Quiz Title
+                  </th>
+                  <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
+                    Category
+                  </th>
+                  <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
+                    Type
+                  </th>
+                  <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
+                    Difficulty
+                  </th>
+                  <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
+                    Qns
+                  </th>
+                  <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
+                    Mins
+                  </th>
+                  <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
+                    Premium
+                  </th>
+                  <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
+                    Active
+                  </th>
+                  <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
+                    Created
+                  </th>
+                  <th className="text-center px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={10}
+                      className="text-center py-12 text-surface-400 font-Poppins text-[14px]"
+                    >
+                      No quizzes found.
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="border-b border-surface-50 dark:border-surface-800/60 hover:bg-surface-50 dark:hover:bg-surface-800/30 transition-colors"
+                    >
+                      <td className="px-4 py-3 text-[13.5px] font-Poppins font-medium text-surface-900 dark:text-white">
+                        {row.title}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300">
+                          {row.category}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${
+                            row.type === "Weekly"
+                              ? "bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
+                              : row.type === "Course"
+                                ? "bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300"
+                                : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          }`}
+                        >
+                          {row.type}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${
+                            row.difficulty === "hard"
+                              ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                              : row.difficulty === "medium"
+                                ? "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+                                : "bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-300"
+                          }`}
+                        >
+                          {row.difficulty}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-[13.5px] font-Poppins text-surface-600 dark:text-surface-300">
+                        {row.questions}
+                      </td>
+                      <td className="px-4 py-3 text-[13.5px] font-Poppins text-surface-600 dark:text-surface-300">
+                        {row.duration}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold uppercase ${
+                            row.is_premium
+                              ? "bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300"
+                              : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          }`}
+                        >
+                          {row.is_premium ? "PAID" : "FREE"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold uppercase ${
+                            row.is_active
+                              ? "bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-300"
+                              : "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                          }`}
+                        >
+                          {row.is_active ? "ACTIVE" : "HIDDEN"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-[13.5px] font-Poppins text-surface-400">
+                        {row.created_at}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-center gap-2">
+                          <Link
+                            href={`/admin/edit-quiz/${row.id}`}
+                            className="p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+                            title="Edit quiz"
+                          >
+                            <FiEdit2
+                              size={17}
+                              className="text-brand-600 dark:text-brand-400"
+                            />
+                          </Link>
+                          <button
+                            onClick={() => {
+                              setOpen(true);
+                              setQuizId(row.id);
+                            }}
+                            className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                            title="Delete quiz"
+                          >
+                            <AiOutlineDelete
+                              size={17}
+                              className="text-red-500 dark:text-red-400"
+                            />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex items-center justify-between px-4 py-3 border-t border-surface-100 dark:border-surface-800">
+            <span className="text-[13px] font-Poppins text-surface-400">
+              {filtered.length} {filtered.length === 1 ? "quiz" : "quizzes"}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="px-3 py-1.5 rounded-lg text-[13px] font-Poppins font-medium text-surface-500 hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-40 transition-colors"
+              >
+                Prev
+              </button>
+              <span className="px-3 py-1.5 text-[13px] font-Poppins text-surface-500">
+                {page}/{totalPages}
+              </span>
+              <button
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="px-3 py-1.5 rounded-lg text-[13px] font-Poppins font-medium text-surface-500 hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-40 transition-colors"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-4 px-4 py-4 border-t border-surface-100 dark:border-surface-800">
+            <label className="flex items-center gap-2 text-[13px] font-Poppins text-surface-600 dark:text-surface-300">
+              Toggle
               <select
-                className="border rounded px-2 py-1 bg-transparent text-black dark:text-white dark:bg-slate-800"
+                className="px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-transparent text-surface-900 dark:text-white dark:bg-surface-800 text-[13px] font-Poppins outline-none focus:border-brand-500 transition-colors"
                 onChange={async (e) => {
-                  const row = rows.find((r) => r.id === e.target.value);
+                  const row = rawRows.find((r) => r.id === e.target.value);
                   if (row) await togglePremium(row);
                 }}
                 defaultValue=""
@@ -269,19 +317,19 @@ const AdminQuizzes = (props: Props) => {
                 <option value="" disabled>
                   Premium (PAID/FREE)...
                 </option>
-                {rows.map((r) => (
+                {rawRows.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.title}
                   </option>
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2">
-              Toggle{" "}
+            <label className="flex items-center gap-2 text-[13px] font-Poppins text-surface-600 dark:text-surface-300">
+              Toggle
               <select
-                className="border rounded px-2 py-1 bg-transparent text-black dark:text-white dark:bg-slate-800"
+                className="px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-transparent text-surface-900 dark:text-white dark:bg-surface-800 text-[13px] font-Poppins outline-none focus:border-brand-500 transition-colors"
                 onChange={async (e) => {
-                  const row = rows.find((r) => r.id === e.target.value);
+                  const row = rawRows.find((r) => r.id === e.target.value);
                   if (row) await toggleActive(row);
                 }}
                 defaultValue=""
@@ -289,7 +337,7 @@ const AdminQuizzes = (props: Props) => {
                 <option value="" disabled>
                   Active (show/hide)...
                 </option>
-                {rows.map((r) => (
+                {rawRows.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.title}
                   </option>
@@ -297,37 +345,30 @@ const AdminQuizzes = (props: Props) => {
               </select>
             </label>
           </div>
+        </div>
+      </div>
 
-          {open && (
-            <Modal
-              open={open}
-              onClose={() => setOpen(!open)}
-              aria-labelledby="modal-modal-title"
-              aria-describedby="modal-modal-description"
+      <Modal open={open} onClose={() => setOpen(false)} title="Delete Quiz">
+        <div>
+          <p className="text-[14px] font-Poppins text-surface-600 dark:text-surface-300">
+            Are you sure you want to delete this quiz? This action cannot be undone.
+          </p>
+          <div className="flex items-center justify-end gap-3 mt-6">
+            <button
+              onClick={() => setOpen(false)}
+              className="px-5 py-2 rounded-xl text-[14px] font-Poppins font-medium bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors"
             >
-              <Box className="absolute top-[50%] left-[50%] -translate-x-1/2 -translate-y-1/2 w-[450px] bg-white dark:bg-slate-900 rounded-[8px] shadow p-4 outline-none">
-                <h1 className={`${styles.title}`}>
-                  Are you sure you want to delete this quiz?
-                </h1>
-                <div className="flex w-full items-center justify-between mb-6 mt-4">
-                  <div
-                    className={`${styles.button} !w-[120px] h-[30px] bg-[#47d097]`}
-                    onClick={() => setOpen(!open)}
-                  >
-                    Cancel
-                  </div>
-                  <div
-                    className={`${styles.button} !w-[120px] h-[30px] bg-[#d63f3f]`}
-                    onClick={handleDelete}
-                  >
-                    Delete
-                  </div>
-                </div>
-              </Box>
-            </Modal>
-          )}
-        </Box>
-      )}
+              Cancel
+            </button>
+            <button
+              onClick={handleDelete}
+              className="px-5 py-2 rounded-xl text-[14px] font-Poppins font-medium text-white bg-red-600 hover:bg-red-700 transition-colors"
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

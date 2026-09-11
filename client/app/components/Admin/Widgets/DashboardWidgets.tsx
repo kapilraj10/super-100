@@ -2,43 +2,37 @@ import React, { FC, useEffect, useState } from "react";
 import UserAnalytics from "../Analytics/UserAnalytics";
 import { BiBorderLeft } from "react-icons/bi";
 import { PiUsersFourLight } from "react-icons/pi";
-import { Box, CircularProgress } from "@mui/material";
 import OrdersAnalytics from "../Analytics/OrdersAnalytics";
 import AllInvoices from "../Order/AllInvoices";
 import {
   useGetOrdersAnalyticsQuery,
   useGetUsersAnalyticsQuery,
 } from "@/redux/features/analytics/analyticsApi";
+import { FiArrowUpRight, FiArrowDownRight } from "react-icons/fi";
 
 type Props = {
   open?: boolean;
   value?: number;
 };
 
-const CircularProgressWithLabel: FC<Props> = ({ open, value }) => {
+const TrendBadge: FC<{ value: number }> = ({ value }) => {
+  const positive = value >= 0;
   return (
-    <Box sx={{ position: "relative", display: "inline-flex" }}>
-      <CircularProgress
-        variant="determinate"
-        value={value}
-        size={45}
-        color={value && value > 99 ? "info" : "error"}
-        thickness={4}
-        style={{ zIndex: open ? -1 : 1 }}
-      />
-      <Box
-        sx={{
-          top: 0,
-          left: 0,
-          bottom: 0,
-          right: 0,
-          position: "absolute",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      ></Box>
-    </Box>
+    <div className="flex items-center gap-1.5">
+      <span
+        className={`text-[13px] font-Poppins font-bold ${
+          positive ? "text-emerald-600 dark:text-emerald-400" : "text-red-500"
+        }`}
+      >
+        {positive ? "+" : ""}
+        {value.toFixed(2)}%
+      </span>
+      {positive ? (
+        <FiArrowUpRight size={15} className="text-emerald-600 dark:text-emerald-400" />
+      ) : (
+        <FiArrowDownRight size={15} className="text-red-500" />
+      )}
+    </div>
   );
 };
 
@@ -67,13 +61,19 @@ const DashboardWidgets: FC<Props> = ({ open }) => {
           const ordersCurrentMonth = ordersLastTwoMonths[1].count;
           const ordersPreviousMonth = ordersLastTwoMonths[0].count;
 
-          const usersPercentChange = usersPreviousMonth !== 0 ?
-            ((usersCurrentMonth - usersPreviousMonth) / usersPreviousMonth) *
-            100 : 100;
+          const usersPercentChange =
+            usersPreviousMonth !== 0
+              ? ((usersCurrentMonth - usersPreviousMonth) /
+                  usersPreviousMonth) *
+                100
+              : 100;
 
-          const ordersPercentChange = ordersPreviousMonth !== 0 ?
-            ((ordersCurrentMonth - ordersPreviousMonth) / ordersPreviousMonth) *
-            100 : 100;
+          const ordersPercentChange =
+            ordersPreviousMonth !== 0
+              ? ((ordersCurrentMonth - ordersPreviousMonth) /
+                  ordersPreviousMonth) *
+                100
+              : 100;
 
           setuserComparePercentage({
             currentMonth: usersCurrentMonth,
@@ -92,75 +92,60 @@ const DashboardWidgets: FC<Props> = ({ open }) => {
   }, [isLoading, ordersLoading, data, ordersData]);
 
   return (
-    <div className="mt-[30px] min-h-screen">
-      <div className="grid grid-cols-[75%,25%]">
-        <div className="p-8 ">
-          <UserAnalytics isDashboard={true} />
+    <div className="p-6">
+      {/* top widgets */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+        <div className="rounded-3xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-6 flex items-center justify-between">
+          <div>
+            <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center mb-3">
+              <BiBorderLeft className="text-emerald-600 text-[22px]" />
+            </div>
+            <h5 className="font-Poppins font-bold text-surface-900 dark:text-white text-[24px]">
+              {ordersComparePercentage?.currentMonth ?? 0}
+            </h5>
+            <p className="font-Poppins text-sm text-surface-500 dark:text-surface-400 mt-0.5">
+              Sales Obtained
+            </p>
+          </div>
+          {ordersComparePercentage && (
+            <TrendBadge value={ordersComparePercentage.percentChange} />
+          )}
         </div>
 
-        <div className="pt-[80px] pr-8">
-          <div className="w-full dark:bg-[#111C43] rounded-sm shadow">
-            <div className="flex items-center p-5 justify-between">
-              <div className="">
-                <BiBorderLeft className="dark:text-[#45CBA0] text-[#000] text-[30px]" />
-                <h5 className="pt-2 font-Poppins dark:text-[#fff] text-black text-[20px]">
-                  {ordersComparePercentage?.currentMonth}
-                </h5>
-                <h5 className="py-2 font-Poppins dark:text-[#45CBA0] text-black text-[20px] font-[400]">
-                  Sales Obtained
-                </h5>
-              </div>
-              <div>
-                <CircularProgressWithLabel value={
-                  ordersComparePercentage?.percentChange > 0 
-                  ? 100 
-                  : 0
-                } open={open} />
-                <h5 className="text-center pt-4">
-                 {
-                  ordersComparePercentage?.percentChange > 0 
-                  ? "+" + ordersComparePercentage?.percentChange.toFixed(2)
-                  : "-" + ordersComparePercentage?.percentChange.toFixed(2)
-                 } %
-                </h5>
-              </div>
+        <div className="rounded-3xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-6 flex items-center justify-between">
+          <div>
+            <div className="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-950/40 flex items-center justify-center mb-3">
+              <PiUsersFourLight className="text-brand-600 text-[22px]" />
             </div>
+            <h5 className="font-Poppins font-bold text-surface-900 dark:text-white text-[24px]">
+              {userComparePercentage?.currentMonth ?? 0}
+            </h5>
+            <p className="font-Poppins text-sm text-surface-500 dark:text-surface-400 mt-0.5">
+              New Users
+            </p>
           </div>
-
-          <div className="w-full dark:bg-[#111C43] rounded-sm shadow my-8">
-            <div className="flex items-center p-5 justify-between">
-              <div className="">
-                <PiUsersFourLight className="dark:text-[#45CBA0] text-[#000] text-[30px]" />
-                <h5 className="pt-2 font-Poppins dark:text-[#fff] text-black text-[20px]">
-                  {userComparePercentage?.currentMonth}
-                </h5>
-                <h5 className="py-2 font-Poppins dark:text-[#45CBA0] text-black text-[20px] font-[400]">
-                  New Users
-                </h5>
-              </div>
-              <div>
-                <CircularProgressWithLabel value={
-                  userComparePercentage?.percentChange > 0 
-                  ? 100 
-                  : 0
-                } open={open} />
-                <h5 className="text-center pt-4">
-                  {userComparePercentage?.percentChange > 0
-                    ? "+" + userComparePercentage?.percentChange.toFixed(2) 
-                    : "-" + userComparePercentage?.percentChange.toFixed(2)} %
-                </h5>
-              </div>
-            </div>
-          </div>
+          {userComparePercentage && (
+            <TrendBadge value={userComparePercentage.percentChange} />
+          )}
         </div>
       </div>
 
-      <div className="grid grid-cols-[65%,35%] mt-[-20px]">
-        <div className="dark:bg-[#111c43] w-[94%] mt-[30px] h-[40vh] shadow-sm m-auto">
+      {/* charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-[65%,35%] gap-6">
+        <div className="rounded-3xl border border-surface-100 dark:border-surface-800 p-5">
+          <UserAnalytics isDashboard={true} />
+        </div>
+        <div className="rounded-3xl border border-surface-100 dark:border-surface-800 p-5">
+          <p className="hidden">Notifications</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[65%,35%] gap-6 mt-6">
+        <div className="rounded-3xl border border-surface-100 dark:border-surface-800 p-5">
           <OrdersAnalytics isDashboard={true} />
         </div>
-        <div className="p-5">
-          <h5 className="dark:text-[#fff] text-black text-[20px] font-[400] font-Poppins pb-3">
+        <div className="rounded-3xl border border-surface-100 dark:border-surface-800 p-5">
+          <h5 className="font-Poppins font-semibold text-surface-900 dark:text-white text-[16px] pb-3">
             Recent Transactions
           </h5>
           <AllInvoices isDashboard={true} />

@@ -2,7 +2,7 @@ import { EmptyState, ErrorState, LoadingView } from "@components/common/states";
 import ScreenHeader from "@components/common/screen.header";
 import PrimaryButton from "@components/onboarding/PrimaryButton";
 import { Colors } from "@constants/Colors";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -14,9 +14,11 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
+  CoursePaymentStatus,
   fetchCoursePaymentStatus,
   fetchPaymentMethods,
   fetchPlanPaymentStatus,
@@ -27,37 +29,42 @@ import {
 type Props = { courseId?: string; planId?: string };
 
 export default function PayCourseScreen({ courseId, planId }: Props) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [methods, setMethods] = useState<PaymentMethodInfo[]>([]);
   const [selectedMethod, setSelectedMethod] =
     useState<PaymentMethodInfo | null>(null);
+  const [paymentStatus, setPaymentStatus] =
+    useState<CoursePaymentStatus>("AVAILABLE");
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
   const [transactionCode, setTransactionCode] = useState("");
   const [paidAmount, setPaidAmount] = useState("");
   const [proofBase64, setProofBase64] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const insets = useSafeAreaInsets();
 
+  const isPlan = Boolean(planId);
   const targetId = planId ?? courseId;
+  const title = isPlan ? "Go Premium" : "Pay for Course";
 
   const load = useCallback(async () => {
+    if (!targetId) return;
     setError(null);
+    setLoading(true);
     try {
       const [paymentMethods, status] = await Promise.all([
         fetchPaymentMethods(),
-        planId
-          ? fetchPlanPaymentStatus(planId)
+        isPlan
+          ? fetchPlanPaymentStatus(planId as string)
           : fetchCoursePaymentStatus(courseId as string),
       ]);
-      if (status.status === "OWNED") {
-        setSubmitted(true);
-        return;
-      }
-      if (methods.length === 0) {
-        setMethods(paymentMethods);
-        if (paymentMethods.length > 0) setSelectedMethod(paymentMethods[0]);
-      }
+      setMethods(paymentMethods);
+      if (paymentMethods.length > 0) setSelectedMethod(paymentMethods[0]);
+      setPaymentStatus(status.status);
+      setRejectionReason(status.rejectionReason ?? null);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not load payment info.",
@@ -66,12 +73,16 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetId]);
+  }, [targetId, isPlan]);
 
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // re-check status whenever the screen gains focus so a freshly-approved
+  // payment flips the user to the "already subscribed" state automatically
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+      return undefined;
+    }, [load])
+  );
 
   const pickProof = async () => {
     // lazy-require so a missing native module (app built before the
@@ -136,7 +147,7 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
     setSubmitting(true);
     try {
       await submitPayment({
-        ...(planId ? { planId } : { courseId }),
+        ...(isPlan ? { planId } : { courseId }),
         methodId: selectedMethod._id,
         amount,
         transactionCode: code,
@@ -152,33 +163,94 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
     }
   };
 
-  if (loading) return <LoadingView label="Loading payment options..." />;
+  if (loading) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title={title} onBack={() => router.back()} />
+        <LoadingView label="Loading payment options..." />
+      </View>
+    );
+  }
+
+  // already owns the plan / course — no payment is happening, so don't show
+  // the "pending verification" screen (that confused users into thinking the
+  // app was stuck). Offer a clear back path instead.
+  if (paymentStatus === "OWNED") {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title={title} onBack={() => router.back()} />
+        <EmptyState
+          emoji="✅"
+          title={isPlan ? "Already subscribed" : "You own this"}
+          message={
+            isPlan
+              ? "An active subscription for this plan was found."
+              : "You already have access to this course."
+          }
+        />
+        <PrimaryButton
+          label="Go back"
+          onPress={() => router.back()}
+        />
+      </View>
+    );
+  }
+
+  if (paymentStatus === "PENDING" && !submitted) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title={title} onBack={() => router.back()} />
+        <EmptyState
+          emoji="⏳"
+          title="Payment pending verification"
+          message={
+            isPlan
+              ? "You already submitted a payment for this plan. An admin is reviewing it — you'll be unlocked as soon as it's approved."
+              : "You already submitted a payment for this course. An admin is reviewing it — you'll be unlocked as soon as it's approved."
+          }
+        />
+        <PrimaryButton
+          label="View payment history"
+          onPress={() => router.push("/(routes)/payments")}
+        />
+      </View>
+    );
+  }
 
   if (submitted) {
     return (
-      <View style={[styles.screen, styles.center]}>
+      <View style={styles.screen}>
+        <ScreenHeader title={title} onBack={() => router.back()} />
         <EmptyState
           emoji="⏳"
-          title="Pending verification"
+          title="Payment submitted"
           message={
-            "Your payment was submitted. Course access unlocks once an admin verifies it."
+            isPlan
+              ? "Your subscription payment was submitted. It activates as soon as an admin verifies it."
+              : "Your payment was submitted. Course access unlocks once an admin verifies it."
           }
+        />
+        <PrimaryButton
+          label="View payment history"
+          onPress={() => router.push("/(routes)/payments")}
         />
       </View>
     );
   }
 
   if (error && methods.length === 0) {
-    return <ErrorState message={error} onRetry={() => void load()} />;
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title={title} onBack={() => router.back()} />
+        <ErrorState message={error} onRetry={() => void load()} />
+      </View>
+    );
   }
 
   if (methods.length === 0) {
     return (
       <View style={styles.screen}>
-        <ScreenHeader
-          title={planId ? "Go Premium" : "Pay for Course"}
-          subtitle="QR payment"
-        />
+        <ScreenHeader title={title} onBack={() => router.back()} />
         <EmptyState
           emoji="💳"
           title="No payment methods"
@@ -203,8 +275,9 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
         keyboardShouldPersistTaps="handled"
       >
         <ScreenHeader
-          title={planId ? "Go Premium" : "Pay for Course"}
-          subtitle={planId ? "Quiz subscription payment" : "QR payment"}
+          title={title}
+          subtitle={isPlan ? "Quiz subscription payment" : "QR payment"}
+          onBack={() => router.back()}
         />
 
         {/* step 1 — method */}
@@ -279,6 +352,23 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
           </View>
         ) : null}
 
+        {/* rejected banner — let the user re-submit with a fresh proof */}
+        {paymentStatus === "REJECTED" ? (
+          <View style={styles.rejectedBox}>
+            <Text style={styles.rejectedTitle}>
+              Your last payment was rejected
+            </Text>
+            {rejectionReason ? (
+              <Text style={styles.rejectedReason}>
+                Reason: {rejectionReason}
+              </Text>
+            ) : null}
+            <Text style={styles.rejectedHint}>
+              You can submit a new transaction below.
+            </Text>
+          </View>
+        ) : null}
+
         {/* step 3 — details */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>3. Submit your payment details</Text>
@@ -333,7 +423,9 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
             loading={submitting}
           />
           <Text style={styles.hint}>
-            Course access activates after admin verification.
+            {isPlan
+              ? "Your subscription activates after admin verification."
+              : "Course access activates after admin verification."}
           </Text>
         </View>
       </ScrollView>
@@ -481,5 +573,30 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     textAlign: "center",
     color: Colors.textMuted,
+  },
+  rejectedBox: {
+    backgroundColor: "#FEF2F2",
+    borderRadius: 14,
+    padding: 14,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+  },
+  rejectedTitle: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 14,
+    color: "#B91C1C",
+  },
+  rejectedReason: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: "#B91C1C",
+  },
+  rejectedHint: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 12,
+    color: "#7F1D1D",
+    marginTop: 2,
   },
 });

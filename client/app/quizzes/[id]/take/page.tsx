@@ -2,9 +2,7 @@
 import React, { FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Protected from "../../../hooks/useProtected";
 import Heading from "../../../../app/utils/Heading";
-import Header from "../../../../app/components/Header";
 import Loader from "../../../../app/components/Loader/Loader";
-import { styles } from "../../../../app/styles/style";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import {
@@ -12,6 +10,8 @@ import {
   useStartAttemptMutation,
   useSubmitAttemptMutation,
 } from "@/redux/features/quiz/quizzesApi";
+import { FiFlag, FiChevronLeft, FiChevronRight, FiSend, FiGrid, FiX } from "react-icons/fi";
+import Image from "next/image";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -19,9 +19,6 @@ const QuizTakePage: FC = () => {
   const router = useRouter();
   const params: any = useParams();
   const quizId = params?.id as string;
-
-  const [open, setOpen] = useState(false);
-  const [route, setRoute] = useState("Login");
 
   const { data, isLoading } = useGetQuizQuery(quizId);
   const [startAttempt] = useStartAttemptMutation();
@@ -32,12 +29,12 @@ const QuizTakePage: FC = () => {
   const [current, setCurrent] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [showNavSheet, setShowNavSheet] = useState(false);
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const submittedRef = useRef(false);
 
   const quiz = data?.quiz;
   const questions: any[] = quiz?.questions ?? [];
 
-  // begin/resume attempt once quiz loads
   useEffect(() => {
     if (!quiz || attemptId) return;
     let cancelled = false;
@@ -47,7 +44,6 @@ const QuizTakePage: FC = () => {
         if (!cancelled) {
           setAttemptId(result.attempt._id);
           setSecondsLeft(result.attempt.timeRemaining ?? quiz.durationMinutes * 60);
-          // restore saved answers when resuming
           const restored: Record<number, number> = {};
           (result.attempt.answers ?? []).forEach((a: any) => {
             restored[a.questionIndex] = a.selectedIndex;
@@ -64,7 +60,6 @@ const QuizTakePage: FC = () => {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quiz, quizId]);
 
   const handleSubmit = useCallback(async () => {
@@ -86,10 +81,8 @@ const QuizTakePage: FC = () => {
       submittedRef.current = false;
       toast.error(err?.data?.message || "Submission failed. Try again.");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attemptId, answers]);
 
-  // countdown + auto-submit
   useEffect(() => {
     if (secondsLeft === null || submittedRef.current) return;
     if (secondsLeft <= 0) {
@@ -114,12 +107,17 @@ const QuizTakePage: FC = () => {
     setAnswers((prev) => ({ ...prev, [current]: index }));
   };
 
+  const getQuestionStatus = (i: number) => {
+    if (i === current) return "current";
+    if (answers[i] !== undefined) return "answered";
+    return "unanswered";
+  };
+
   if (isLoading || !quiz) {
     return (
-      <div className="min-h-screen">
+      <div className="min-h-screen bg-white dark:bg-surface-900">
         <Protected>
-          <Heading title="Quiz - ELearning" description="Taking quiz" keywords="Quiz" />
-          <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
+          <Heading title="Quiz - Super100" description="Taking quiz" keywords="Quiz" />
           <Loader />
         </Protected>
       </div>
@@ -127,36 +125,65 @@ const QuizTakePage: FC = () => {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-white dark:bg-surface-900">
       <Protected>
-        <Heading title={`${quiz.title} - ELearning`} description="Take quiz" keywords="Quiz" />
-        {/* minimal chrome for focus mode */}
-        <div className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-black/5 dark:border-white/10">
-          <div className="mx-auto max-w-[900px] px-4 py-3 flex items-center justify-between gap-3">
+        <Heading title={`${quiz.title} - Super100`} description="Take quiz" keywords="Quiz" />
+
+        {/* Top Bar */}
+        <div className="sticky top-0 z-40 bg-white/90 dark:bg-surface-900/90 backdrop-blur border-b border-surface-100 dark:border-surface-800">
+          <div className="container-main py-3 flex items-center justify-between gap-3">
             <button
-              onClick={() => router.back()}
-              className="font-Poppins text-[14px] text-black/60 dark:text-white/60 hover:text-[#2190ff]"
+              onClick={() => {
+                if (window.confirm("Are you sure you want to exit? Your progress will be saved.")) {
+                  router.push(`/quizzes/${quizId}`);
+                }
+              }}
+              className="flex items-center gap-1.5 font-Poppins text-sm text-surface-500 dark:text-surface-400 hover:text-surface-900 dark:hover:text-white transition-colors"
             >
-              ← Exit
+              <FiChevronLeft size={16} />
+              Exit
             </button>
-            <h1 className="font-Poppins font-semibold text-black dark:text-white text-[15px] truncate flex-1 text-center">
-              {quiz.title}
-            </h1>
-            <span
-              className={`font-Poppins font-bold text-[16px] px-3 py-1 rounded-lg ${
-                secondsLeft !== null && secondsLeft < 60
-                  ? "bg-red-100 text-red-600 dark:bg-red-500/20 dark:text-red-300 animate-pulse"
-                  : "bg-[#2190ff]/10 text-[#2190ff]"
-              }`}
-            >
-              {secondsLeft === null ? "--:--" : formatTime(secondsLeft)}
-            </span>
+            <div className="flex items-center gap-3 min-w-0">
+              <Image
+                src="/logo.png"
+                alt="Super100"
+                width={28}
+                height={28}
+                className="w-7 h-7 object-contain rounded-lg"
+              />
+              <span className="hidden sm:block text-brand-600 text-lg font-bold font-Josefin">
+                Super100
+              </span>
+              <span className="hidden md:block w-px h-5 bg-surface-200 dark:bg-surface-700" />
+              <h1 className="font-Poppins font-semibold text-surface-900 dark:text-white text-sm truncate max-w-[200px] sm:max-w-xs">
+                {quiz.title}
+              </h1>
+            </div>
+            <div className="flex items-center gap-2">
+              <span
+                className={`font-Poppins font-bold text-base px-3 py-1.5 rounded-lg border ${
+                  secondsLeft !== null && secondsLeft < 60
+                    ? "bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 border-red-200 dark:border-red-900 animate-pulse"
+                    : "bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-400 border-brand-100 dark:border-brand-900"
+                }`}
+              >
+                {secondsLeft === null ? "--:--" : formatTime(secondsLeft)}
+              </span>
+              <button
+                onClick={() => setShowSubmitConfirm(true)}
+                className="hidden sm:inline-flex items-center gap-2 h-9 px-4 bg-emerald-600 text-white text-sm font-semibold font-Poppins rounded-lg hover:bg-emerald-700 transition-all active:scale-[0.98]"
+              >
+                <FiSend size={14} />
+                Submit
+              </button>
+            </div>
           </div>
-          <div className="h-1 bg-black/5 dark:bg-white/10">
+          {/* Progress bar */}
+          <div className="h-0.5 bg-surface-100 dark:bg-surface-800">
             <div
-              className="h-1 bg-[#2190ff] transition-all"
+              className="h-0.5 bg-brand-600 transition-all duration-300"
               style={{
-                width: `${questions.length ? ((current + 1) / questions.length) * 100 : 0}%`,
+                width: `${questions.length ? ((answeredCount) / questions.length) * 100 : 0}%`,
               }}
             />
           </div>
@@ -165,128 +192,208 @@ const QuizTakePage: FC = () => {
         {!attemptId ? (
           <Loader />
         ) : (
-          <div className="mx-auto max-w-[900px] px-4 py-8 pb-28">
-            <p className="font-Poppins text-black/50 dark:text-white/50 mb-2">
-              Question {current + 1} of {questions.length}
-            </p>
-            <h2 className="font-Poppins font-semibold text-black dark:text-white text-[18px] leading-relaxed mb-6 whitespace-pre-wrap">
-              {question?.questionText}
-            </h2>
+          <div className="max-w-[900px] mx-auto px-4 py-8 pb-32">
+            {/* Progress indicator */}
+            <div className="flex items-center justify-between mb-6">
+              <p className="font-Poppins text-sm text-surface-500 dark:text-surface-400">
+                Question <span className="font-bold text-surface-900 dark:text-white">{current + 1}</span> of {questions.length}
+              </p>
+              <p className="font-Poppins text-sm text-surface-500 dark:text-surface-400">
+                Answered: <span className="font-bold text-emerald-600">{answeredCount}</span>
+              </p>
+            </div>
 
-            <div className="space-y-3 mb-8">
-              {(question?.options ?? []).map((opt: string, i: number) => {
-                const selected = answers[current] === i;
-                return (
-                  <button
-                    key={i}
-                    onClick={() => selectAnswer(i)}
-                    className={`w-full text-left font-Poppins text-[14.5px] rounded-xl border p-4 transition ${
-                      selected
-                        ? "border-[#2190ff] bg-[#2190ff]/10 text-black dark:text-white"
-                        : "border-black/10 dark:border-white/15 text-black/80 dark:text-white/80 hover:border-[#2190ff]/50"
-                    }`}
-                  >
-                    <span
-                      className={`inline-flex items-center justify-center w-7 h-7 rounded-full mr-3 text-[13px] font-bold ${
+            {/* Question */}
+            <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-6 sm:p-8 shadow-soft dark:shadow-none">
+              <h2 className="font-Poppins font-semibold text-surface-900 dark:text-white text-lg sm:text-xl leading-relaxed mb-8 whitespace-pre-wrap">
+                {question?.questionText}
+              </h2>
+
+              <div className="space-y-3">
+                {(question?.options ?? []).map((opt: string, i: number) => {
+                  const selected = answers[current] === i;
+                  return (
+                    <button
+                      key={i}
+                      onClick={() => selectAnswer(i)}
+                      className={`w-full text-left font-Poppins text-sm sm:text-[15px] rounded-xl border-2 p-4 transition-all duration-150 ${
                         selected
-                          ? "bg-[#2190ff] text-white"
-                          : "bg-black/5 dark:bg-white/10 text-black/60 dark:text-white/60"
+                          ? "border-brand-600 bg-brand-50 dark:bg-brand-950/30 text-surface-900 dark:text-white"
+                          : "border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 hover:border-brand-400/50 hover:bg-surface-50 dark:hover:bg-surface-800/50"
                       }`}
                     >
-                      {LETTERS[i]}
-                    </span>
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-between">
-              <button
-                onClick={() => setCurrent((c) => Math.max(0, c - 1))}
-                disabled={current === 0}
-                className="font-Poppins px-5 py-2.5 rounded-full border border-black/10 dark:border-white/20 text-black dark:text-white disabled:opacity-40"
-              >
-                Previous
-              </button>
-              {current < questions.length - 1 ? (
-                <button
-                  onClick={() => setCurrent((c) => c + 1)}
-                  className="font-Poppins px-5 py-2.5 rounded-full bg-[#2190ff] text-white font-semibold"
-                >
-                  Next →
-                </button>
-              ) : (
-                <button
-                  onClick={() =>
-                    void handleSubmit()
-                  }
-                  disabled={submitting}
-                  className="font-Poppins px-6 py-2.5 rounded-full bg-green-600 text-white font-semibold disabled:opacity-50"
-                >
-                  {submitting ? "Submitting..." : "Submit Quiz"}
-                </button>
-              )}
-            </div>
-
-            {/* floating nav */}
-            <div className="fixed bottom-6 right-6 z-40">
-              <button
-                onClick={() => setShowNavSheet(true)}
-                className="w-12 h-12 rounded-full bg-[#2190ff] text-white shadow-lg font-Poppins font-bold"
-                aria-label="Question navigator"
-              >
-                {answeredCount}/{questions.length}
-              </button>
-            </div>
-
-            {showNavSheet && (
-              <div
-                className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center sm:justify-center"
-                onClick={() => setShowNavSheet(false)}
-              >
-                <div
-                  className="w-full sm:max-w-md bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl p-6"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="font-Poppins font-semibold text-black dark:text-white">
-                      Jump to question
-                    </h3>
-                    <button
-                      onClick={() => setShowNavSheet(false)}
-                      className="text-black/50 dark:text-white/50 font-Poppins"
-                    >
-                      Close
+                      <span
+                        className={`inline-flex items-center justify-center w-7 h-7 rounded-full mr-3 text-sm font-bold ${
+                          selected
+                            ? "bg-brand-600 text-white"
+                            : "bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400"
+                        }`}
+                      >
+                        {LETTERS[i]}
+                      </span>
+                      {opt}
                     </button>
-                  </div>
-                  <div className="grid grid-cols-6 gap-2">
-                    {questions.map((_, i) => {
-                      const isCurrent = i === current;
-                      const isAnswered = answers[i] !== undefined;
-                      return (
-                        <button
-                          key={i}
-                          onClick={() => {
-                            setCurrent(i);
-                            setShowNavSheet(false);
-                          }}
-                          className={`h-10 rounded-lg font-Poppins font-semibold text-[13px] ${
-                            isCurrent
-                              ? "bg-[#2190ff] text-white"
-                              : isAnswered
-                                ? "bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-300"
-                                : "bg-black/5 dark:bg-white/10 text-black/50 dark:text-white/50"
-                          }`}
-                        >
-                          {i + 1}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                  );
+                })}
               </div>
-            )}
+
+              {/* Action row */}
+              <div className="flex items-center justify-between mt-8 pt-6 border-t border-surface-100 dark:border-surface-800">
+                <button
+                  onClick={() => setCurrent((c) => Math.max(0, c - 1))}
+                  disabled={current === 0}
+                  className="inline-flex items-center gap-1.5 font-Poppins px-5 h-10 rounded-xl border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-surface-50 dark:hover:bg-surface-800 transition-colors"
+                >
+                  <FiChevronLeft size={16} />
+                  Previous
+                </button>
+                {current < questions.length - 1 ? (
+                  <button
+                    onClick={() => setCurrent((c) => Math.min(questions.length - 1, c + 1))}
+                    className="inline-flex items-center gap-1.5 font-Poppins px-5 h-10 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition-all active:scale-[0.98]"
+                  >
+                    Next
+                    <FiChevronRight size={16} />
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setShowSubmitConfirm(true)}
+                    disabled={submitting}
+                    className="inline-flex items-center gap-1.5 font-Poppins px-6 h-10 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-all active:scale-[0.98] disabled:opacity-50"
+                  >
+                    <FiSend size={14} />
+                    {submitting ? "Submitting..." : "Submit Quiz"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Floating palette button */}
+        <div className="fixed bottom-6 right-6 z-40 flex items-center gap-3">
+          <span className="hidden sm:block font-Poppins text-xs text-surface-400">
+            {answeredCount}/{questions.length} answered
+          </span>
+          <button
+            onClick={() => setShowNavSheet(true)}
+            className="w-14 h-14 rounded-2xl bg-brand-600 text-white shadow-brand-lg font-Poppins font-bold flex flex-col items-center justify-center hover:bg-brand-700 transition-all active:scale-[0.95]"
+            aria-label="Question navigator"
+          >
+            <FiGrid size={18} />
+            <span className="text-[10px] font-medium">{answeredCount}/{questions.length}</span>
+          </button>
+        </div>
+
+        {/* Question palette sheet */}
+        {showNavSheet && (
+          <div
+            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center sm:justify-center"
+            onClick={() => setShowNavSheet(false)}
+          >
+            <div
+              className="w-full sm:max-w-lg bg-white dark:bg-surface-900 rounded-t-2xl sm:rounded-2xl p-6 shadow-xl animate-slide-up sm:animate-scale-in"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-5">
+                <h3 className="font-Poppins font-semibold text-surface-900 dark:text-white text-lg">
+                  Question Navigator
+                </h3>
+                <button
+                  onClick={() => setShowNavSheet(false)}
+                  className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 font-Poppins p-1"
+                  aria-label="Close"
+                >
+                  <FiX size={20} />
+                </button>
+              </div>
+              <div className="grid grid-cols-6 gap-2 max-h-[50vh] overflow-y-auto p-1">
+                {questions.map((_, i) => {
+                  const status = getQuestionStatus(i);
+                  return (
+                    <button
+                      key={i}
+                      onClick={() => {
+                        setCurrent(i);
+                        setShowNavSheet(false);
+                      }}
+                      className={`h-10 rounded-lg font-Poppins font-semibold text-sm transition-all ${
+                        status === "current"
+                          ? "bg-brand-600 text-white ring-2 ring-brand-600 ring-offset-2 dark:ring-offset-surface-900"
+                          : status === "answered"
+                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                            : "bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 hover:bg-surface-200 dark:hover:bg-surface-700"
+                      }`}
+                    >
+                      {i + 1}
+                    </button>
+                  );
+                })}
+              </div>
+              {/* Legend */}
+              <div className="flex items-center gap-4 mt-5 pt-4 border-t border-surface-100 dark:border-surface-800">
+                <span className="flex items-center gap-1.5 text-xs font-Poppins text-surface-500">
+                  <span className="w-3 h-3 rounded bg-emerald-100 dark:bg-emerald-500/20 border border-emerald-300 dark:border-emerald-700" />
+                  Answered
+                </span>
+                <span className="flex items-center gap-1.5 text-xs font-Poppins text-surface-500">
+                  <span className="w-3 h-3 rounded bg-surface-200 dark:bg-surface-700" />
+                  Not Answered
+                </span>
+                <span className="flex items-center gap-1.5 text-xs font-Poppins text-surface-500">
+                  <span className="w-3 h-3 rounded bg-brand-600" />
+                  Current
+                </span>
+              </div>
+              <button
+                onClick={() => {
+                  setShowNavSheet(false);
+                  setShowSubmitConfirm(true);
+                }}
+                className="w-full mt-4 h-11 rounded-xl bg-emerald-600 text-white text-sm font-semibold font-Poppins hover:bg-emerald-700 transition-all"
+              >
+                Submit Quiz ({answeredCount}/{questions.length} answered)
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Submit confirmation */}
+        {showSubmitConfirm && (
+          <div
+            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setShowSubmitConfirm(false)}
+          >
+            <div
+              className="w-full max-w-sm bg-white dark:bg-surface-900 rounded-2xl p-6 shadow-xl animate-scale-in"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 mx-auto mb-4">
+                <FiSend size={22} />
+              </div>
+              <h3 className="text-center text-lg font-semibold text-surface-900 dark:text-white font-Poppins mb-2">
+                Submit quiz?
+              </h3>
+              <p className="text-center text-sm text-surface-500 dark:text-surface-400 font-Poppins mb-6">
+                You have answered {answeredCount} of {questions.length} questions.
+                {answeredCount < questions.length && " Unanswered questions will be marked as skipped."}
+              </p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowSubmitConfirm(false)}
+                  className="flex-1 h-11 rounded-xl border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 text-sm font-medium font-Poppins hover:bg-surface-50 dark:hover:bg-surface-800 transition-colors"
+                >
+                  Continue
+                </button>
+                <button
+                  onClick={() => void handleSubmit()}
+                  disabled={submitting}
+                  className="flex-1 h-11 rounded-xl bg-emerald-600 text-white text-sm font-semibold font-Poppins hover:bg-emerald-700 transition-all disabled:opacity-50"
+                >
+                  {submitting ? "Submitting..." : "Yes, Submit"}
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </Protected>

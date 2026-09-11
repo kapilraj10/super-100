@@ -31,6 +31,14 @@ export const analyticsApi = apiSlice.injectEndpoints({
                 credentials: 'include' as const,
             }),
         }),
+        // admin: study analytics for a specific user ("kati padyo" + quiz results)
+        getUserStudyAnalytics: builder.query({
+            query: (userId: string) => ({
+                url: `user-study/${userId}`,
+                method: 'GET',
+                credentials: 'include' as const,
+            }),
+        }),
     }),
 });
 
@@ -39,4 +47,5 @@ export const {
     useGetUsersAnalyticsQuery,
     useGetOrdersAnalyticsQuery,
     useGetMyAnalyticsQuery,
+    useGetUserStudyAnalyticsQuery,
 } = analyticsApi;

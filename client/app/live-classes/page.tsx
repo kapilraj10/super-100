@@ -4,10 +4,12 @@ import Heading from "../utils/Heading";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Loader from "../components/Loader/Loader";
-import { styles } from "../styles/style";
 import { useGetLiveClassesQuery, LiveClass } from "@/redux/features/liveclass/liveClassApi";
 import { useSelector } from "react-redux";
 import JitsiMeetEmbed from "../components/LiveClass/JitsiMeetEmbed";
+import Badge from "../components/ui/Badge";
+import EmptyState from "../components/ui/EmptyState";
+import { FiVideo, FiExternalLink, FiCalendar } from "react-icons/fi";
 
 type Props = {};
 
@@ -27,76 +29,74 @@ const LiveClassesPage: FC<Props> = () => {
       timeStyle: "short",
     });
 
-  const isUpcoming = (iso: string) =>
-    new Date(iso).getTime() > Date.now();
+  const isUpcoming = (iso: string) => new Date(iso).getTime() > Date.now();
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-white dark:bg-surface-900">
       <Heading
-        title="Live Classes | ELearning"
+        title="Live Classes | Super100"
         description="Join scheduled live classes"
-        keywords="Live classes,Jitsi,Elearning"
+        keywords="Live classes,Jitsi,Super100"
       />
-      <Header
-        open={open}
-        setOpen={setOpen}
-        activeItem={7}
-        setRoute={setRoute}
-        route={route}
-      />
-      <div className="w-full max-w-4xl mx-auto px-4 pt-24 pb-16 min-h-[70vh]">
-        <h1 className={`${styles.title} !pb-6`}>Live Classes</h1>
+      <Header open={open} setOpen={setOpen} activeItem={7} setRoute={setRoute} route={route} />
+
+      <main className="container-main py-10 min-h-[70vh]">
+        <div className="flex items-center gap-3 mb-8">
+          <div className="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
+            <FiVideo size={20} className="text-brand-600 dark:text-brand-400" />
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-surface-900 dark:text-white">
+            Live Classes
+          </h1>
+        </div>
 
         {isLoading ? (
           <Loader />
         ) : liveClasses.length === 0 ? (
-          <p className="text-black dark:text-white text-[16px]">
-            No live classes are scheduled right now — check back soon!
-          </p>
+          <EmptyState
+            icon={<FiCalendar size={28} />}
+            title="No live classes scheduled"
+            description="No live classes are scheduled right now — check back soon!"
+          />
         ) : (
-          <ul className="space-y-4">
+          <ul className="space-y-4 max-w-4xl">
             {liveClasses.map((cls) => {
               const upcoming = isUpcoming(cls.scheduledAt);
               return (
                 <li
                   key={cls._id}
-                  className="border border-slate-200 dark:border-slate-700 rounded-xl p-5 flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900"
+                  className="rounded-3xl border border-surface-100 dark:border-surface-800 p-6 flex flex-wrap items-center gap-4 bg-white dark:bg-surface-900 hover:shadow-soft-lg transition-all"
                 >
                   <div className="flex-1 min-w-[220px]">
-                    <div className="flex items-center gap-2 pb-1">
-                      {cls.status === "live" && (
-                        <span className="bg-red-500 text-white text-[11px] font-semibold px-2 py-0.5 rounded-full">
-                          ● LIVE NOW
-                        </span>
-                      )}
+                    <div className="flex items-center gap-2 pb-1.5">
+                      {cls.status === "live" && <Badge variant="danger">● LIVE NOW</Badge>}
                       {upcoming && cls.status === "scheduled" && (
-                        <span className="bg-[#2190ff] text-white text-[11px] font-semibold px-2 py-0.5 rounded-full">
-                          UPCOMING
-                        </span>
+                        <Badge variant="info">UPCOMING</Badge>
                       )}
+                      {cls.status === "cancelled" && <Badge variant="danger">CANCELLED</Badge>}
                     </div>
-                    <p className="text-[18px] font-Poppins font-semibold text-black dark:text-white">
+                    <p className="text-lg font-Poppins font-semibold text-surface-900 dark:text-white">
                       {cls.title}
                     </p>
                     {cls.description && (
-                      <p className="text-[14px] text-slate-500 pt-1">
+                      <p className="text-[14px] text-surface-500 dark:text-surface-400 pt-1 font-Poppins">
                         {cls.description}
                       </p>
                     )}
-                    <p className="text-[13px] text-slate-500 pt-2">
-                      🗓 {formatWhen(cls.scheduledAt)} · ⏱ {cls.durationMinutes}{" "}
-                      min
+                    <p className="text-[13px] text-surface-400 font-Poppins pt-2">
+                      {formatWhen(cls.scheduledAt)} · {cls.durationMinutes} min
                     </p>
                   </div>
                   {cls.joinUrl && cls.status !== "cancelled" ? (
                     <button
                       onClick={() => setActiveClass(cls)}
-                      className={`${
+                      className={`inline-flex items-center gap-2 transition-all px-6 py-2.5 rounded-xl font-semibold text-[15px] font-Poppins ${
                         upcoming || cls.status === "live"
-                          ? "bg-[#2190ff] hover:bg-[#147dd8]"
-                          : "bg-slate-400 hover:bg-slate-500"
-                      } transition text-white px-5 py-2.5 rounded-lg font-semibold text-[15px]`}
+                          ? "bg-brand-600 hover:bg-brand-700 text-white shadow-brand hover:shadow-brand-lg"
+                          : "bg-surface-200 dark:bg-surface-800 text-surface-600 dark:text-surface-400 hover:bg-surface-300 dark:hover:bg-surface-700"
+                      }`}
                     >
+                      <FiVideo size={15} />
                       {cls.status === "live" ? "Join Live" : "Join Class"}
                     </button>
                   ) : null}
@@ -105,12 +105,12 @@ const LiveClassesPage: FC<Props> = () => {
             })}
           </ul>
         )}
-      </div>
+      </main>
 
       {/* in-page meeting overlay */}
       {activeClass?.joinUrl && (
-        <div className="fixed inset-0 z-[999] bg-black/90 flex flex-col">
-          <div className="flex items-center justify-between px-4 py-3 bg-black">
+        <div className="fixed inset-0 z-[999] bg-black/95 flex flex-col">
+          <div className="flex items-center justify-between px-4 py-3 bg-black/80 border-b border-white/10">
             <p className="text-white font-Poppins font-semibold text-[15px] truncate pr-3">
               {activeClass.title}
             </p>
@@ -119,23 +119,21 @@ const LiveClassesPage: FC<Props> = () => {
                 href={activeClass.joinUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-white/70 hover:text-white text-[13px] underline"
+                className="inline-flex items-center gap-1 text-white/70 hover:text-white text-[13px] underline"
               >
+                <FiExternalLink size={13} />
                 New tab
               </a>
               <button
                 onClick={() => setActiveClass(null)}
-                className="bg-red-500 hover:bg-red-600 text-white px-4 py-1.5 rounded-lg text-[14px]"
+                className="bg-red-500 hover:bg-red-600 text-white px-4 py-1.5 rounded-lg text-[14px] font-Poppins"
               >
                 Leave
               </button>
             </div>
           </div>
           <div className="flex-1 p-2 sm:p-4 min-h-0">
-            <JitsiMeetEmbed
-              url={activeClass.joinUrl}
-              displayName={user?.name}
-            />
+            <JitsiMeetEmbed url={activeClass.joinUrl} displayName={user?.name} />
           </div>
         </div>
       )}

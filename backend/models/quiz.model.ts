@@ -1,5 +1,7 @@
 import mongoose, { Document, Model, Schema } from "mongoose";
 
+export type QuizType = "Weekly" | "Course" | "Mock";
+
 export interface IQuizQuestion {
   questionText: string;
   options: string[];
@@ -13,6 +15,7 @@ export interface IQuiz extends Document {
   title: string;
   description: string;
   category: string;
+  type: QuizType;
   examType: string;
   difficulty: string;
   durationMinutes: number;
@@ -74,6 +77,11 @@ const quizSchema = new Schema<IQuiz>(
     category: {
       type: String,
       required: [true, "Please enter quiz category"],
+    },
+    type: {
+      type: String,
+      enum: ["Weekly", "Course", "Mock"],
+      default: "Mock",
     },
     examType: {
       type: String,

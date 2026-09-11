@@ -130,11 +130,17 @@ export default function SubscriptionScreen() {
           />
         ) : (
           <>
-            {plans.map((plan, index) => {
+            {plans.map((plan) => {
               const isCurrent =
                 subscription?.hasActive &&
                 subscription.planName === plan.name;
-              const highlight = !subscription?.hasActive && index === 1;
+              const longestDays = Math.max(
+                0,
+                ...plans.map((p) => p.durationDays)
+              );
+              const highlight =
+                !subscription?.hasActive &&
+                plan.durationDays === longestDays;
               return (
                 <View
                   key={plan._id}
