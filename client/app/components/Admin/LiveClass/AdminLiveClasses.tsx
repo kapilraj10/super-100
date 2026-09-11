@@ -88,7 +88,7 @@ const AdminLiveClasses: FC<Props> = () => {
 
   return (
     <div className="w-full max-w-3xl mx-auto p-6">
-      <h1 className={`${styles.title}`}>Live Classes</h1>
+      <h1 className={`${styles.heading3}`}>Live Classes</h1>
       <p className="pb-5 text-[15px] text-black dark:text-white">
         Schedule Jitsi Meet classes for your students. A private meeting room
         is generated automatically (JITSI_BASE_URL on the server picks the

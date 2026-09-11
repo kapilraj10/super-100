@@ -7,7 +7,11 @@ import ProfileInfo from "./ProfileInfo";
 import ChangePassword from "./ChangePassword";
 import CourseCard from "../Course/CourseCard";
 import MyAnalytics from "./MyAnalytics";
+import Messages from "./Messages";
 import { useGetUsersAllCoursesQuery } from "@/redux/features/courses/coursesApi";
+import EmptyState from "../ui/EmptyState";
+import DashboardSection from "./DashboardSection";
+import { FiBookOpen } from "react-icons/fi";
 
 type Props = {
   user: any;
@@ -20,15 +24,20 @@ const Profile: FC<Props> = ({ user }) => {
   const [courses, setCourses] = useState([]);
   const { data, isLoading } = useGetUsersAllCoursesQuery(undefined, {});
 
-  const {} = useLogOutQuery(undefined, {
+  const { isSuccess: logoutSuccess } = useLogOutQuery(undefined, {
     skip: !logout ? true : false,
   });
 
-  const [active, setActive] = useState(1);
+  useEffect(() => {
+    if (logoutSuccess) {
+      signOut();
+    }
+  }, [logoutSuccess]);
 
-  const logOutHandler = async () => {
+  const [active, setActive] = useState(0);
+
+  const logOutHandler = () => {
     setLogout(true);
-    await signOut();
   };
 
   useEffect(() => {
@@ -49,8 +58,6 @@ const Profile: FC<Props> = ({ user }) => {
 
   useEffect(() => {
     if (data) {
-      // user.courses entries are stored as { courseId } on the backend; older/
-      // edge cases may have flattened the doc under _id, so match both forms
       const filteredCourses = user.courses
         .map((userCourse: any) => {
           const refId = userCourse.courseId ?? userCourse._id;
@@ -62,53 +69,61 @@ const Profile: FC<Props> = ({ user }) => {
   }, [data]);
 
   return (
-    <div className="w-[85%] flex mx-auto">
+    <div className="container-main flex flex-col lg:flex-row gap-8 py-10">
       <div
-        className={`w-[60px] 800px:w-[310px] h-[450px] dark:bg-slate-900 bg-opacity-90 border bg-white dark:border-[#ffffff1d] border-[#00000014] rounded-[5px] shadow-sm dark:shadow-sm mt-[80px] mb-[80px] sticky ${
-          scroll ? "top-[120px]" : "top-[30px]"
-        } left-[30px]`}
+        className={`lg:w-[260px] flex-shrink-0 ${
+          scroll ? "lg:top-24" : "lg:top-28"
+        } lg:sticky lg:self-start`}
       >
-        <SideBarProfile
-          user={user}
-          active={active}
-          avatar={avatar}
-          setActive={setActive}
-          logOutHandler={logOutHandler}
-        />
+        <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 shadow-soft-sm dark:shadow-none overflow-hidden">
+          <div className="px-5 pt-6 pb-4 border-b border-surface-100 dark:border-surface-800 block lg:hidden">
+            <p className="font-Poppins font-semibold text-surface-900 dark:text-white text-sm truncate">
+              {user?.name}
+            </p>
+            <p className="font-Poppins text-xs text-surface-400 truncate mt-0.5">
+              {user?.email}
+            </p>
+          </div>
+          <SideBarProfile
+            user={user}
+            active={active}
+            avatar={avatar}
+            setActive={setActive}
+            logOutHandler={logOutHandler}
+          />
+        </div>
       </div>
-      {active === 1 && (
-        <div className="w-full h-full bg-transparent mt-[80px]">
-          <ProfileInfo avatar={avatar} user={user} />
-        </div>
-      )}
 
-      {active === 2 && (
-        <div className="w-full h-full bg-transparent mt-[80px]">
-          <ChangePassword />
-        </div>
-      )}
+      <div className="flex-1 min-w-0">
+        {active === 0 && <DashboardSection />}
 
-      {active === 3 && (
-        <div className="w-full pl-7 px-2 800px:px-10 800px:pl-8 mt-[80px]">
-          <div className="grid grid-cols-1 gap-[20px] md:grid-cols-2 md:gap-[25px] lg:grid-cols-3 lg:gap-[25px] 1500px:grid-cols-4 1500px:gap-[35px] mb-12 border-0">
-            {courses &&
-              courses.map((item: any, index: number) => (
+        {active === 1 && <ProfileInfo avatar={avatar} user={user} />}
+        {active === 2 && <ChangePassword />}
+
+        {active === 3 && (
+          <div>
+            <h1 className="text-2xl font-bold font-Poppins text-surface-900 dark:text-white mb-6">
+              Enrolled Courses
+            </h1>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              {courses.map((item: any, index: number) => (
                 <CourseCard item={item} key={index} isProfile={true} />
               ))}
+            </div>
+            {courses.length === 0 && (
+              <EmptyState
+                icon={<FiBookOpen size={28} />}
+                title="No enrolled courses yet"
+                description="You don't have any purchased courses. Browse the catalog to get started!"
+              />
+            )}
           </div>
-          {courses.length === 0 && (
-            <h1 className="text-center text-[18px] font-Poppins dark:text-white text-black">
-              You don&apos;t have any purchased courses!
-            </h1>
-          )}
-        </div>
-      )}
+        )}
 
-      {active === 4 && (
-        <div className="w-full pl-7 px-2 800px:px-10 800px:pl-8 mt-[80px]">
-          <MyAnalytics user={user} />
-        </div>
-      )}
+        {active === 4 && <MyAnalytics user={user} />}
+
+        {active === 5 && <Messages user={user} />}
+      </div>
     </div>
   );
 };

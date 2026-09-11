@@ -1,6 +1,6 @@
 import React, { FC, useState } from "react";
 import { BsChevronDown, BsChevronUp } from "react-icons/bs";
-import { MdOutlineOndemandVideo } from "react-icons/md";
+import { FiPlayCircle } from "react-icons/fi";
 
 type Props = {
   data: any;
@@ -11,15 +11,14 @@ type Props = {
 
 const CourseContentList: FC<Props> = (props) => {
   const [visibleSections, setVisibleSections] = useState<Set<string>>(
-    new Set<string>()
+    new Set<string>(),
   );
 
-  // Find unique video sections
   const videoSections: string[] = [
     ...new Set<string>(props.data?.map((item: any) => item.videoSection)),
   ];
 
-  let totalCount: number = 0; // Total count of videos from previous sections
+  let totalCount: number = 0;
 
   const toggleSection = (section: string) => {
     const newVisibleSections = new Set(visibleSections);
@@ -32,82 +31,101 @@ const CourseContentList: FC<Props> = (props) => {
   };
 
   return (
-    <div className={`mt-[15px] w-full ${!props.isDemo && 'ml-[-30px] min-h-screen sticky top-24 left-0 z-30'}`}>
+    <div
+      className={`mt-[15px] w-full ${
+        !props.isDemo && "lg:min-h-screen lg:sticky lg:top-24 lg:z-30"
+      }`}
+    >
       {videoSections.map((section: string, sectionIndex: number) => {
-
         const isSectionVisible = visibleSections.has(section);
 
-        // Filter videos by section
         const sectionVideos: any[] = props.data.filter(
-          (item: any) => item.videoSection === section
+          (item: any) => item.videoSection === section,
         );
 
-        const sectionVideoCount: number = sectionVideos.length; // Number of videos in the current section
+        const sectionVideoCount: number = sectionVideos.length;
         const sectionVideoLength: number = sectionVideos.reduce(
           (totalLength: number, item: any) => totalLength + item.videoLength,
-          0
+          0,
         );
-        const sectionStartIndex: number = totalCount; // Start index of videos within the current section
-        totalCount += sectionVideoCount; // Update the total count of videos
+        const sectionStartIndex: number = totalCount;
+        totalCount += sectionVideoCount;
 
         const sectionContentHours: number = sectionVideoLength / 60;
 
         return (
-          <div className={`${!props.isDemo && 'border-b border-[#0000001c] dark:border-[#ffffff8e] pb-2'}`} key={section}>
-            <div className="w-full flex">
-              {/* Render video section */}
-              <div className="w-full flex justify-between items-center"
-              >
-                <h2 className="text-[22px] text-black dark:text-white">{section}</h2>
-                <button
-                  className="mr-4 cursor-pointer text-black dark:text-white"
-                  onClick={() => toggleSection(section)}
-                >
-                  {isSectionVisible ? (
-                    <BsChevronUp size={20} />
-                  ) : (
-                    <BsChevronDown size={20} />
-                  )}
-                </button>
+          <div
+            className={`rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 overflow-hidden mb-4 ${
+              props.isDemo
+                ? ""
+                : "shadow-soft-sm dark:shadow-none"
+            }`}
+            key={section}
+          >
+            <div
+              className="w-full flex justify-between items-center px-4 py-3.5 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-800/40 transition-colors"
+              onClick={() => toggleSection(section)}
+            >
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-Poppins font-semibold text-surface-900 dark:text-white truncate">
+                  {section}
+                </h2>
+                <p className="text-[12px] font-Poppins text-surface-400">
+                  {sectionVideoCount} {sectionVideoCount === 1 ? "Lesson" : "Lessons"} ·{" "}
+                  {sectionVideoLength < 60
+                    ? sectionVideoLength
+                    : sectionContentHours.toFixed(2)}{" "}
+                  {sectionVideoLength >= 60 ? "hrs" : "min"}
+                </p>
               </div>
+              <button className="text-surface-400 shrink-0 ml-3">
+                {isSectionVisible ? <BsChevronUp size={16} /> : <BsChevronDown size={16} />}
+              </button>
             </div>
-            <h5 className="text-black dark:text-white">
-              {sectionVideoCount} Lessons ·{" "}
-              {sectionVideoLength < 60
-                ? sectionVideoLength
-                : sectionContentHours.toFixed(2)}{" "}
-              {sectionVideoLength > 60 ? "hours" : "minutes"}
-            </h5>
-            <br />
+
             {isSectionVisible && (
-              <div className="w-full">
+              <div className="px-2 pb-2">
                 {sectionVideos.map((item: any, index: number) => {
-                  const videoIndex: number = sectionStartIndex + index; // Calculate the video index within the overall list
+                  const videoIndex: number = sectionStartIndex + index;
                   const contentLength: number = item.videoLength / 60;
+                  const isActive = videoIndex === props.activeVideo;
                   return (
                     <div
-                      className={`w-full ${
-                        videoIndex === props.activeVideo ? "bg-slate-800" : ""
-                      } cursor-pointer transition-all p-2`}
+                      className={`w-full flex flex-col gap-1 px-3 py-2.5 rounded-xl cursor-pointer transition-all mb-1 ${
+                        isActive
+                          ? "bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-900"
+                          : "hover:bg-surface-50 dark:hover:bg-surface-800/50"
+                      }`}
                       key={item._id}
-                      onClick={() => props.isDemo ? null : props?.setActiveVideo(videoIndex)}
+                      onClick={() => (props.isDemo ? null : props?.setActiveVideo(videoIndex))}
                     >
-                      <div className="flex items-start">
-                        <div>
-                          <MdOutlineOndemandVideo
-                            size={25}
-                            className="mr-2"
-                            color="#1cdada"
-                          />
-                        </div>
-                        <h1 className="text-[18px] inline-block break-words text-black dark:text-white">
+                      <div className="flex items-start gap-2.5">
+                        <FiPlayCircle
+                          size={18}
+                          className={`mt-0.5 shrink-0 ${
+                            isActive
+                              ? "text-brand-600 dark:text-brand-400"
+                              : "text-surface-400"
+                          }`}
+                        />
+                        <h1
+                          className={`text-[13.5px] font-Poppins break-words ${
+                            isActive
+                              ? "text-brand-700 dark:text-brand-400 font-semibold"
+                              : "text-surface-700 dark:text-surface-300"
+                          }`}
+                        >
                           {item.title}
                         </h1>
                       </div>
-                      <h5 className="pl-8 text-black dark:text-white">
-                        {item.videoLength > 60 ? contentLength.toFixed(2) : item.videoLength}{" "}
-                        {item.videoLength > 60 ? "hours" : "minutes"}
-                      </h5>
+                      {props.isDemo && (
+                        <h5 className="pl-7 text-[12px] font-Poppins text-surface-400">
+                          {item.videoLength >= 60
+                            ? contentLength.toFixed(2)
+                            : item.videoLength}{" "}
+                          {item.videoLength >= 60 ? "hrs" : "min"}
+                        </h5>
+                      )}
                     </div>
                   );
                 })}

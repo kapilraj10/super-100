@@ -3,111 +3,135 @@ import { useGetUsersAllCoursesQuery } from "@/redux/features/courses/coursesApi"
 import { useGetHeroDataQuery } from "@/redux/features/layout/layoutApi";
 import { useSearchParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import Loader from "../components/Loader/Loader";
 import Header from "../components/Header";
 import Heading from "../utils/Heading";
-import { styles } from "../styles/style";
-import CourseCard from "../components/Course/CourseCard";
 import Footer from "../components/Footer";
+import CourseCard from "../components/Course/CourseCard";
+import { CourseCardSkeleton } from "../components/ui/Skeleton";
+import EmptyState from "../components/ui/EmptyState";
+import { FiSearch, FiBookOpen } from "react-icons/fi";
 
-type Props = {};
-
-const Page = (props: Props) => {
+const Page = () => {
   const searchParams = useSearchParams();
   const search = searchParams?.get("title");
   const { data, isLoading } = useGetUsersAllCoursesQuery(undefined, {});
   const { data: categoriesData } = useGetHeroDataQuery("Categories", {});
   const [route, setRoute] = useState("Login");
   const [open, setOpen] = useState(false);
-  const [courses, setcourses] = useState([]);
+  const [courses, setCourses] = useState<any[]>([]);
   const [category, setCategory] = useState("All");
+  const [query, setQuery] = useState(search || "");
 
   useEffect(() => {
-    if (category === "All") {
-      setcourses(data?.courses);
-    }
+    let filtered = data?.courses ?? [];
     if (category !== "All") {
-      setcourses(
-        data?.courses.filter((item: any) => item.categories === category)
-      );
+      filtered = filtered.filter((item: any) => item.categories === category);
     }
     if (search) {
-      setcourses(
-        data?.courses.filter((item: any) =>
-          item.name.toLowerCase().includes(search.toLowerCase())
-        )
+      filtered = filtered.filter((item: any) =>
+        item.name.toLowerCase().includes(search.toLowerCase())
       );
     }
+    setCourses(filtered);
   }, [data, category, search]);
 
   const categories = categoriesData?.layout?.categories;
 
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (query.trim()) {
+      window.location.href = `/courses?title=${encodeURIComponent(query)}`;
+    }
+  };
+
   return (
-    <div>
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <>
-          <Header
-            route={route}
-            setRoute={setRoute}
-            open={open}
-            setOpen={setOpen}
-            activeItem={1}
-          />
-          <div className="w-[95%] 800px:w-[85%] m-auto min-h-[70vh]">
-            <Heading
-              title={"All courses - Elearning"}
-              description={"Elearning is a programming community."}
-              keywords={
-                "programming community, coding skills, expert insights, collaboration, growth"
-              }
-            />
-            <br />
-            <div className="w-full flex items-center flex-wrap">
-              <div
-                className={`h-[35px] ${
-                  category === "All" ? "bg-[crimson]" : "bg-[#5050cb]"
-                } m-3 px-3 rounded-[30px] flex items-center justify-center font-Poppins cursor-pointer`}
-                onClick={() => setCategory("All")}
-              >
-                All
-              </div>
-              {categories &&
-                categories.map((item: any, index: number) => (
-                  <div key={index}>
-                    <div
-                      className={`h-[35px] ${
-                        category === item.title
-                          ? "bg-[crimson]"
-                          : "bg-[#5050cb]"
-                      } m-3 px-3 rounded-[30px] flex items-center justify-center font-Poppins cursor-pointer`}
-                      onClick={() => setCategory(item.title)}
-                    >
-                      {item.title}
-                    </div>
-                  </div>
-                ))}
-            </div>
-            {
-                courses && courses.length === 0 && (
-                    <p className={`${styles.label} justify-center min-h-[50vh] flex items-center`}>
-                    {search ? "No courses found!" : "No courses found in this category. Please try another one!"}
-                  </p>
-                )
-            }
-            <br />
-            <br />
-            <div className="grid grid-cols-1 gap-[20px] md:grid-cols-2 md:gap-[25px] lg:grid-cols-3 lg:gap-[25px] 1500px:grid-cols-4 1500px:gap-[35px] mb-12 border-0">
-              {courses &&
-                courses.map((item: any, index: number) => (
-                  <CourseCard item={item} key={index} />
-                ))}
-            </div>
+    <div className="min-h-screen bg-white dark:bg-surface-900">
+      <Header route={route} setRoute={setRoute} open={open} setOpen={setOpen} activeItem={1} />
+      <Heading
+        title="All Courses - Super100"
+        description="Medical entrance preparation courses"
+        keywords="medical entrance, MBBS, BDS, CEE, NEET"
+      />
+
+      <main className="container-main py-10 min-h-[60vh]">
+        {/* Header + search */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-400 text-xs font-semibold font-Poppins mb-4">
+            <FiBookOpen size={14} />
+            Course Catalog
           </div>
-          <Footer />
-        </>
-      )}
+          <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white">
+            Explore Our <span className="text-gradient">Courses</span>
+          </h1>
+          <div className="mt-6 max-w-xl mx-auto">
+            <form onSubmit={handleSearch} className="relative">
+              <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-surface-400" size={18} />
+              <input
+                type="search"
+                placeholder="Search courses..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="w-full h-12 pl-12 pr-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-2xl outline-none transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 text-surface-900 dark:text-white placeholder:text-surface-400"
+              />
+            </form>
+          </div>
+        </div>
+
+        {/* Category filters */}
+        <div className="flex flex-wrap gap-2 justify-center mb-10">
+          <button
+            onClick={() => {
+              setCategory("All");
+              if (search) window.location.href = "/courses";
+            }}
+            className={`px-4 py-2 rounded-full font-Poppins text-sm font-medium transition-all ${
+              category === "All"
+                ? "bg-brand-600 text-white shadow-brand"
+                : "border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800"
+            }`}
+          >
+            All
+          </button>
+          {categories?.map((item: any, index: number) => (
+            <button
+              key={index}
+              onClick={() => setCategory(item.title)}
+              className={`px-4 py-2 rounded-full font-Poppins text-sm font-medium transition-all ${
+                category === item.title
+                  ? "bg-brand-600 text-white shadow-brand"
+                  : "border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800"
+              }`}
+            >
+              {item.title}
+            </button>
+          ))}
+        </div>
+
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <CourseCardSkeleton key={i} />
+            ))}
+          </div>
+        ) : courses && courses.length === 0 ? (
+          <EmptyState
+            icon={<FiSearch size={28} />}
+            title={search ? "No courses found" : "No courses in this category"}
+            description={
+              search
+                ? "No courses match your search. Try a different keyword."
+                : "No courses found in this category. Please try another one!"
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-12">
+            {courses?.map((item: any, index: number) => (
+              <CourseCard item={item} key={index} />
+            ))}
+          </div>
+        )}
+      </main>
+      <Footer />
     </div>
   );
 };

@@ -156,38 +156,45 @@ const KhaltiPaymentCallbackPage = () => {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-5">
-      <div className="max-w-md w-full rounded-lg border border-gray-200 p-6 text-center shadow-sm dark:border-gray-700">
-        <h1 className="text-2xl font-semibold text-black dark:text-white">
+    <div className="min-h-screen bg-white dark:bg-surface-900 flex items-center justify-center px-5">
+      <div className="max-w-md w-full rounded-3xl border border-surface-100 dark:border-surface-800 p-8 text-center shadow-soft-lg dark:shadow-none bg-white dark:bg-surface-900">
+        <div className="w-14 h-14 rounded-2xl bg-red-50 dark:bg-red-950/40 flex items-center justify-center mx-auto mb-5">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-red-500">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+            <path d="M15 9l-6 6M9 9l6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </div>
+        <h1 className="text-2xl font-bold font-Josefin text-surface-900 dark:text-white">
           Payment could not be confirmed
         </h1>
-        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+        <p className="mt-2 text-sm text-surface-500 dark:text-surface-400 font-Poppins leading-relaxed">
           We couldn&apos;t verify this Khalti transaction automatically. You can
-          retry from the{" "}
-          {isSubscription ? "plans page" : "course page"}.
+          retry from the {isSubscription ? "plans page" : "course page"}.
         </p>
-        {isSubscription ? (
-          <Link
-            href="/plans"
-            className="inline-block mt-4 rounded bg-red-500 px-4 py-2 text-white"
-          >
-            Back to plans
-          </Link>
-        ) : courseId ? (
-          <Link
-            href={`/course/${courseId}`}
-            className="inline-block mt-4 rounded bg-red-500 px-4 py-2 text-white"
-          >
-            Back to course
-          </Link>
-        ) : (
-          <Link
-            href="/courses"
-            className="inline-block mt-4 rounded bg-red-500 px-4 py-2 text-white"
-          >
-            Browse courses
-          </Link>
-        )}
+        <div className="mt-6">
+          {isSubscription ? (
+            <Link
+              href="/plans"
+              className="inline-block rounded-xl bg-brand-600 hover:bg-brand-700 px-6 py-2.5 font-Poppins text-sm font-semibold text-white transition-all shadow-brand hover:shadow-brand-lg"
+            >
+              Back to plans
+            </Link>
+          ) : courseId ? (
+            <Link
+              href={`/course/${courseId}`}
+              className="inline-block rounded-xl bg-brand-600 hover:bg-brand-700 px-6 py-2.5 font-Poppins text-sm font-semibold text-white transition-all shadow-brand hover:shadow-brand-lg"
+            >
+              Back to course
+            </Link>
+          ) : (
+            <Link
+              href="/courses"
+              className="inline-block rounded-xl bg-brand-600 hover:bg-brand-700 px-6 py-2.5 font-Poppins text-sm font-semibold text-white transition-all shadow-brand hover:shadow-brand-lg"
+            >
+              Browse courses
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );

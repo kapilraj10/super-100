@@ -1,16 +1,26 @@
-import { styles } from "@/app/styles/style";
 import CoursePlayer from "@/app/utils/CoursePlayer";
 import Ratings from "@/app/utils/Ratings";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { IoCheckmarkDoneOutline } from "react-icons/io5";
 import { format } from "timeago.js";
 import CourseContentList from "../Course/CourseContentList";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
-import Image from "next/image";
-import { VscVerifiedFilled } from "react-icons/vsc";
-import { useRouter } from "next/navigation";
 import SafeImage from "../../utils/SafeImage";
+import Badge from "../ui/Badge";
+import {
+  FiCheck,
+  FiUsers,
+  FiClock,
+  FiPlay,
+  FiStar,
+  FiLayers,
+  FiBookOpen,
+  FiLock,
+  FiShield,
+  FiAward,
+} from "react-icons/fi";
 
 type Props = {
   data: any;
@@ -29,15 +39,12 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
 
   const dicountPercentenge =
     ((data?.estimatedPrice - data.price) / data?.estimatedPrice) * 100;
-
   const discountPercentengePrice = dicountPercentenge.toFixed(0);
 
   const isPurchased =
     (user &&
       user?.courses?.find(
-        (item: any) =>
-          item.courseId === data._id ||
-          item._id === data._id,
+        (item: any) => item.courseId === data._id || item._id === data._id,
       )) ||
     Number(data.price) === 0;
 
@@ -50,212 +57,234 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
     }
   };
 
+  const totallessons = data?.courseData?.length ?? 0;
+  const totalDuration =
+    (data?.courseData ?? []).reduce(
+      (sum: number, item: any) => sum + (Number(item.videoLength) || 0),
+      0,
+    );
+
   return (
-    <div>
-      <div className="w-[90%] 800px:w-[90%] m-auto py-5">
-        <div className="w-full flex flex-col-reverse 800px:flex-row">
-          <div className="w-full 800px:w-[65%] 800px:pr-5">
-            <h1 className="text-[25px] font-Poppins font-[600] text-black dark:text-white">
+    <div className="bg-white dark:bg-surface-900">
+      <div className="container-main py-8">
+        <div className="flex flex-col-reverse lg:flex-row gap-8">
+          {/* Left column */}
+          <div className="flex-1 lg:pr-5 min-w-0">
+            <div className="flex items-center gap-2 mb-3">
+              <Badge variant="info">{data.categories}</Badge>
+              <Badge variant="purple">{data.level}</Badge>
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white leading-tight">
               {data.name}
             </h1>
-            <div className="flex items-center justify-between pt-3">
-              <div className="flex items-center">
+
+            <div className="flex flex-wrap items-center gap-4 mt-4 mb-8">
+              <div className="flex items-center gap-1.5">
                 <Ratings rating={data.ratings} />
-                <h5 className="text-black dark:text-white">
-                  {data.reviews?.length} Reviews
-                </h5>
+                <span className="text-sm font-semibold text-surface-900 dark:text-white font-Poppins">
+                  {Number(data.ratings).toFixed(1)}
+                </span>
+                <span className="text-sm text-surface-400 font-Poppins">
+                  ({data.reviews?.length} reviews)
+                </span>
               </div>
-              <h5 className="text-black dark:text-white">
+              <div className="flex items-center gap-1.5 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
+                <FiUsers size={15} />
                 {data.purchased} Students
-              </h5>
+              </div>
+              <div className="flex items-center gap-1.5 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
+                <FiLayers size={15} />
+                {totallessons} Lessons
+              </div>
+              <div className="flex items-center gap-1.5 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
+                <FiClock size={15} />
+                {totalDuration} hrs
+              </div>
             </div>
 
-            <br />
-            <h1 className="text-[25px] font-Poppins font-[600] text-black dark:text-white">
-              What you will learn from this course?
-            </h1>
-            <div>
-              {data.benefits?.map((item: any, index: number) => (
-                <div
-                  className="w-full flex 800px:items-center py-2"
-                  key={index}
-                >
-                  <div className="w-[15px] mr-1">
-                    <IoCheckmarkDoneOutline
-                      size={20}
-                      className="text-black dark:text-white"
-                    />
+            {/* What you'll learn */}
+            <div className="mb-8">
+              <h2 className="text-xl font-bold text-surface-900 dark:text-white font-Poppins mb-4 flex items-center gap-2">
+                <FiBookOpen size={18} className="text-brand-600" />
+                What you will learn
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+                {data.benefits?.map((item: any, index: number) => (
+                  <div className="flex items-start" key={index}>
+                    <FiCheck size={16} className="text-emerald-600 mt-0.5 shrink-0" />
+                    <p className="ml-2 text-sm text-surface-700 dark:text-surface-300 font-Poppins">
+                      {item.title}
+                    </p>
                   </div>
-                  <p className="pl-2 text-black dark:text-white">
-                    {item.title}
-                  </p>
-                </div>
-              ))}
-              <br />
-              <br />
-            </div>
-            <h1 className="text-[25px] font-Poppins font-[600] text-black dark:text-white">
-              What are the prerequisites for starting this course?
-            </h1>
-            {data.prerequisites?.map((item: any, index: number) => (
-              <div className="w-full flex 800px:items-center py-2" key={index}>
-                <div className="w-[15px] mr-1">
-                  <IoCheckmarkDoneOutline
-                    size={20}
-                    className="text-black dark:text-white"
-                  />
-                </div>
-                <p className="pl-2 text-black dark:text-white">{item.title}</p>
+                ))}
               </div>
-            ))}
-            <br />
-            <br />
-            <div>
-              <h1 className="text-[25px] font-Poppins font-[600] text-black dark:text-white">
-                Course Overview
-              </h1>
-              <CourseContentList data={data?.courseData} isDemo={true} />
             </div>
-            <br />
-            <br />
-            {/* course description */}
-            <div className="w-full">
-              <h1 className="text-[25px] font-Poppins font-[600] text-black dark:text-white">
-                Course Details
-              </h1>
-              <p className="text-[18px] mt-[20px] whitespace-pre-line w-full overflow-hidden text-black dark:text-white">
+
+            {/* Prerequisites */}
+            {data.prerequisites?.length > 0 && (
+              <div className="mb-8">
+                <h2 className="text-xl font-bold text-surface-900 dark:text-white font-Poppins mb-4">
+                  Prerequisites
+                </h2>
+                <div className="space-y-1">
+                  {data.prerequisites.map((item: any, index: number) => (
+                    <div className="flex items-start" key={index}>
+                      <FiCheck size={16} className="text-emerald-600 mt-0.5 shrink-0" />
+                      <p className="ml-2 text-sm text-surface-700 dark:text-surface-300 font-Poppins">
+                        {item.title}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Description */}
+            <div className="mb-8">
+              <h2 className="text-xl font-bold text-surface-900 dark:text-white font-Poppins mb-3">
+                Course Description
+              </h2>
+              <p className="text-surface-600 dark:text-surface-400 font-Poppins leading-relaxed whitespace-pre-line">
                 {data.description}
               </p>
             </div>
-            <br />
-            <br />
-            <div className="w-full">
-              <div className="800px:flex items-center">
-                <Ratings rating={data?.ratings} />
-                <div className="mb-2 800px:mb-[unset]" />
-                <h5 className="text-[25px] font-Poppins text-black dark:text-white">
-                  {Number.isInteger(data?.ratings)
-                    ? data?.ratings.toFixed(1)
-                    : data?.ratings.toFixed(2)}{" "}
-                  Course Rating • {data?.reviews?.length} Reviews
-                </h5>
+
+            {/* Curriculum */}
+            <div className="mb-8">
+              <h2 className="text-xl font-bold text-surface-900 dark:text-white font-Poppins mb-4">
+                Course Curriculum
+              </h2>
+              <CourseContentList data={data?.courseData} isDemo={true} />
+            </div>
+
+            {/* Reviews */}
+            <div>
+              <div className="flex items-center gap-3 mb-6">
+                <div className="flex items-center">
+                  <FiStar size={20} className="fill-amber-400 text-amber-400 mr-1.5" />
+                  <h5 className="text-xl font-bold text-surface-900 dark:text-white font-Poppins">
+                    {Number(data?.ratings).toFixed(1)}
+                  </h5>
+                </div>
+                <span className="text-sm text-surface-400 font-Poppins">
+                  Course Rating · {data?.reviews?.length} Reviews
+                </span>
               </div>
-              <br />
-              {(data?.reviews && [...data.reviews].reverse()).map(
-                (item: any, index: number) => (
-                  <div className="w-full pb-4" key={index}>
-                    <div className="flex">
-                      <div className="w-[50px] h-[50px]">
+              <div className="space-y-4">
+                {(data?.reviews && [...data.reviews].reverse()).map(
+                  (item: any, index: number) => (
+                    <div key={index} className="p-5 rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900">
+                      <div className="flex items-start gap-3">
                         <SafeImage
-                          src={
-                            item.user.avatar
-                              ? item.user.avatar.url
-                              : "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-                          }
-                          width={50}
-                          height={50}
+                          src={item.user.avatar}
+                          width={44}
+                          height={44}
                           alt=""
-                          className="w-[50px] h-[50px] rounded-full object-cover"
+                          className="w-11 h-11 rounded-full object-cover"
                         />
-                      </div>
-                      <div className="hidden 800px:block pl-2">
-                        <div className="flex items-center">
-                          <h5 className="text-[18px] pr-2 text-black dark:text-white">
-                            {item.user.name}
-                          </h5>
-                          <Ratings rating={item.rating} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <h5 className="text-sm font-semibold text-surface-900 dark:text-white font-Poppins">
+                                {item.user.name}
+                              </h5>
+                              <Ratings rating={item.rating} />
+                            </div>
+                            <span className="text-xs text-surface-400 font-Poppins">
+                              {format(item.createdAt)}
+                            </span>
+                          </div>
+                          <p className="text-sm text-surface-600 dark:text-surface-400 font-Poppins mt-1.5">
+                            {item.comment}
+                          </p>
+                          {item.commentReplies.map((i: any, replyIndex: number) => (
+                            <div key={replyIndex} className="mt-3 pt-3 border-t border-surface-100 dark:border-surface-800">
+                              <div className="flex items-start gap-2.5">
+                                <SafeImage
+                                  src={i.user.avatar}
+                                  width={32}
+                                  height={32}
+                                  alt=""
+                                  className="w-8 h-8 rounded-full object-cover"
+                                />
+                                <div>
+                                  <h5 className="text-xs font-semibold text-surface-700 dark:text-surface-300 font-Poppins">
+                                    {i.user.name}
+                                  </h5>
+                                  <p className="text-xs text-surface-500 dark:text-surface-400 font-Poppins mt-0.5">
+                                    {i.comment}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                        <p className="text-black dark:text-white">
-                          {item.comment}
-                        </p>
-                        <small className="text-[#000000d1] dark:text-[#ffffff83]">
-                          {format(item.createdAt)} •
-                        </small>
-                      </div>
-                      <div className="pl-2 flex 800px:hidden items-center">
-                        <h5 className="text-[18px] pr-2 text-black dark:text-white">
-                          {item.user.name}
-                        </h5>
-                        <Ratings rating={item.rating} />
                       </div>
                     </div>
-                    {item.commentReplies.map((i: any, index: number) => (
-                      <div className="w-full flex 800px:ml-16 my-5" key={index}>
-                        <div className="w-[50px] h-[50px]">
-                          <SafeImage
-                            src={
-                              i.user.avatar
-                                ? i.user.avatar.url
-                                : "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-                            }
-                            width={50}
-                            height={50}
-                            alt=""
-                            className="w-[50px] h-[50px] rounded-full object-cover"
-                          />
-                        </div>
-                        <div className="pl-2">
-                          <div className="flex items-center">
-                            <h5 className="text-[20px]">{i.user.name}</h5>{" "}
-                            <VscVerifiedFilled className="text-[#0095F6] ml-2 text-[20px]" />
-                          </div>
-                          <p>{i.comment}</p>
-                          <small className="text-[#ffffff83]">
-                            {format(i.createdAt)} •
-                          </small>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ),
-              )}
-            </div>
-          </div>
-          <div className="w-full 800px:w-[35%] relative">
-            <div className="sticky top-[100px] left-0 z-50 w-full">
-              <CoursePlayer videoUrl={data?.demoUrl} title={data?.title} />
-              <div className="flex items-center">
-                <h1 className="pt-5 text-[25px] text-black dark:text-white">
-                  {data.price === 0 ? "Free" : "Rs. " + data.price}
-                </h1>
-                <h5 className="pl-3 text-[20px] mt-2 line-through opacity-80 text-black dark:text-white">
-                  Rs. {data.estimatedPrice}
-                </h5>
-
-                <h4 className="pl-5 pt-4 text-[22px] text-black dark:text-white">
-                  {discountPercentengePrice}% Off
-                </h4>
-              </div>
-              <div className="flex items-center">
-                {isPurchased ? (
-                  <Link
-                    className={`${styles.button} !w-[180px] my-3 font-Poppins cursor-pointer !bg-[crimson]`}
-                    href={`/course-access/${data._id}`}
-                  >
-                    Enter to Course
-                  </Link>
-                ) : (
-                  <div
-                    className={`${styles.button} !w-[180px] my-3 font-Poppins cursor-pointer !bg-[crimson]`}
-                    onClick={handleOrder}
-                  >
-                    {`Buy Now Rs. ${data.price}`}
-                  </div>
+                  ),
                 )}
               </div>
-              <br />
-              <p className="pb-1 text-black dark:text-white">
-                • Source code included
-              </p>
-              <p className="pb-1 text-black dark:text-white">
-                • Full lifetime access
-              </p>
-              <p className="pb-1 text-black dark:text-white">
-                • Certificate of completion
-              </p>
-              <p className="pb-3 800px:pb-1 text-black dark:text-white">
-                • Premium Support
-              </p>
+            </div>
+          </div>
+
+          {/* Sticky sidebar */}
+          <div className="lg:w-[380px] flex-shrink-0">
+            <div className="lg:sticky lg:top-24">
+              <div className="rounded-3xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 overflow-hidden shadow-soft-xl dark:shadow-none">
+                <CoursePlayer videoUrl={data?.demoUrl} title={data?.title} />
+                <div className="p-6">
+                  <div className="flex items-baseline gap-3 mb-1">
+                    <h1 className="text-3xl font-bold font-Poppins text-surface-900 dark:text-white">
+                      {data.price === 0 ? "Free" : `Rs. ${data.price}`}
+                    </h1>
+                    {data.estimatedPrice > data.price && (
+                      <div className="flex items-center gap-2">
+                        <h5 className="text-base text-surface-400 line-through font-Poppins">
+                          Rs. {data.estimatedPrice}
+                        </h5>
+                        <Badge variant="success">{discountPercentengePrice}% Off</Badge>
+                      </div>
+                    )}
+                  </div>
+
+                  {isPurchased ? (
+                    <Link
+                      href={`/course-access/${data._id}`}
+                      className="mt-4 flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-emerald-600 text-white text-sm font-semibold font-Poppins hover:bg-emerald-700 transition-all active:scale-[0.98]"
+                    >
+                      <FiPlay size={16} />
+                      Enter Course
+                    </Link>
+                  ) : (
+                    <button
+                      onClick={handleOrder}
+                      className="mt-4 flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-brand-600 text-white text-sm font-semibold font-Poppins hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98]"
+                    >
+                      <FiLock size={16} />
+                      {`Enroll Now — Rs. ${data.price}`}
+                    </button>
+                  )}
+
+                  <div className="mt-6 space-y-3">
+                    <p className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 font-Poppins">
+                      <FiBookOpen className="text-brand-600" size={15} />
+                      Full lifetime access
+                    </p>
+                    <p className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 font-Poppins">
+                      <FiAward className="text-emerald-600" size={15} />
+                      Certificate of completion
+                    </p>
+                    <p className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 font-Poppins">
+                      <FiShield className="text-purple-600" size={15} />
+                      Premium support
+                    </p>
+                    <p className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 font-Poppins">
+                      <FiPlay className="text-orange-600" size={15} />
+                      {totallessons} video lessons
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

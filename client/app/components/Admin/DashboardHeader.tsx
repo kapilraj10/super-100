@@ -19,20 +19,51 @@ const DashboardHeader: FC<Props> = ({ open, setOpen }) => {
   const socketRef = useRef<ReturnType<typeof socketIO> | null>(null);
   const { data, refetch } = useGetAllNotificationsQuery(undefined, {
     refetchOnMountOrArgChange: true,
+    skip: typeof window === "undefined",
   });
   const [updateNotificationStatus, { isSuccess }] =
     useUpdateNotificationStatusMutation();
   const [notifications, setNotifications] = useState<any>([]);
-  const [audio] = useState<any>(
-    typeof window !== "undefined" &&
-      new Audio(
-        "https://res.cloudinary.com/damk25wo5/video/upload/v1693465789/notification_vcetjn.mp3",
-      ),
-  );
+  const audioCtxRef = useRef<AudioContext | null>(null);
 
   const playNotificationSound = useCallback(() => {
-    audio.play();
-  }, [audio]);
+    try {
+      if (typeof window === "undefined") return;
+      const Ctx =
+        (window as any).AudioContext || (window as any).webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new Ctx();
+      }
+      const ctx = audioCtxRef.current as AudioContext;
+      if (ctx.state === "suspended") {
+        void ctx.resume();
+      }
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start();
+      oscillator.stop(ctx.currentTime + 0.35);
+    } catch {
+      // audio is best-effort — never crash on playback failures
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => undefined);
+        audioCtxRef.current = null;
+      }
+      socketRef.current?.disconnect();
+      socketRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (data) {
@@ -43,8 +74,7 @@ const DashboardHeader: FC<Props> = ({ open, setOpen }) => {
     if (isSuccess) {
       refetch();
     }
-    audio.load();
-  }, [data, isSuccess, audio, refetch]);
+  }, [data, isSuccess, refetch]);
 
   useEffect(() => {
     if (!ENDPOINT) return;
@@ -76,45 +106,54 @@ const DashboardHeader: FC<Props> = ({ open, setOpen }) => {
   };
 
   return (
-    <div className="w-full flex items-center justify-end p-6 fixed top-5 right-0 z-[9999999]">
+    <div className="w-full flex items-center justify-end gap-3 py-4 px-6">
       <ThemeSwitcher />
-      <div
-        className="relative cursor-pointer m-2"
-        onClick={() => setOpen(!open)}
-      >
-        <IoMdNotificationsOutline className="text-2xl cursor-pointer dark:text-white text-black" />
-        <span className="absolute -top-2 -right-2 bg-[#3ccba0] rounded-full w-[20px] h-[20px] text-[12px] flex items-center justify-center text-white">
-          {notifications && notifications.length}
-        </span>
+      <div className="relative" onClick={() => setOpen(!open)}>
+        <button className="w-10 h-10 flex items-center justify-center rounded-xl bg-surface-50 dark:bg-surface-800 hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors">
+          <IoMdNotificationsOutline className="text-xl dark:text-white text-surface-700" />
+        </button>
+        {notifications.length > 0 && (
+          <span className="absolute -top-1 -right-1 bg-brand-600 rounded-full min-w-[20px] h-[20px] text-[11px] flex items-center justify-center text-white font-Poppins font-semibold px-1">
+            {notifications.length}
+          </span>
+        )}
       </div>
+
       {open && (
-        <div className="w-[350px] h-[60vh] overflow-y-scroll py-3 px-2 border border-[#ffffff0c] dark:bg-[#111C43] bg-white shadow-xl absolute top-16 z-[1000000000] rounded">
-          <h5 className="text-center text-[20px] font-Poppins text-black dark:text-white p-3">
+        <div className="w-[350px] max-h-[60vh] overflow-y-scroll py-3 px-2 border border-surface-100 dark:border-surface-800 dark:bg-surface-900 bg-white shadow-soft-lg dark:shadow-none rounded-2xl absolute top-16 right-6 z-[1000000000]">
+          <h5 className="text-center text-[18px] font-Poppins font-bold text-surface-900 dark:text-white p-3">
             Notifications
           </h5>
           {notifications &&
             notifications.map((item: any, index: number) => (
               <div
-                className="dark:bg-[#2d3a4e] bg-[#00000013] font-Poppins border-b dark:border-b-[#ffffff47] border-b-[#0000000f]"
+                className="bg-surface-50 dark:bg-surface-800/50 font-Poppins rounded-xl mb-2 overflow-hidden"
                 key={index}
               >
-                <div className="w-full flex items-center justify-between p-2">
-                  <p className="text-black dark:text-white">{item.title}</p>
-                  <p
-                    className="text-black dark:text-white cursor-pointer"
+                <div className="w-full flex items-center justify-between p-3">
+                  <p className="text-surface-900 dark:text-white text-[13.5px] font-medium">
+                    {item.title}
+                  </p>
+                  <button
+                    className="text-[12px] text-brand-600 dark:text-brand-400 shrink-0 ml-2 hover:underline"
                     onClick={() => handleNotificationStatusChange(item._id)}
                   >
                     Mark as read
-                  </p>
+                  </button>
                 </div>
-                <p className="px-2 text-black dark:text-white">
+                <p className="px-3 text-surface-500 dark:text-surface-400 text-[13px]">
                   {item.message}
                 </p>
-                <p className="p-2 text-black dark:text-white text-[14px]">
+                <p className="px-3 pb-2 text-surface-400 text-[12px]">
                   {format(item.createdAt)}
                 </p>
               </div>
             ))}
+          {notifications.length === 0 && (
+            <p className="text-center font-Poppins text-sm text-surface-400 py-8">
+              No unread notifications
+            </p>
+          )}
         </div>
       )}
     </div>

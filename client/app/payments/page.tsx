@@ -1,18 +1,23 @@
 "use client";
-import React, { FC, useEffect, useState } from "react";
+import React, { FC, useState } from "react";
 import Heading from "@/app/utils/Heading";
 import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
-import Loader from "@/app/components/Loader/Loader";
-import { styles } from "@/app/styles/style";
 import { useGetMyPaymentsQuery } from "@/redux/features/payments/paymentsApi";
+import Badge from "@/app/components/ui/Badge";
+import { TableSkeleton } from "@/app/components/ui/Skeleton";
+import EmptyState from "@/app/components/ui/EmptyState";
+import { FiCreditCard } from "react-icons/fi";
 
 type Props = {};
 
-const statusColor: Record<string, string> = {
-  PENDING: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300",
-  APPROVED: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
-  REJECTED: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+const statusVariant: Record<
+  string,
+  "default" | "success" | "warning" | "danger" | "info" | "purple"
+> = {
+  PENDING: "warning",
+  APPROVED: "success",
+  REJECTED: "danger",
 };
 
 const PaymentsPage: FC<Props> = () => {
@@ -23,69 +28,70 @@ const PaymentsPage: FC<Props> = () => {
   const payments = data?.payments ?? [];
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-white dark:bg-surface-900">
       <Heading
-        title="My Payments | ELearning"
+        title="My Payments | Super100"
         description="Your payment history"
         keywords="Payments,History"
       />
-      <Header
-        open={open}
-        setOpen={setOpen}
-        activeItem={9}
-        setRoute={setRoute}
-        route={route}
-      />
-      <div className="w-full max-w-3xl mx-auto px-4 pt-28 pb-24">
-        <h1 className={`${styles.title} !pb-6`}>My Payments</h1>
+      <Header open={open} setOpen={setOpen} activeItem={9} setRoute={setRoute} route={route} />
+
+      <main className="container-narrow py-10">
+        <div className="flex items-center gap-3 mb-8">
+          <div className="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
+            <FiCreditCard size={20} className="text-brand-600 dark:text-brand-400" />
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-surface-900 dark:text-white">
+            My Payments
+          </h1>
+        </div>
+
         {isLoading ? (
-          <Loader />
+          <TableSkeleton rows={5} cols={3} />
         ) : payments.length === 0 ? (
-          <p className="text-slate-500 dark:text-slate-400">
-            No payments yet. Purchase a course to see it here.
-          </p>
+          <EmptyState
+            icon={<FiCreditCard size={28} />}
+            title="No payments yet"
+            description="Purchase a course to see it here."
+          />
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {payments.map((p) => (
               <div
                 key={p._id}
-                className="border border-slate-200 dark:border-slate-700 rounded-xl p-4 bg-white dark:bg-slate-900"
+                className="rounded-2xl border border-surface-100 dark:border-surface-800 p-5 bg-white dark:bg-surface-900 hover:shadow-soft-sm transition-all"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-black dark:text-white font-semibold text-[15px]">
+                    <p className="text-surface-900 dark:text-white font-semibold text-[15px] font-Poppins">
                       {p.courseName}
                     </p>
-                    <p className="text-slate-500 dark:text-slate-400 text-[13px] mt-0.5">
+                    <p className="text-surface-500 dark:text-surface-400 text-[13px] mt-0.5 font-Poppins">
                       {p.methodName} · Rs. {p.amount} · {p.transactionCode}
                     </p>
-                    <p className="text-slate-400 text-[12px] mt-0.5">
+                    <p className="text-surface-400 text-[12px] mt-0.5 font-Poppins">
                       {new Date(p.createdAt).toLocaleString()}
                     </p>
                   </div>
-                  <span
-                    className={`px-3 py-1 rounded-full text-[12px] font-semibold ${
-                      statusColor[p.status]
-                    }`}
-                  >
+                  <Badge variant={statusVariant[p.status] ?? "default"}>
                     {p.status}
-                  </span>
+                  </Badge>
                 </div>
                 {p.status === "REJECTED" && p.rejectionReason && (
-                  <p className="mt-2 text-[13px] text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">
+                  <p className="mt-3 text-[13px] text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 rounded-xl px-4 py-2.5 font-Poppins">
                     Reason: {p.rejectionReason}
                   </p>
                 )}
                 {p.proof?.url && (
-                  <details className="mt-2">
-                    <summary className="cursor-pointer text-[13px] text-[#2190ff]">
+                  <details className="mt-3">
+                    <summary className="cursor-pointer text-[13px] font-medium text-brand-600 dark:text-brand-400 hover:underline">
                       View proof
                     </summary>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={p.proof.url}
                       alt="payment proof"
-                      className="mt-2 max-w-[280px] rounded-lg border"
+                      className="mt-2 max-w-[280px] rounded-xl border border-surface-200 dark:border-surface-700"
                     />
                   </details>
                 )}
@@ -93,7 +99,7 @@ const PaymentsPage: FC<Props> = () => {
             ))}
           </div>
         )}
-      </div>
+      </main>
       <Footer />
     </div>
   );

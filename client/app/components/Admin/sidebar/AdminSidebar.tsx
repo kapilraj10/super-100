@@ -1,363 +1,243 @@
 "use client";
 import { FC, useEffect, useState } from "react";
-import { ProSidebar, Menu, MenuItem } from "react-pro-sidebar";
-import { Box, IconButton, Typography } from "@mui/material";
-import "react-pro-sidebar/dist/css/styles.css";
-import {
-  HomeOutlinedIcon,
-  ArrowForwardIosIcon,
-  ArrowBackIosIcon,
-  PeopleOutlinedIcon,
-  ReceiptOutlinedIcon,
-  BarChartOutlinedIcon,
-  MapOutlinedIcon,
-  GroupsIcon,
-  OndemandVideoIcon,
-  VideoCallIcon,
-  QrCode2Icon,
-  PaidIcon,
-  WebIcon,
-  QuizIcon,
-  WysiwygIcon,
-  ManageHistoryIcon,
-  SettingsIcon,
-  ExitToAppIcon,
-} from "./Icon";
-import avatarDefault from "../../../../public/assests/avatar.png";
 import { useSelector } from "react-redux";
 import Link from "next/link";
-import Image from "next/image";
-import { useTheme } from "next-themes";
+import { usePathname } from "next/navigation";
+import SafeImage from "../../../utils/SafeImage";
+import { useLogOutQuery } from "../../../../redux/features/auth/authApi";
+import { signOut } from "next-auth/react";
+import { Logo } from "../../ui";
+import {
+  FiHome,
+  FiUsers,
+  FiFileText,
+  FiVideo,
+  FiTv,
+  FiHelpCircle,
+  FiGrid,
+  FiLayers,
+  FiCreditCard,
+  FiGlobe,
+  FiBookOpen,
+  FiTag,
+  FiSliders,
+  FiBarChart2,
+  FiShoppingBag,
+  FiLogOut,
+  FiChevronLeft,
+  FiChevronRight,
+  FiMenu,
+  FiX,
+} from "react-icons/fi";
 
-interface itemProps {
+interface ItemProps {
   title: string;
   to: string;
   icon: JSX.Element;
-  selected: string;
-  setSelected: any;
 }
 
-const Item: FC<itemProps> = ({ title, to, icon, selected, setSelected }) => {
+const Item: FC<ItemProps & { activePath: string; collapsed: boolean; onNavigate?: () => void }> = ({
+  title,
+  to,
+  icon,
+  activePath,
+  collapsed,
+  onNavigate,
+}) => {
+  const active = activePath === to || (to !== "/admin" && activePath.startsWith(to));
   return (
-    <MenuItem
-      active={selected === title}
-      onClick={() => setSelected(title)}
-      icon={icon}
+    <Link
+      href={to}
+      onClick={onNavigate}
+      title={collapsed ? title : undefined}
+      className={`flex items-center gap-3 px-4 py-2.5 rounded-xl font-Poppins text-[13.5px] font-medium transition-all ${
+        active
+          ? "bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-400 font-semibold"
+          : "text-surface-500 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800 hover:text-surface-800 dark:hover:text-surface-200"
+      } ${collapsed ? "justify-center" : ""}`}
     >
-      <Typography className="!text-[16px] !font-Poppins">{title}</Typography>
-      <Link href={to} />
-    </MenuItem>
+      <span className="shrink-0 text-[17px]">{icon}</span>
+      {!collapsed && <span className="whitespace-nowrap">{title}</span>}
+    </Link>
   );
 };
 
+const SectionLabel: FC<{ children: React.ReactNode; expanded: boolean }> = ({
+  children,
+  expanded,
+}) =>
+  expanded ? (
+    <p className="px-4 pt-5 pb-2 font-Poppins text-[11px] font-bold uppercase tracking-wider text-surface-400">
+      {children}
+    </p>
+  ) : null;
+
 const Sidebar = () => {
   const { user } = useSelector((state: any) => state.auth);
-  const [logout, setlogout] = useState(false);
+  const [logout, setLogout] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [selected, setSelected] = useState("Dashboard");
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const { theme, setTheme } = useTheme();
+  const pathname = usePathname();
+
+  const { isSuccess: logoutSuccess } = useLogOutQuery(undefined, {
+    skip: !logout,
+  });
 
   useEffect(() => setMounted(true), []);
 
-  if (!mounted) {
-    return null;
-  }
+  useEffect(() => {
+    if (logoutSuccess) {
+      signOut({ callbackUrl: "/" });
+    }
+  }, [logoutSuccess]);
 
-  const logoutHandler = () => {
-    setlogout(true);
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth >= 1024) {
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const logOutHandler = () => {
+    setLogout(true);
   };
 
+  if (!mounted) {
+    return <aside className="hidden lg:flex w-[260px] h-screen shrink-0 bg-white dark:bg-surface-900 border-r border-surface-100 dark:border-surface-800" />;
+  }
+
   return (
-    <Box
-      sx={{
-        "& .pro-sidebar-inner": {
-          background: `${
-            theme === "dark" ? "#111C43 !important" : "#fff !important"
-          }`,
-        },
-        "& .pro-icon-wrapper": {
-          backgroundColor: "transparent !important",
-        },
-        "& .pro-inner-item:hover": {
-          color: "#868dfb !important",
-        },
-        "& .pro-menu-item.active": {
-          color: "#6870fa !important",
-        },
-        "& .pro-inner-item": {
-          padding: "5px 35px 5px 20px !important",
-          opacity: 1,
-        },
-        "& .pro-menu-item": {
-          color: `${theme !== "dark" && "#000"}`,
-        },
-      }}
-      className="!bg-white dark:bg-[#111C43]"
-    >
-      <ProSidebar
-        collapsed={isCollapsed}
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          height: "100vh",
-          zIndex:99999999999999,
-          width: isCollapsed ? "0%" : "16%",
-        }}
+    <>
+      {/* Mobile backdrop */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Mobile toggle button */}
+      {!mobileOpen && (
+        <button
+          onClick={() => setMobileOpen(true)}
+          className="fixed top-4 left-4 z-40 lg:hidden w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-300 shadow-soft-lg"
+          aria-label="Open menu"
+        >
+          <FiMenu size={20} />
+        </button>
+      )}
+
+      <aside
+        className={`flex flex-col bg-white dark:bg-surface-900 border-r border-surface-100 dark:border-surface-800 transition-all duration-300 ${
+          isCollapsed ? "lg:w-[72px]" : "lg:w-[260px]"
+        } ${
+          mobileOpen
+            ? "fixed inset-y-0 left-0 z-50 w-[280px] translate-x-0"
+            : "fixed inset-y-0 left-0 z-50 w-[280px] -translate-x-full"
+        } lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:shrink-0`}
       >
-        <Menu iconShape="square">
-          {/* LOGO AND MENU ICON */}
-          <MenuItem
+        {/* Brand */}
+        <div
+          className={`flex items-center h-16 px-4 border-b border-surface-100 dark:border-surface-800 ${
+            isCollapsed ? "lg:justify-center" : "lg:justify-between"
+          } justify-between`}
+        >
+          <div className={`${isCollapsed ? "lg:hidden" : ""} block`}>
+            <Logo collapsed={isCollapsed && !mobileOpen} />
+          </div>
+          <button
             onClick={() => setIsCollapsed(!isCollapsed)}
-            icon={isCollapsed ? <ArrowForwardIosIcon /> : undefined}
-            style={{
-              margin: "10px 0 20px 0",
-            }}
+            className="hidden lg:flex w-8 h-8 items-center justify-center rounded-lg hover:bg-surface-50 dark:hover:bg-surface-800 text-surface-500 dark:text-surface-400"
+            aria-label="Toggle sidebar"
           >
-            {!isCollapsed && (
-              <Box
-                display="flex"
-                justifyContent="space-between"
-                alignItems="center"
-                ml="15px"
-              >
-               <Link href="/" className="block">
-               <h3 className="text-[25px] font-Poppins uppercase dark:text-white text-black">
-                  ELearning
-                </h3>
-               </Link>
-                <IconButton onClick={() => setIsCollapsed(!isCollapsed)} className="inline-block">
-                  <ArrowBackIosIcon className="text-black dark:text-[#ffffffc1]" />
-                </IconButton>
-              </Box>
-            )}
-          </MenuItem>
+            {isCollapsed ? <FiChevronRight size={16} /> : <FiChevronLeft size={16} />}
+          </button>
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="lg:hidden w-8 h-8 flex items-center justify-center rounded-lg hover:bg-surface-50 dark:hover:bg-surface-800 text-surface-500 dark:text-surface-400"
+            aria-label="Close menu"
+          >
+            <FiX size={18} />
+          </button>
+        </div>
 
-          {!isCollapsed && (
-            <Box mb="25px">
-              <Box display="flex" justifyContent="center" alignItems="center">
-                <Image
-                  alt="profile-user"
-                  width={100}
-                  height={100}
-                  src={user.avatar}
-                  style={{
-                    cursor: "pointer",
-                    borderRadius: "50%",
-                    border: "3px solid #5b6fe6",
-                  }}
-                />
-              </Box>
-              <Box textAlign="center">
-                <Typography
-                  variant="h4"
-                  className="!text-[20px] text-black dark:text-[#ffffffc1]"
-                  sx={{ m: "10px 0 0 0" }}
-                >
-                  {user?.name}
-                </Typography>
-                <Typography
-                  variant="h6"
-                  sx={{ m: "10px 0 0 0" }}
-                  className="!text-[20px] text-black dark:text-[#ffffffc1] capitalize"
-                >
-                  - {user?.role}
-                </Typography>
-              </Box>
-            </Box>
-          )}
-
-          <Box paddingLeft={isCollapsed ? undefined : "10%"}>
-            <Item
-              title="Dashboard"
-              to="/admin"
-              icon={<HomeOutlinedIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-
-            <Typography
-              variant="h5"
-              sx={{ m: "15px 0 5px 25px" }}
-              className="!text-[18px] text-black dark:text-[#ffffffc1] capitalize !font-[400]"
-            >
-              {!isCollapsed && "Data"}
-            </Typography>
-            <Item
-              title="Users"
-              to="/admin/users"
-              icon={<GroupsIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-
-            <Item
-              title="Invoices"
-              to="/admin/invoices"
-              icon={<ReceiptOutlinedIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-
-            <Typography
-              variant="h5"
-              className="!text-[18px] text-black dark:text-[#ffffffc1] capitalize !font-[400]"
-              sx={{ m: "15px 0 5px 20px" }}
-            >
-              {!isCollapsed && "Content"}
-            </Typography>
-            <Item
-              title="Create Course"
-              to="/admin/create-course"
-              icon={<VideoCallIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-            <Item
-              title="Live Courses"
-              to="/admin/courses"
-              icon={<OndemandVideoIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-            <Item
-              title="Live Classes"
-              to="/admin/live-classes"
-              icon={<VideoCallIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-            <Item
-              title="Quizzes"
-              to="/admin/quizzes"
-              icon={<QuizIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-            <Item
-              title="Create Quiz"
-              to="/admin/create-quiz"
-              icon={<QuizIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-            <Item
-              title="Quiz Import"
-              to="/admin/bulk-import-quiz"
-              icon={<WysiwygIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-            <Item
-              title="Payment QR"
-              to="/admin/payment-qr"
-              icon={<QrCode2Icon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-            <Item
-              title="Payments"
-              to="/admin/payments"
-              icon={<PaidIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-
-            <Typography
-              variant="h5"
-              className="!text-[18px] text-black dark:text-[#ffffffc1] capitalize !font-[400]"
-              sx={{ m: "15px 0 5px 20px" }}
-            >
-              {!isCollapsed && "Customization"}
-            </Typography>
-            <Item
-              title="Hero"
-              to="/admin/hero"
-              icon={<WebIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-            <Item
-              title="FAQ"
-              to="/admin/faq"
-              icon={<QuizIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-            <Item
-              title="Categories"
-              to="/admin/categories"
-              icon={<WysiwygIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-
-            <Typography
-              variant="h5"
-              className="!text-[18px] text-black dark:text-[#ffffffc1] capitalize !font-[400]"
-              sx={{ m: "15px 0 5px 20px" }}
-            >
-              {!isCollapsed && "Controllers"}
-            </Typography>
-            <Item
-              title="Manage Team"
-              to="/admin/team"
-              icon={<PeopleOutlinedIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-
-            <Typography
-              variant="h6"
-              className="!text-[18px] text-black dark:text-[#ffffffc1] capitalize !font-[400]"
-              sx={{ m: "15px 0 5px 20px" }}
-            >
-              {!isCollapsed && "Analytics"}
-            </Typography>
-            <Item
-              title="Courses Analytics"
-              to="/admin/courses-analytics"
-              icon={<BarChartOutlinedIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-            <Item
-              title="Orders Analytics"
-              to="/admin/orders-analytics"
-              icon={<MapOutlinedIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-
-            <Item
-              title="Users Analytics"
-              to="/admin/users-analytics"
-              icon={<ManageHistoryIcon />}
-              selected={selected}
-              setSelected={setSelected}
-            />
-
-            <Typography
-              variant="h6"
-              className="!text-[18px] text-black dark:text-[#ffffffc1] capitalize !font-[400]"
-              sx={{ m: "15px 0 5px 20px" }}
-            >
-              {!isCollapsed && "Extras"}
-            </Typography>
-            <div onClick={logoutHandler}>
-              <Item
-                title="Logout"
-                to="/"
-                icon={<ExitToAppIcon />}
-                selected={selected}
-                setSelected={setSelected}
+        {/* Profile */}
+        {(!isCollapsed || mobileOpen) && (
+          <div className="px-4 py-4 border-b border-surface-100 dark:border-surface-800">
+            <div className="flex items-center gap-3">
+              <SafeImage
+                src={user?.avatar}
+                width={40}
+                height={40}
+                alt=""
+                className="w-10 h-10 rounded-full object-cover ring-2 ring-brand-200 dark:ring-brand-800"
               />
+              <div className="min-w-0">
+                <p className="font-Poppins text-sm font-semibold text-surface-900 dark:text-white truncate">
+                  {user?.name}
+                </p>
+                <p className="font-Poppins text-[11px] capitalize text-brand-600 dark:text-brand-400">
+                  {user?.role}
+                </p>
+              </div>
             </div>
-          </Box>
-        </Menu>
-      </ProSidebar>
-    </Box>
+          </div>
+        )}
+
+        {/* Scrollable menu */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 hover-scroll">
+          <Item title="Dashboard" to="/admin" icon={<FiHome />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <SectionLabel expanded={!isCollapsed || mobileOpen}>Data</SectionLabel>
+          <Item title="Users" to="/admin/users" icon={<FiUsers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Invoices" to="/admin/invoices" icon={<FiFileText />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+
+          <SectionLabel expanded={!isCollapsed || mobileOpen}>Content</SectionLabel>
+          <Item title="Create Course" to="/admin/create-course" icon={<FiVideo />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Courses" to="/admin/courses" icon={<FiVideo />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Live Classes" to="/admin/live-classes" icon={<FiTv />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Quizzes" to="/admin/quizzes" icon={<FiHelpCircle />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Create Quiz" to="/admin/create-quiz" icon={<FiHelpCircle />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Quiz Import" to="/admin/bulk-import-quiz" icon={<FiLayers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Payment QR" to="/admin/payment-qr" icon={<FiGrid />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Payments" to="/admin/payments" icon={<FiCreditCard />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+
+          <SectionLabel expanded={!isCollapsed || mobileOpen}>Customization</SectionLabel>
+          <Item title="Hero" to="/admin/hero" icon={<FiGlobe />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="FAQ" to="/admin/faq" icon={<FiBookOpen />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Categories" to="/admin/categories" icon={<FiTag />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+
+          <SectionLabel expanded={!isCollapsed || mobileOpen}>Controllers</SectionLabel>
+          <Item title="Manage Team" to="/admin/team" icon={<FiSliders />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+
+          <SectionLabel expanded={!isCollapsed || mobileOpen}>Analytics</SectionLabel>
+          <Item title="Courses Analytics" to="/admin/courses-analytics" icon={<FiBarChart2 />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Orders Analytics" to="/admin/orders-analytics" icon={<FiShoppingBag />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Users Analytics" to="/admin/users-analytics" icon={<FiUsers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+        </nav>
+
+        {/* Logout */}
+        <div className="p-3 border-t border-surface-100 dark:border-surface-800">
+          <button
+            onClick={logOutHandler}
+            disabled={logout}
+            className={`flex items-center gap-3 px-4 py-2.5 rounded-xl font-Poppins text-[13.5px] font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-all w-full ${
+              isCollapsed && !mobileOpen ? "justify-center" : ""
+            } disabled:opacity-60 disabled:cursor-not-allowed`}
+          >
+            <FiLogOut size={17} className="shrink-0" />
+            {(!isCollapsed || mobileOpen) && (logout ? "Logging out..." : "Logout")}
+          </button>
+        </div>
+      </aside>
+    </>
   );
 };
 

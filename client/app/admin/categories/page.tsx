@@ -13,15 +13,15 @@ const page = (props: Props) => {
     <div>
       <AdminProtected>
         <Heading
-          title="Elearning - Admin"
-          description="ELearning is a platform for students to learn and get help from teachers"
-          keywords="Programming,MERN,Redux,Machine Learning"
+          title="Super100 - Admin"
+          description="Super100 admin panel for medical entrance preparation."
+          keywords="Super100,admin,medical entrance"
         />
-        <div className="flex h-screen">
-          <div className="1500px:w-[16%] w-1/5">
+        <div className="flex min-h-screen">
+          <div className="flex-shrink-0">
             <AdminSidebar />
           </div>
-          <div className="w-[85%]">
+          <div className="flex-1 min-w-0">
             <DashboardHero />
             <EditCategories />
           </div>

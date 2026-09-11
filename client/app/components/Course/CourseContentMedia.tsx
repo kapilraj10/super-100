@@ -1,4 +1,3 @@
-import { styles } from "@/app/styles/style";
 import CoursePlayer from "@/app/utils/CoursePlayer";
 import {
   useAddAnswerInQuestionMutation,
@@ -7,7 +6,6 @@ import {
   useAddReviewInCourseMutation,
   useGetCourseDetailsQuery,
 } from "@/redux/features/courses/coursesApi";
-import Image from "next/image";
 import { format } from "timeago.js";
 import React, { useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
@@ -18,11 +16,18 @@ import {
   AiOutlineStar,
 } from "react-icons/ai";
 import { BiMessage } from "react-icons/bi";
+import { FiSend, FiLink } from "react-icons/fi";
 import { VscVerifiedFilled } from "react-icons/vsc";
 import Ratings from "@/app/utils/Ratings";
 import socketIO from "socket.io-client";
 import SafeImage from "../../utils/SafeImage";
+import Badge from "../ui/Badge";
+import Avatar from "../ui/Avatar";
+
 const ENDPOINT = process.env.NEXT_PUBLIC_SOCKET_SERVER_URI || "";
+
+const DEFAULT_AVATAR =
+  "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png";
 
 type Props = {
   data: any;
@@ -227,31 +232,36 @@ const CourseContentMedia = ({
     }
   };
 
+  const tabs = ["Overview", "Resources", "Q&A", "Reviews"];
+
   return (
-    <div className="w-[95%] 800px:w-[86%] py-4 m-auto">
-      <CoursePlayer
-        title={data[activeVideo]?.title}
-        videoUrl={data[activeVideo]?.videoUrl}
-      />
-      <div className="w-full flex items-center justify-between my-3">
-        <div
-          className={`${
-            styles.button
-          } text-white  !w-[unset] !min-h-[40px] !py-[unset] ${
-            activeVideo === 0 && "!cursor-no-drop opacity-[.8]"
+    <div className="w-full">
+      <div className="rounded-2xl overflow-hidden ring-1 ring-surface-100 dark:ring-surface-800 shadow-soft dark:shadow-none">
+        <CoursePlayer
+          title={data[activeVideo]?.title}
+          videoUrl={data[activeVideo]?.videoUrl}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-3 mt-5">
+        <button
+          className={`flex items-center gap-2 text-[13.5px] font-Poppins font-medium px-5 py-2.5 rounded-xl transition-colors ${
+            activeVideo === 0
+              ? "cursor-not-allowed opacity-40 bg-surface-100 dark:bg-surface-800 text-surface-400"
+              : "bg-brand-600 hover:bg-brand-700 text-white"
           }`}
           onClick={() =>
             setActiveVideo(activeVideo === 0 ? 0 : activeVideo - 1)
           }
         >
-          <AiOutlineArrowLeft className="mr-2" />
-          Prev Lesson
-        </div>
-        <div
-          className={`${
-            styles.button
-          } !w-[unset] text-white  !min-h-[40px] !py-[unset] ${
-            data.length - 1 === activeVideo && "!cursor-no-drop opacity-[.8]"
+          <AiOutlineArrowLeft />
+          Prev
+        </button>
+        <button
+          className={`flex items-center gap-2 text-[13.5px] font-Poppins font-medium px-5 py-2.5 rounded-xl transition-colors ${
+            data.length - 1 === activeVideo
+              ? "cursor-not-allowed opacity-40 bg-surface-100 dark:bg-surface-800 text-surface-400"
+              : "bg-brand-600 hover:bg-brand-700 text-white"
           }`}
           onClick={() =>
             setActiveVideo(
@@ -261,46 +271,57 @@ const CourseContentMedia = ({
             )
           }
         >
-          Next Lesson
-          <AiOutlineArrowRight className="ml-2" />
-        </div>
+          Next
+          <AiOutlineArrowRight />
+        </button>
       </div>
-      <h1 className="pt-2 text-[25px] font-[600] dark:text-white text-black ">
+
+      <h1 className="pt-4 text-[22px] font-[600] font-Poppins dark:text-white text-surface-900">
         {data[activeVideo].title}
       </h1>
-      <br />
-      <div className="w-full p-4 flex items-center justify-between bg-slate-500 bg-opacity-20 backdrop-blur shadow-[bg-slate-700] rounded shadow-inner">
-        {["Overview", "Resources", "Q&A", "Reviews"].map((text, index) => (
-          <h5
+
+      <div className="mt-4 flex flex-wrap gap-2 border-b border-surface-100 dark:border-surface-800">
+        {tabs.map((text, index) => (
+          <button
             key={index}
-            className={`800px:text-[20px] cursor-pointer ${
+            className={`px-4 py-2.5 text-[14px] font-Poppins font-medium -mb-px border-b-2 transition-colors ${
               activeBar === index
-                ? "text-red-500"
-                : "dark:text-white text-black"
+                ? "border-brand-600 text-brand-600 dark:text-brand-400"
+                : "border-transparent text-surface-400 hover:text-surface-600 dark:hover:text-surface-200"
             }`}
             onClick={() => setactiveBar(index)}
           >
             {text}
-          </h5>
+          </button>
         ))}
       </div>
-      <br />
+
       {activeBar === 0 && (
-        <p className="text-[18px] whitespace-pre-line mb-3 dark:text-white text-black">
+        <p className="text-[14.5px] leading-relaxed whitespace-pre-line mt-5 mb-3 dark:text-surface-200 text-surface-700 font-Poppins">
           {data[activeVideo]?.description}
         </p>
       )}
 
       {activeBar === 1 && (
-        <div>
+        <div className="mt-5 space-y-4">
           {data[activeVideo]?.links.map((item: any, index: number) => (
-            <div className="mb-5" key={index}>
-              <h2 className="800px:text-[20px] 800px:inline-block dark:text-white text-black">
-                {item.title && item.title + " :"}
-              </h2>
+            <div
+              className="flex flex-col sm:flex-row sm:items-center gap-1.5 p-4 rounded-xl bg-surface-50 dark:bg-surface-800/50 ring-1 ring-surface-100 dark:ring-surface-800"
+              key={index}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <FiLink className="text-brand-600 dark:text-brand-400 shrink-0" />
+                {item.title && (
+                  <h2 className="text-[14px] font-Poppins font-medium dark:text-white text-surface-900 whitespace-nowrap">
+                    {item.title} :
+                  </h2>
+                )}
+              </div>
               <a
-                className="inline-block text-[#4395c4] 800px:text-[20px] 800px:pl-2"
+                className="inline-block text-[14px] font-Poppins text-brand-600 dark:text-brand-400 break-all hover:underline"
                 href={item.url}
+                target="_blank"
+                rel="noreferrer"
               >
                 {item.url}
               </a>
@@ -310,232 +331,200 @@ const CourseContentMedia = ({
       )}
 
       {activeBar === 2 && (
-        <>
-          <div className="flex w-full">
-            <SafeImage
-              src={
-                user.avatar
-                  ? user.avatar.url
-                  : "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-              }
-              width={50}
-              height={50}
+        <div className="mt-5">
+          <div className="flex w-full gap-3">
+            <Avatar
+              src={user.avatar ? user.avatar.url : DEFAULT_AVATAR}
               alt=""
-              className="w-[50px] h-[50px] rounded-full object-cover"
+              className="w-[50px] h-[50px]"
             />
             <textarea
-              name=""
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              id=""
               cols={40}
-              rows={5}
+              rows={4}
               placeholder="Write your question..."
-              className="outline-none bg-transparent ml-3 border dark:text-white text-black border-[#0000001d] dark:border-[#ffffff57] 800px:w-full p-2 rounded w-[90%] 800px:text-[18px] font-Poppins"
+              className="outline-none bg-transparent border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 dark:placeholder:text-surface-500 w-full p-3 rounded-xl text-[14px] font-Poppins resize-none focus:border-brand-500 dark:focus:border-brand-500 transition-colors"
             ></textarea>
           </div>
-          <div className="w-full flex justify-end">
-            <div
-              className={`${
-                styles.button
-              } !w-[120px] !h-[40px] text-[18px] mt-5 ${
-                questionCreationLoading && "cursor-not-allowed"
+          <div className="w-full flex justify-end mt-3">
+            <button
+              className={`flex items-center gap-2 text-[14px] font-Poppins font-medium px-5 py-2.5 rounded-xl text-white bg-brand-600 hover:bg-brand-700 transition-colors ${
+                questionCreationLoading && "cursor-not-allowed opacity-60"
               }`}
               onClick={questionCreationLoading ? () => {} : handleQuestion}
             >
+              <FiSend />
               Submit
-            </div>
+            </button>
           </div>
-          <br />
-          <br />
-          <div className="w-full h-[1px] bg-[#ffffff3b]"></div>
-          <div>
-            <CommentReply
-              data={data}
-              activeVideo={activeVideo}
-              answer={answer}
-              setAnswer={setAnswer}
-              handleAnswerSubmit={handleAnswerSubmit}
-              user={user}
-              questionId={questionId}
-              setQuestionId={setQuestionId}
-              answerCreationLoading={answerCreationLoading}
-            />
-          </div>
-        </>
+          <CommentReply
+            data={data}
+            activeVideo={activeVideo}
+            answer={answer}
+            setAnswer={setAnswer}
+            handleAnswerSubmit={handleAnswerSubmit}
+            user={user}
+            questionId={questionId}
+            setQuestionId={setQuestionId}
+            answerCreationLoading={answerCreationLoading}
+          />
+        </div>
       )}
 
       {activeBar === 3 && (
-        <div className="w-full">
-          <>
-            {!isReviewExists && (
-              <>
-                <div className="flex w-full">
-                  <SafeImage
-                    src={
-                      user.avatar
-                        ? user.avatar.url
-                        : "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-                    }
-                    width={50}
-                    height={50}
-                    alt=""
-                    className="w-[50px] h-[50px] rounded-full object-cover"
-                  />
-                  <div className="w-full">
-                    <h5 className="pl-3 text-[20px] font-[500] dark:text-white text-black ">
-                      Give a Rating <span className="text-red-500">*</span>
-                    </h5>
-                    <div className="flex w-full ml-2 pb-3">
-                      {[1, 2, 3, 4, 5].map((i) =>
-                        rating >= i ? (
-                          <AiFillStar
-                            key={i}
-                            className="mr-1 cursor-pointer"
-                            color="rgb(246,186,0)"
-                            size={25}
-                            onClick={() => setRating(i)}
-                          />
-                        ) : (
-                          <AiOutlineStar
-                            key={i}
-                            className="mr-1 cursor-pointer"
-                            color="rgb(246,186,0)"
-                            size={25}
-                            onClick={() => setRating(i)}
-                          />
-                        ),
-                      )}
+        <div className="w-full mt-5">
+          {!isReviewExists && (
+            <>
+              <div className="flex w-full gap-3">
+                <Avatar
+                  src={user.avatar ? user.avatar.url : DEFAULT_AVATAR}
+                  alt=""
+                  className="w-[50px] h-[50px]"
+                />
+                <div className="w-full">
+                  <h5 className="text-[16px] font-[500] font-Poppins dark:text-white text-surface-900">
+                    Give a Rating <span className="text-red-500">*</span>
+                  </h5>
+                  <div className="flex w-full pb-3 pt-1">
+                    {[1, 2, 3, 4, 5].map((i) =>
+                      rating >= i ? (
+                        <AiFillStar
+                          key={i}
+                          className="mr-1 cursor-pointer"
+                          color="rgb(246,186,0)"
+                          size={25}
+                          onClick={() => setRating(i)}
+                        />
+                      ) : (
+                        <AiOutlineStar
+                          key={i}
+                          className="mr-1 cursor-pointer"
+                          color="rgb(246,186,0)"
+                          size={25}
+                          onClick={() => setRating(i)}
+                        />
+                      ),
+                    )}
+                  </div>
+                  <textarea
+                    value={review}
+                    onChange={(e) => setReview(e.target.value)}
+                    cols={40}
+                    rows={4}
+                    placeholder="Write your comment..."
+                    className="outline-none bg-transparent border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 dark:placeholder:text-surface-500 w-full p-3 rounded-xl text-[14px] font-Poppins resize-none focus:border-brand-500 dark:focus:border-brand-500 transition-colors"
+                  ></textarea>
+                </div>
+              </div>
+              <div className="w-full flex justify-end mt-3">
+                <button
+                  className={`flex items-center gap-2 text-[14px] font-Poppins font-medium px-5 py-2.5 rounded-xl text-white bg-brand-600 hover:bg-brand-700 transition-colors ${
+                    reviewCreationLoading && "cursor-not-allowed opacity-60"
+                  }`}
+                  onClick={
+                    reviewCreationLoading ? () => {} : handleReviewSubmit
+                  }
+                >
+                  <FiSend />
+                  Submit
+                </button>
+              </div>
+            </>
+          )}
+          <div className="w-full space-y-6 mt-6">
+            {(course?.reviews && [...course.reviews].reverse())?.map(
+              (item: any, index: number) => (
+                <div
+                  className="w-full p-4 rounded-2xl bg-surface-50 dark:bg-surface-800/40 ring-1 ring-surface-100 dark:ring-surface-800 dark:text-white text-surface-900 font-Poppins"
+                  key={index}
+                >
+                  <div className="w-full flex items-start gap-3">
+                    <Avatar
+                      src={
+                        item.user.avatar
+                          ? item.user.avatar.url
+                          : DEFAULT_AVATAR
+                      }
+                      alt={item?.user.name}
+                      initial={(item?.user.name || "U")[0]?.toUpperCase()}
+                      className="w-[46px] h-[46px]"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <h1 className="text-[15px] font-medium truncate">
+                          {item?.user.name}
+                        </h1>
+                        <small className="text-[12px] text-surface-400 shrink-0">
+                          {format(item.createdAt)}
+                        </small>
+                      </div>
+                      <Ratings rating={item.rating} />
+                      <p className="text-[14px] mt-1.5">{item.comment}</p>
                     </div>
-                    <textarea
-                      name=""
-                      value={review}
-                      onChange={(e) => setReview(e.target.value)}
-                      id=""
-                      cols={40}
-                      rows={5}
-                      placeholder="Write your comment..."
-                      className="outline-none bg-transparent 800px:ml-3 dark:text-white text-black border border-[#00000027] dark:border-[#ffffff57] w-[95%] 800px:w-full p-2 rounded text-[18px] font-Poppins"
-                    ></textarea>
                   </div>
-                </div>
-                <div className="w-full flex justify-end">
-                  <div
-                    className={`${
-                      styles.button
-                    } !w-[120px] !h-[40px] text-[18px] mt-5 800px:mr-0 mr-2 ${
-                      reviewCreationLoading && "cursor-no-drop"
-                    }`}
-                    onClick={
-                      reviewCreationLoading ? () => {} : handleReviewSubmit
-                    }
-                  >
-                    Submit
-                  </div>
-                </div>
-              </>
-            )}
-            <br />
-            <div className="w-full h-[1px] bg-[#ffffff3b]"></div>
-            <div className="w-full">
-              {(course?.reviews && [...course.reviews].reverse())?.map(
-                (item: any, index: number) => {
-                  return (
+                  {user.role === "admin" &&
+                    item.commentReplies.length === 0 && (
+                      <span
+                        className="inline-block ml-[58px] mt-2 text-[13px] text-brand-600 dark:text-brand-400 cursor-pointer font-medium"
+                        onClick={() => {
+                          setIsReviewReply(true);
+                          setReviewId(item._id);
+                        }}
+                      >
+                        Add Reply
+                      </span>
+                    )}
+
+                  {isReviewReply && reviewId === item._id && (
+                    <div className="w-full flex relative ml-[58px] mt-2">
+                      <input
+                        type="text"
+                        placeholder="Enter your reply..."
+                        value={reply}
+                        onChange={(e: any) => setReply(e.target.value)}
+                        className="block outline-none bg-transparent border-b border-surface-300 dark:border-surface-600 dark:text-white text-surface-900 p-[5px] w-full font-Poppins text-[14px] focus:border-brand-500"
+                      />
+                      <button
+                        type="submit"
+                        className="absolute right-0 bottom-1 text-[14px] text-brand-600 dark:text-brand-400 font-medium"
+                        onClick={handleReviewReplySubmit}
+                        disabled={replyCreationLoading}
+                      >
+                        Submit
+                      </button>
+                    </div>
+                  )}
+
+                  {item.commentReplies.map((i: any, index: number) => (
                     <div
-                      className="w-full my-5 dark:text-white text-black"
+                      className="w-full flex gap-3 mt-4 ml-[58px]"
                       key={index}
                     >
-                      <div className="w-full flex">
-                        <div>
-                          <SafeImage
-                            src={
-                              item.user.avatar
-                                ? item.user.avatar.url
-                                : "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-                            }
-                            width={50}
-                            height={50}
-                            alt=""
-                            className="w-[50px] h-[50px] rounded-full object-cover"
-                          />
+                      <Avatar
+                        src={i.user.avatar ? i.user.avatar.url : DEFAULT_AVATAR}
+                        alt={i.user.name}
+                        initial={i.user.name?.[0]?.toUpperCase()}
+                        className="w-[40px] h-[40px]"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center">
+                          <h5 className="text-[14.5px] font-medium">
+                            {i.user.name}
+                          </h5>
+                          <VscVerifiedFilled className="text-brand-500 ml-2 text-[15px]" />
                         </div>
-                        <div className="ml-2">
-                          <h1 className="text-[18px]">{item?.user.name}</h1>
-                          <Ratings rating={item.rating} />
-                          <p>{item.comment}</p>
-                          <small className="text-[#0000009e] dark:text-[#ffffff83]">
-                            {format(item.createdAt)} •
-                          </small>
-                        </div>
+                        <p className="text-[13.5px]">{i.comment}</p>
+                        <small className="text-[12px] text-surface-400">
+                          {format(i.createdAt)}
+                        </small>
                       </div>
-                      {user.role === "admin" &&
-                        item.commentReplies.length === 0 && (
-                          <span
-                            className={`${styles.label} !ml-10 cursor-pointer`}
-                            onClick={() => {
-                              setIsReviewReply(true);
-                              setReviewId(item._id);
-                            }}
-                          >
-                            Add Reply
-                          </span>
-                        )}
-
-                      {isReviewReply && reviewId === item._id && (
-                        <div className="w-full flex relative">
-                          <input
-                            type="text"
-                            placeholder="Enter your reply..."
-                            value={reply}
-                            onChange={(e: any) => setReply(e.target.value)}
-                            className="block 800px:ml-12 mt-2 outline-none bg-transparent border-b border-[#000] dark:border-[#fff] p-[5px] w-[95%]"
-                          />
-                          <button
-                            type="submit"
-                            className="absolute right-0 bottom-1"
-                            onClick={handleReviewReplySubmit}
-                          >
-                            Submit
-                          </button>
-                        </div>
-                      )}
-
-                      {item.commentReplies.map((i: any, index: number) => (
-                        <div
-                          className="w-full flex 800px:ml-16 my-5"
-                          key={index}
-                        >
-                          <div className="w-[50px] h-[50px]">
-                            <SafeImage
-                              src={
-                                i.user.avatar
-                                  ? i.user.avatar.url
-                                  : "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-                              }
-                              width={50}
-                              height={50}
-                              alt=""
-                              className="w-[50px] h-[50px] rounded-full object-cover"
-                            />
-                          </div>
-                          <div className="pl-2">
-                            <div className="flex items-center">
-                              <h5 className="text-[20px]">{i.user.name}</h5>{" "}
-                              <VscVerifiedFilled className="text-[#0095F6] ml-2 text-[20px]" />
-                            </div>
-                            <p>{i.comment}</p>
-                            <small className="text-[#ffffff83]">
-                              {format(i.createdAt)} •
-                            </small>
-                          </div>
-                        </div>
-                      ))}
                     </div>
-                  );
-                },
-              )}
-            </div>
-          </>
+                  ))}
+                </div>
+              ),
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -553,25 +542,23 @@ const CommentReply = ({
   answerCreationLoading,
 }: any) => {
   return (
-    <>
-      <div className="w-full my-3">
-        {data[activeVideo].questions.map((item: any, index: any) => (
-          <CommentItem
-            key={index}
-            data={data}
-            activeVideo={activeVideo}
-            item={item}
-            index={index}
-            answer={answer}
-            setAnswer={setAnswer}
-            questionId={questionId}
-            setQuestionId={setQuestionId}
-            handleAnswerSubmit={handleAnswerSubmit}
-            answerCreationLoading={answerCreationLoading}
-          />
-        ))}
-      </div>
-    </>
+    <div className="w-full my-4">
+      {data[activeVideo].questions.map((item: any, index: any) => (
+        <CommentItem
+          key={index}
+          data={data}
+          activeVideo={activeVideo}
+          item={item}
+          index={index}
+          answer={answer}
+          setAnswer={setAnswer}
+          questionId={questionId}
+          setQuestionId={setQuestionId}
+          handleAnswerSubmit={handleAnswerSubmit}
+          answerCreationLoading={answerCreationLoading}
+        />
+      ))}
+    </div>
   );
 };
 
@@ -586,114 +573,101 @@ const CommentItem = ({
 }: any) => {
   const [replyActive, setreplyActive] = useState(false);
   return (
-    <>
-      <div className="my-4">
-        <div className="flex mb-2">
-          <div>
-            <SafeImage
-              src={
-                item.user.avatar
-                  ? item.user.avatar.url
-                  : "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-              }
-              width={50}
-              height={50}
-              alt=""
-              className="w-[50px] h-[50px] rounded-full object-cover"
-            />
+    <div className="my-5">
+      <div className="flex items-start gap-3">
+        <Avatar
+          src={item.user.avatar ? item.user.avatar.url : DEFAULT_AVATAR}
+          alt={item?.user.name}
+          initial={(item?.user.name || "U")[0]?.toUpperCase()}
+          className="w-[46px] h-[46px]"
+        />
+        <div className="pl-1 dark:text-white text-surface-900 font-Poppins min-w-0">
+          <div className="flex items-center gap-2">
+            <h5 className="text-[15px] font-medium">{item?.user.name}</h5>
+            {item?.user.role === "admin" && (
+              <Badge variant="purple" size="sm">
+                Admin
+              </Badge>
+            )}
           </div>
-          <div className="pl-3 dark:text-white text-black">
-            <h5 className="text-[20px]">{item?.user.name}</h5>
-            <p>{item?.question}</p>
-            <small className="text-[#000000b8] dark:text-[#ffffff83]">
-              {!item.createdAt ? "" : format(item?.createdAt)} •
-            </small>
-          </div>
+          <p className="text-[14px]">{item?.question}</p>
+          <small className="text-[12px] text-surface-400">
+            {!item.createdAt ? "" : format(item?.createdAt)}
+          </small>
         </div>
-        <div className="w-full flex">
-          <span
-            className="800px:pl-16 text-[#000000b8] dark:text-[#ffffff83] cursor-pointer mr-2"
-            onClick={() => {
-              setreplyActive(!replyActive);
-              setQuestionId(item._id);
-            }}
-          >
-            {!replyActive
-              ? item.questionReplies.length !== 0
-                ? "All Replies"
-                : "Add Reply"
-              : "Hide Replies"}
-          </span>
-          <BiMessage
-            size={20}
-            className="dark:text-[#ffffff83] cursor-pointer text-[#000000b8]"
-          />
-          <span className="pl-1 mt-[-4px] cursor-pointer text-[#000000b8] dark:text-[#ffffff83]">
-            {item.questionReplies.length}
-          </span>
-        </div>
-
-        {replyActive && questionId === item._id && (
-          <>
-            {item.questionReplies.map((item: any) => (
-              <div
-                className="w-full flex 800px:ml-16 my-5 text-black dark:text-white"
-                key={item._id}
-              >
-                <div>
-                  <SafeImage
-                    src={
-                      item.user.avatar
-                        ? item.user.avatar.url
-                        : "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-                    }
-                    width={50}
-                    height={50}
-                    alt=""
-                    className="w-[50px] h-[50px] rounded-full object-cover"
-                  />
-                </div>
-                <div className="pl-3">
-                  <div className="flex items-center">
-                    <h5 className="text-[20px]">{item.user.name}</h5>{" "}
-                    {item.user.role === "admin" && (
-                      <VscVerifiedFilled className="text-[#0095F6] ml-2 text-[20px]" />
-                    )}
-                  </div>
-                  <p>{item.answer}</p>
-                  <small className="text-[#ffffff83]">
-                    {format(item.createdAt)} •
-                  </small>
-                </div>
-              </div>
-            ))}
-            <>
-              <div className="w-full flex relative dark:text-white text-black">
-                <input
-                  type="text"
-                  placeholder="Enter your answer..."
-                  value={answer}
-                  onChange={(e: any) => setAnswer(e.target.value)}
-                  className={`block 800px:ml-12 mt-2 outline-none bg-transparent border-b border-[#00000027] dark:text-white text-black dark:border-[#fff] p-[5px] w-[95%] ${
-                    answer === "" ||
-                    (answerCreationLoading && "cursor-not-allowed")
-                  }`}
-                />
-                <button
-                  type="submit"
-                  className="absolute right-0 bottom-1"
-                  onClick={handleAnswerSubmit}
-                  disabled={answer === "" || answerCreationLoading}
-                >
-                  Submit
-                </button>
-              </div>
-              <br />
-            </>
-          </>
-        )}
       </div>
-    </>
+      <div className="w-full flex items-center mt-2 pl-[58px]">
+        <span
+          className="text-[13px] text-brand-600 dark:text-brand-400 cursor-pointer mr-3 font-medium"
+          onClick={() => {
+            setreplyActive(!replyActive);
+            setQuestionId(item._id);
+          }}
+        >
+          {!replyActive
+            ? item.questionReplies.length !== 0
+              ? "All Replies"
+              : "Add Reply"
+            : "Hide Replies"}
+        </span>
+        <BiMessage size={18} className="text-surface-400" />
+        <span className="pl-1 mt-[-2px] text-[13px] text-surface-400 cursor-pointer">
+          {item.questionReplies.length}
+        </span>
+      </div>
+
+      {replyActive && questionId === item._id && (
+        <>
+          {item.questionReplies.map((item: any) => (
+            <div
+              className="w-full flex gap-3 my-4 pl-[58px] text-black dark:text-white"
+              key={item._id}
+            >
+              <Avatar
+                  src={item.user.avatar ? item.user.avatar.url : DEFAULT_AVATAR}
+                  alt={item.user.name}
+                  initial={item.user.name?.[0]?.toUpperCase()}
+                  className="w-[40px] h-[40px]"
+                />
+              <div className="min-w-0">
+                <div className="flex items-center">
+                  <h5 className="text-[14.5px] font-medium">
+                    {item.user.name}
+                  </h5>
+                  {item.user.role === "admin" && (
+                    <VscVerifiedFilled className="text-brand-500 ml-2 text-[15px]" />
+                  )}
+                </div>
+                <p className="text-[13.5px]">{item.answer}</p>
+                <small className="text-[12px] text-surface-400">
+                  {format(item.createdAt)}
+                </small>
+              </div>
+            </div>
+          ))}
+          <div className="w-full flex relative pl-[58px] dark:text-white text-surface-900">
+            <input
+              type="text"
+              placeholder="Enter your answer..."
+              value={answer}
+              onChange={(e: any) => setAnswer(e.target.value)}
+              className={`block outline-none bg-transparent border-b border-surface-300 dark:border-surface-600 dark:text-white text-surface-900 p-[5px] w-full font-Poppins text-[14px] focus:border-brand-500 ${
+                answer === "" ||
+                (answerCreationLoading && "cursor-not-allowed")
+              }`}
+            />
+            <button
+              type="submit"
+              className="absolute right-0 bottom-1 text-[14px] text-brand-600 dark:text-brand-400 font-medium"
+              onClick={handleAnswerSubmit}
+              disabled={answer === "" || answerCreationLoading}
+            >
+              Submit
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 };
 

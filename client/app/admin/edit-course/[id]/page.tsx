@@ -13,15 +13,15 @@ const page = ({params}:any) => {
   return (
     <div>
         <Heading
-         title="Elearning - Admin"
-         description="ELearning is a platform for students to learn and get help from teachers"
+         title="Super100 - Admin"
+         description="Super100 admin panel for medical entrance preparation."
          keywords="Prograaming,MERN,Redux,Machine Learning"
         />
         <div className="flex">
-            <div className="1500px:w-[16%] w-1/5">
+            <div className="flex-shrink-0">
                 <AdminSidebar />
             </div>
-            <div className="w-[85%]">
+            <div className="flex-1 min-w-0">
                <DashboardHeader />
                <EditCourse id={id} />
             </div>

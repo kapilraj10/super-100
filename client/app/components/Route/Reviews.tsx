@@ -1,87 +1,79 @@
-import { styles } from "@/app/styles/style";
-import Image from "next/image";
+"use client";
 import React from "react";
-import ReviewCard from "../Review/ReviewCard";
+import { FiStar } from "react-icons/fi";
 
-type Props = {};
-
-export const reviews = [
+const reviews = [
   {
-    name: "Gene Bates",
-    avatar: "https://randomuser.me/api/portraits/men/1.jpg",
-    profession: "Student | Cambridge university",
+    name: "Priya Sharma",
+    role: "Medical Student",
+    rating: 5,
     comment:
-    "I had the pleasure of exploring E-learning, a website that provides an extensive range of courses on various tech-related topics. I was thoroughly impressed with my experience, as the website offers a comprehensive selection of courses that cater to different skill levels and interests. If you're looking to enhance your knowledge and skills in the tech industry, I highly recommend checking out E-learning!",
-},
+      "Super100 helped me crack my medical entrance exam. The mock tests are incredibly realistic and the analytics helped me identify my weak areas.",
+  },
   {
-    name: "Verna Santos",
-    avatar: "https://randomuser.me/api/portraits/women/1.jpg",
-    profession: "Full stack developer | Quarter ltd.",
+    name: "Rahul Patel",
+    role: "NEET Aspirant",
+    rating: 5,
     comment:
-    "Thanks for your amazing programming tutorial channel! Your teaching style is outstanding, and the quality of your tutorials is top-notch. Your ability to break down complex topics into manageable parts, and cover diverse programming languages and topics is truly impressive. The practical applications and real-world examples you incorporate reinforce the theoretical knowledge and provide valuable insights. Your engagement with the audience fosters a supportive learning environment. Thank you for your dedication, expertise, and passion for teaching programming, and keep up the fantastic work!",
-},
+      "The question bank is extensive and well-organized. I improved my score by 30% in just two months of consistent practice.",
+  },
   {
-    name: "Jay Gibbs",
-    avatar: "https://randomuser.me/api/portraits/men/2.jpg",
-    profession: "computer systems engineering student | Zimbabwe",
+    name: "Anisha Gurung",
+    role: "CEE Preparation",
+    rating: 5,
     comment:
-    "Thanks for your amazing programming tutorial channel! Your teaching style is outstanding, and the quality of your tutorials is top-notch. Your ability to break down complex topics into manageable parts, and cover diverse programming languages and topics is truly impressive. The practical applications and real-world examples you incorporate reinforce the theoretical knowledge and provide valuable insights. Your engagement with the audience fosters a supportive learning environment. Thank you for your dedication, expertise, and passion for teaching programming, and keep up the fantastic work!"},
-  {
-    name: "Mina Davidson",
-    avatar: "https://randomuser.me/api/portraits/women/2.jpg",
-    profession: "Junior Web Developer | Indonesia",
-    comment:
-    "I had the pleasure of exploring E-learning, a website that provides an extensive range of courses on various tech-related topics. I was thoroughly impressed with my experience",
-},
-  {
-    name: "Rosemary Smith",
-    avatar: "https://randomuser.me/api/portraits/women/3.jpg",
-    profession: "Full stack web developer | Algeria",
-    comment:
-    "Your content is very special. The thing I liked the most is that the videos are so long, which means they cover everything in details. for that any person had beginner-level can complete an integrated project when he watches the videos. Thank you very much. Im very excited for the next videos Keep doing this amazing work",
-},
-  {
-    name: "Laura Mckenzie",
-    avatar: "https://randomuser.me/api/portraits/women/4.jpg",
-    profession: "Full stack web developer | Canada",
-    comment:
-    "Join E-learning! E-learning focuses on practical applications rather than just teaching the theory behind programming languages or frameworks. I took a lesson on creating a web marketplace using React JS, and it was very helpful in teaching me the different stages involved in creating a project from start to finish. Overall, I highly recommend E-learning to anyone looking to improve their programming skills and build practical projects. E-learning is a great resource that will help you take your skills to the next level.",
-},
+      "The video courses and study materials are top-notch. The platform is easy to use and the progress tracking keeps me motivated.",
+  },
 ];
 
-const Reviews = (props: Props) => {
+const Reviews = () => {
   return (
-  <div className="w-[90%] 800px:w-[85%] m-auto">
-      <div className="w-full 800px:flex items-center">
-      <div className="800px:w-[50%] w-full">
-        <Image
-        src={require("../../../public/assests/business-img.png")}
-        alt="business"
-        width={700}
-        height={700}
-        />
-        </div>
-        <div className="800px:w-[50%] w-full">
-          <h3 className={`${styles.title} 800px:!text-[40px]`}>
-            Our Students Are <span className="text-gradient">Our Strength</span>{" "}
-            <br /> See What They Say About Us
-          </h3>
-          <br />
-          <p className={styles.label}>
-            Lorem ipsum dolor sit amet consectetur adipisicing elit. Eaque unde
-            voluptatum dignissimos, nulla perferendis dolorem voluptate nemo
-            possimus magni deleniti natus accusamus officiis quasi nihil
-            commodi, praesentium quidem, quis doloribus?
+    <section className="py-16 lg:py-24 bg-surface-50/50 dark:bg-surface-900/50">
+      <div className="container-main">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white">
+            What Our <span className="text-gradient">Students</span> Say
+          </h2>
+          <p className="mt-4 text-surface-500 dark:text-surface-400 font-Poppins max-w-2xl mx-auto">
+            Hear from students who have transformed their preparation with Super100
           </p>
         </div>
-        <br />
-        <br />
-       </div>
-       <div className="grid grid-cols-1 gap-[25px] md:grid-cols-2 md:gap-[25px] lg:grid-cols-2 lg:gap-[25px] xl:grid-cols-2 xl:gap-[35px] mb-12 border-0 md:[&>*:nth-child(3)]:!mt-[-60px] md:[&>*:nth-child(6)]:!mt-[-20px]">
-        {reviews &&
-            reviews.map((i, index) => <ReviewCard item={i} key={index} />)}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {reviews.map((review, index) => (
+            <div
+              key={index}
+              className="p-6 rounded-2xl bg-white dark:bg-surface-900 border border-surface-100 dark:border-surface-800 shadow-soft dark:shadow-none"
+            >
+              <div className="flex items-center gap-1 mb-3">
+                {Array.from({ length: review.rating }).map((_, i) => (
+                  <FiStar
+                    key={i}
+                    size={16}
+                    className="fill-amber-400 text-amber-400"
+                  />
+                ))}
+              </div>
+              <p className="text-sm text-surface-600 dark:text-surface-400 font-Poppins leading-relaxed mb-4">
+                &ldquo;{review.comment}&rdquo;
+              </p>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center text-sm font-bold text-brand-600 font-Poppins">
+                  {review.name.charAt(0)}
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-surface-900 dark:text-white font-Poppins">
+                    {review.name}
+                  </p>
+                  <p className="text-xs text-surface-500 font-Poppins">
+                    {review.role}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
-  </div>
+      </div>
+    </section>
   );
 };
 

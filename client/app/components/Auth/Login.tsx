@@ -2,13 +2,8 @@
 import React, { FC, useEffect, useState } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
-import {
-  AiOutlineEye,
-  AiOutlineEyeInvisible,
-  AiFillGithub,
-} from "react-icons/ai";
+import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
 import { FcGoogle } from "react-icons/fc";
-import { styles } from "../../../app/styles/style";
 import { useLoginMutation } from "@/redux/features/auth/authApi";
 import { toast } from "react-hot-toast";
 import { signIn } from "next-auth/react";
@@ -20,15 +15,12 @@ type Props = {
 };
 
 const schema = Yup.object().shape({
-  email: Yup.string()
-    .email("Invalid email!")
-    .required("Please enter your email!"),
+  email: Yup.string().email("Invalid email!").required("Please enter your email!"),
   password: Yup.string().required("Please enter your password!").min(6),
 });
 
 const Login: FC<Props> = ({ setRoute, setOpen, refetch }) => {
   const [show, setShow] = useState(false);
-
   const [login, { isSuccess, error }] = useLoginMutation();
 
   const formik = useFormik({
@@ -41,109 +33,129 @@ const Login: FC<Props> = ({ setRoute, setOpen, refetch }) => {
 
   useEffect(() => {
     if (isSuccess) {
-      toast.success("Login Successfully!");
+      toast.success("Welcome back to Super100!");
       setOpen(false);
       refetch();
     }
-    if (error) {
-      if ("data" in error) {
-        const errorData = error as any;
-        toast.error(errorData.data?.message || "Login failed");
-      }
+    if (error && "data" in error) {
+      toast.error((error as any).data?.message || "Login failed");
     }
-  }, [isSuccess, error, refetch, setOpen]);
+  }, [isSuccess, error]);
 
   const { errors, touched, values, handleChange, handleSubmit } = formik;
 
   return (
     <div className="w-full">
-      <h1 className={`${styles.title}`}>Login with ELearning</h1>
-      <form onSubmit={handleSubmit}>
-        <label className={`${styles.label}`} htmlFor="email">
-          Enter your Email
-        </label>
-        <input
-          type="email"
-          name="email"
-          value={values.email}
-          onChange={handleChange}
-          id="email"
-          placeholder="loginmail@gmail.com"
-          className={`${errors.email && touched.email && "border-red-500"} ${
-            styles.input
-          }`}
-        />
-        {errors.email && touched.email && (
-          <span className="text-red-500 pt-2 block">{errors.email}</span>
-        )}
-        <div className="w-full mt-5 relative mb-1">
-          <label className={`${styles.label}`} htmlFor="email">
-            Enter your password
+      <div className="text-center mb-6">
+        <h2 className="text-2xl font-bold text-surface-900 dark:text-white font-Poppins">
+          Welcome back
+        </h2>
+        <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins mt-1">
+          Sign in to continue your preparation
+        </p>
+      </div>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 font-Poppins mb-1.5">
+            Email
           </label>
           <input
-            type={!show ? "password" : "text"}
-            name="password"
-            value={values.password}
+            type="email"
+            name="email"
+            value={values.email}
             onChange={handleChange}
-            id="password"
-            placeholder="password!@%"
-            className={`${
-              errors.password && touched.password && "border-red-500"
-            } ${styles.input}`}
+            placeholder="you@example.com"
+            className={`w-full h-11 px-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${
+              errors.email && touched.email
+                ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
+                : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
+            } text-surface-900 dark:text-white placeholder:text-surface-400`}
           />
-          {!show ? (
-            <AiOutlineEyeInvisible
-              className="absolute bottom-3 right-2 z-1 cursor-pointer"
-              size={20}
-              onClick={() => setShow(true)}
-            />
-          ) : (
-            <AiOutlineEye
-              className="absolute bottom-3 right-2 z-1 cursor-pointer"
-              size={20}
-              onClick={() => setShow(false)}
-            />
+          {errors.email && touched.email && (
+            <p className="mt-1 text-xs text-red-500 font-Poppins">{errors.email}</p>
           )}
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 font-Poppins mb-1.5">
+            Password
+          </label>
+          <div className="relative">
+            <input
+              type={show ? "text" : "password"}
+              name="password"
+              value={values.password}
+              onChange={handleChange}
+              placeholder="Enter your password"
+              className={`w-full h-11 px-4 pr-10 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${
+                errors.password && touched.password
+                  ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
+                  : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
+              } text-surface-900 dark:text-white placeholder:text-surface-400`}
+            />
+            <button
+              type="button"
+              onClick={() => setShow(!show)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300"
+            >
+              {show ? <AiOutlineEye size={18} /> : <AiOutlineEyeInvisible size={18} />}
+            </button>
+          </div>
           {errors.password && touched.password && (
-            <span className="text-red-500 pt-2 block">
-              {errors.password}
-            </span>
+            <p className="mt-1 text-xs text-red-500 font-Poppins">{errors.password}</p>
           )}
         </div>
-        <div className="w-full mt-5">
-          <input
-            type="submit"
-            value="Login"
-            className={`${styles.button}`}
-          />
-        </div>
+        <button
+          type="submit"
+          className="w-full h-11 rounded-xl bg-brand-600 text-white text-sm font-semibold font-Poppins hover:bg-brand-700 transition-all active:scale-[0.98] disabled:opacity-50"
+        >
+          Sign In
+        </button>
       </form>
-      <br />
-      <h5 className="text-center pt-0 font-Poppins text-[14px] text-black dark:text-white">
-        Or join with
-      </h5>
-      <div className="flex items-center justify-center my-3">
-        <FcGoogle
-          size={30}
-          className="cursor-pointer mr-2"
-          onClick={() => signIn("google")}
-        />
-        <AiFillGithub
-          size={30}
-          className="cursor-pointer ml-2"
-          onClick={() => signIn("github")}
-        />
+      <div className="mt-5">
+        <div className="relative">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-surface-200 dark:border-surface-700" />
+          </div>
+          <div className="relative flex justify-center text-xs">
+            <span className="px-2 bg-white dark:bg-surface-900 text-surface-400 font-Poppins">
+              Or continue with
+            </span>
+          </div>
+        </div>
+        <div className="mt-4 flex gap-3">
+          <button
+            type="button"
+            onClick={() => signIn("google")}
+            className="flex-1 h-10 flex items-center justify-center gap-2 border border-surface-200 dark:border-surface-700 rounded-xl hover:bg-surface-50 dark:hover:bg-surface-800 transition-colors"
+          >
+            <FcGoogle size={18} />
+            <span className="text-sm font-medium text-surface-600 dark:text-surface-400 font-Poppins">
+              Google
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => signIn("github")}
+            className="flex-1 h-10 flex items-center justify-center gap-2 border border-surface-200 dark:border-surface-700 rounded-xl hover:bg-surface-50 dark:hover:bg-surface-800 transition-colors"
+          >
+            <svg className="w-[18px] h-[18px] text-surface-600 dark:text-surface-400" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+            </svg>
+            <span className="text-sm font-medium text-surface-600 dark:text-surface-400 font-Poppins">
+              GitHub
+            </span>
+          </button>
+        </div>
       </div>
-      <h5 className="text-center pt-4 font-Poppins text-[14px]">
-        Not have any account?{" "}
-        <span
-          className="text-[#2190ff] pl-1 cursor-pointer"
+      <p className="mt-6 text-center text-sm text-surface-500 font-Poppins">
+        Don&apos;t have an account?{" "}
+        <button
           onClick={() => setRoute("Sign-Up")}
+          className="text-brand-600 hover:text-brand-700 font-semibold"
         >
           Sign up
-        </span>
-      </h5>
-      <br />
+        </button>
+      </p>
     </div>
   );
 };

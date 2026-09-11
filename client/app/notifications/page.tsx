@@ -4,8 +4,6 @@ import Protected from "../hooks/useProtected";
 import Heading from "../utils/Heading";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import Loader from "../components/Loader/Loader";
-import { styles } from "../styles/style";
 import { toast } from "react-hot-toast";
 import {
   useDeleteUserNotificationMutation,
@@ -13,10 +11,14 @@ import {
   useMarkAllNotificationsReadMutation,
   useUpdateUserNotificationStatusMutation,
 } from "@/redux/features/user/userApi";
+import { TableSkeleton } from "../components/ui/Skeleton";
+import EmptyState from "../components/ui/EmptyState";
+import Badge from "../components/ui/Badge";
+import { FiBell, FiTrash2, FiCheckCircle } from "react-icons/fi";
 
 type Props = {};
 
-const NotificationsPage: FC<Props> = (props) => {
+const NotificationsPage: FC<Props> = () => {
   const [open, setOpen] = useState(false);
   const [route, setRoute] = useState("Login");
   const { data, isLoading } = useGetMyNotificationsQuery(undefined, {});
@@ -46,44 +48,49 @@ const NotificationsPage: FC<Props> = (props) => {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-white dark:bg-surface-900">
       <Protected>
         <Heading
-          title={`Notifications - ELearning`}
+          title="Notifications - Super100"
           description="Your latest updates"
           keywords="Notifications"
         />
-        <Header
-          open={open}
-          setOpen={setOpen}
-          activeItem={99}
-          setRoute={setRoute}
-          route={route}
-        />
-        <div className="mx-auto max-w-[760px] px-4 py-8">
-          <div className="flex items-center justify-between mb-6">
-            <h1 className={`${styles.title} !py-0`}>
-              Notifications{" "}
-              {unread.length > 0 && (
-                <span className="text-[#2190ff]">({unread.length} new)</span>
-              )}
-            </h1>
+        <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
+
+        <main className="container-narrow py-10">
+          <div className="flex items-center justify-between mb-8">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
+                <FiBell size={20} className="text-brand-600 dark:text-brand-400" />
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-surface-900 dark:text-white">
+                Notifications{" "}
+                {unread.length > 0 && (
+                  <Badge variant="info" className="align-middle">
+                    {unread.length} new
+                  </Badge>
+                )}
+              </h1>
+            </div>
             {unread.length > 0 && (
               <button
                 onClick={() => void handleMarkAll()}
-                className="font-Poppins text-[13.5px] text-[#2190ff] hover:underline"
+                className="inline-flex items-center gap-1.5 font-Poppins text-[13px] font-medium text-brand-600 dark:text-brand-400 hover:underline"
               >
+                <FiCheckCircle size={15} />
                 Mark all read
               </button>
             )}
           </div>
 
           {isLoading ? (
-            <Loader />
+            <TableSkeleton rows={5} cols={3} />
           ) : notifications.length === 0 ? (
-            <p className="text-center font-Poppins text-black/60 dark:text-white/60 py-16">
-              🔕 No notifications yet.
-            </p>
+            <EmptyState
+              icon={<FiBell size={28} />}
+              title="No notifications yet"
+              description="When you have updates, they will appear here."
+            />
           ) : (
             <div className="space-y-3 pb-8">
               {notifications.map((notification) => (
@@ -93,31 +100,31 @@ const NotificationsPage: FC<Props> = (props) => {
                     notification.status === "unread" &&
                     void updateStatus(notification._id)
                   }
-                  className={`group rounded-xl p-4 border cursor-pointer transition ${
+                  className={`group rounded-2xl p-5 border cursor-pointer transition-all ${
                     notification.status === "unread"
-                      ? "bg-[#2190ff]/[0.06] border-[#2190ff]/30"
-                      : "bg-white dark:bg-slate-900 border-black/5 dark:border-white/10"
+                      ? "bg-brand-50/50 dark:bg-brand-950/20 border-brand-200 dark:border-brand-900"
+                      : "bg-white dark:bg-surface-900 border-surface-100 dark:border-surface-800 hover:shadow-soft-sm"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <div className="min-w-0">
                       <h3
                         className={`font-Poppins text-[15px] ${
                           notification.status === "unread"
-                            ? "font-bold text-black dark:text-white"
-                            : "font-medium text-black/70 dark:text-white/70"
+                            ? "font-bold text-surface-900 dark:text-white"
+                            : "font-medium text-surface-600 dark:text-surface-400"
                         }`}
                       >
                         {notification.status === "unread" && (
-                          <span className="inline-block w-2 h-2 rounded-full bg-[#2190ff] mr-2 align-middle" />
+                          <span className="inline-block w-2 h-2 rounded-full bg-brand-500 mr-2 align-middle" />
                         )}
                         {notification.title}
                       </h3>
-                      <p className="font-Poppins text-[13.5px] text-black/60 dark:text-white/60 mt-1 whitespace-pre-line">
+                      <p className="font-Poppins text-[13.5px] text-surface-600 dark:text-surface-400 mt-1 whitespace-pre-line">
                         {notification.message}
                       </p>
                       {notification.createdAt ? (
-                        <p className="font-Poppins text-[11.5px] text-black/40 dark:text-white/40 mt-2">
+                        <p className="font-Poppins text-[11.5px] text-surface-400 mt-2">
                           {new Date(notification.createdAt).toLocaleString()}
                         </p>
                       ) : null}
@@ -127,17 +134,17 @@ const NotificationsPage: FC<Props> = (props) => {
                         e.stopPropagation();
                         void handleDelete(notification._id);
                       }}
-                      className="opacity-0 group-hover:opacity-100 transition font-Poppins text-[12px] text-red-500 shrink-0"
+                      className="opacity-0 group-hover:opacity-100 transition w-8 h-8 rounded-lg flex items-center justify-center text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 shrink-0"
                       aria-label="Delete notification"
                     >
-                      Delete
+                      <FiTrash2 size={15} />
                     </button>
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </main>
         <Footer />
       </Protected>
     </div>

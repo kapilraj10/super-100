@@ -1,9 +1,9 @@
 import Ratings from "@/app/utils/Ratings";
-import Image from "next/image";
 import Link from "next/link";
 import React, { FC } from "react";
 import { AiOutlineUnorderedList } from "react-icons/ai";
 import SafeImage from "../../utils/SafeImage";
+import { FiUsers } from "react-icons/fi";
 
 type Props = {
   item: any;
@@ -13,45 +13,59 @@ type Props = {
 const CourseCard: FC<Props> = ({ item, isProfile }) => {
   return (
     <Link
-      href={!isProfile ? `/course/${item._id}` : `course-access/${item._id}`}
+      href={!isProfile ? `/course/${item._id}` : `/course-access/${item._id}`}
+      className="group block h-full"
     >
-      <div className="w-full min-h-[35vh] dark:bg-slate-500 dark:bg-opacity-20 backdrop-blur border dark:border-[#ffffff1d] border-[#00000015] dark:shadow-[bg-slate-700] rounded-lg p-3 shadow-sm dark:shadow-inner">
+      <div className="h-full rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 overflow-hidden shadow-soft dark:shadow-none transition-all duration-300 group-hover:shadow-soft-lg group-hover:-translate-y-1">
         <SafeImage
           src={item.thumbnail}
           width={500}
           height={300}
-          objectFit="contain"
-          className="rounded w-full"
-          alt=""
+          className="w-full h-44 object-cover transition-transform duration-300 group-hover:scale-105"
+          alt={item.name}
         />
-        <br />
-        <h1 className="font-Poppins text-[16px] text-black dark:text-[#fff]">
-          {item.name}
-        </h1>
-        <div className="w-full flex items-center justify-between pt-2">
-          <Ratings rating={item.ratings} />
-          <h5
-            className={`text-black dark:text-[#fff] ${
-              isProfile && "hidden 800px:inline"
-            }`}
-          >
-            {item.purchased} Students
-          </h5>
-        </div>
-        <div className="w-full flex items-center justify-between pt-3">
-          <div className="flex">
-            <h3 className="text-black dark:text-[#fff]">
-              {item.price === 0 ? "Free" : "Rs. " + item.price}
-            </h3>
-            <h5 className="pl-3 text-[14px] mt-[-5px] line-through opacity-80 text-black dark:text-[#fff]">
-              Rs. {item.estimatedPrice}
-            </h5>
+        <div className="p-5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-400 font-Poppins">
+              {item.categories}
+            </span>
+            <span className="text-[11px] text-surface-400 font-Poppins uppercase tracking-wider">
+              {item.level}
+            </span>
           </div>
-          <div className="flex items-center pb-3">
-            <AiOutlineUnorderedList size={20} fill="#fff" />
-            <h5 className="pl-2 text-black dark:text-[#fff]">
-              {item.courseData?.length} Lectures
-            </h5>
+          <h3 className="text-lg font-semibold text-surface-900 dark:text-white font-Poppins leading-snug mb-2">
+            {item.name}
+          </h3>
+          <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins line-clamp-2 mb-4">
+            {item.description}
+          </p>
+          <div className="flex items-center justify-between pt-3 border-t border-surface-100 dark:border-surface-800">
+            <div className="flex items-center">
+              <Ratings rating={item.ratings} />
+              <span className="ml-1 text-xs text-surface-500 font-Poppins">
+                {item.ratings?.toFixed?.(1) || "0.0"}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1 text-xs text-surface-400 font-Poppins">
+                <AiOutlineUnorderedList size={14} />
+                {item.courseData?.length} Lessons
+              </div>
+              <div className="flex items-center gap-1 text-xs text-surface-400 font-Poppins">
+                <FiUsers size={14} />
+                {item.purchased}
+              </div>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-2">
+            <span className="text-lg font-bold text-surface-900 dark:text-white font-Poppins">
+              {item.price === 0 ? "Free" : `Rs. ${item.price}`}
+            </span>
+            {item.estimatedPrice > item.price && (
+              <span className="text-sm text-surface-400 line-through font-Poppins">
+                Rs. {item.estimatedPrice}
+              </span>
+            )}
           </div>
         </div>
       </div>

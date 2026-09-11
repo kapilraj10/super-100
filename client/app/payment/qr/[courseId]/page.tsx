@@ -6,7 +6,6 @@ import Heading from "@/app/utils/Heading";
 import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
 import Loader from "@/app/components/Loader/Loader";
-import { styles } from "@/app/styles/style";
 import {
   useGetActivePaymentMethodsQuery,
   useGetCoursePaymentStatusQuery,
@@ -15,6 +14,7 @@ import {
   PaymentMethod,
 } from "@/redux/features/payments/paymentsApi";
 import { useSelector } from "react-redux";
+import { FiClock, FiUpload, FiLock, FiGrid, FiCheckCircle } from "react-icons/fi";
 
 type Props = {};
 
@@ -39,9 +39,7 @@ const QrPaymentPage: FC<Props> = () => {
 
   const [open, setOpen] = useState(false);
   const [route, setRoute] = useState("Login");
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(
-    null,
-  );
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null);
   const [transactionCode, setTransactionCode] = useState("");
   const [paidAmount, setPaidAmount] = useState("");
   const [proofBase64, setProofBase64] = useState<string | null>(null);
@@ -97,96 +95,103 @@ const QrPaymentPage: FC<Props> = () => {
     });
   };
 
+  const inputClass =
+    "w-full h-11 px-4 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-surface-900 dark:text-white font-Poppins text-sm transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
+
   if (submitted) {
     return (
-      <div className="min-h-screen">
-        <Heading title="Payment Pending | ELearning" description="Payment pending verification" keywords="Payment,Pending" />
-        <Header
-          open={open}
-          setOpen={setOpen}
-          activeItem={9}
-          setRoute={setRoute}
-          route={route}
-        />
-        <div className="w-full max-w-xl mx-auto px-4 pt-32 pb-24 text-center">
-          <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-300 rounded-2xl p-8">
-            <p className="text-[40px]">⏳</p>
-            <h1 className={`${styles.title} !text-[22px] !pb-2`}>
+      <div className="min-h-screen bg-white dark:bg-surface-900">
+        <Heading title="Payment Pending | Super100" description="Payment pending verification" keywords="Payment,Pending" />
+        <Header open={open} setOpen={setOpen} activeItem={9} setRoute={setRoute} route={route} />
+        <main className="container-main py-16 min-h-[60vh] flex items-center justify-center">
+          <div className="max-w-xl w-full text-center rounded-3xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/20 p-10">
+            <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-900 flex items-center justify-center mx-auto mb-5">
+              <FiClock size={28} className="text-amber-600" />
+            </div>
+            <h1 className="text-2xl font-bold font-Josefin text-surface-900 dark:text-white mb-2">
               Payment Status: Pending
             </h1>
-            <p className="text-black dark:text-white text-[15px]">
+            <p className="text-surface-600 dark:text-surface-400 text-[15px] font-Poppins leading-relaxed">
               Your payment proof has been submitted. Please wait for admin
               verification.
             </p>
             <button
               onClick={() => router.push("/payments")}
-              className="mt-6 bg-[#2190ff] hover:bg-[#147dd8] text-white px-6 py-2.5 rounded-lg font-semibold"
+              className="mt-6 inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-7 py-3 rounded-xl font-Poppins font-semibold text-sm transition-all shadow-brand hover:shadow-brand-lg"
             >
+              <FiCheckCircle size={16} />
               View payment history
             </button>
           </div>
-        </div>
+        </main>
         <Footer />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-white dark:bg-surface-900">
       <Heading
-        title="Pay for Course | ELearning"
+        title="Pay for Course | Super100"
         description="Scan the QR and submit your transaction details"
         keywords="Payment,QR,Course"
       />
-      <Header
-        open={open}
-        setOpen={setOpen}
-        activeItem={9}
-        setRoute={setRoute}
-        route={route}
-      />
+      <Header open={open} setOpen={setOpen} activeItem={9} setRoute={setRoute} route={route} />
+
       {!user ? (
-        <div className="w-full max-w-md mx-auto px-4 pt-40 pb-24 text-center">
-          <p className="text-black dark:text-white pb-4">
-            Please log in to purchase this course.
-          </p>
-          <button
-            onClick={() => router.push("/")}
-            className={`${styles.button}`}
-          >
-            Go to login
-          </button>
-        </div>
+        <main className="container-main py-16 min-h-[50vh] flex items-center justify-center">
+          <div className="max-w-md w-full text-center">
+            <p className="text-surface-900 dark:text-white font-Poppins pb-5">
+              Please log in to purchase this course.
+            </p>
+            <button
+              onClick={() => router.push("/")}
+              className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-7 py-3 rounded-xl font-Poppins font-semibold text-sm transition-all shadow-brand hover:shadow-brand-lg"
+            >
+              <FiLock size={15} />
+              Go to login
+            </button>
+          </div>
+        </main>
       ) : methodsLoading ? (
         <Loader />
       ) : methods.length === 0 ? (
-        <div className="w-full max-w-md mx-auto px-4 pt-40 pb-24 text-center">
-          <p className="text-black dark:text-white">
-            No payment methods are available right now. Please check back soon.
-          </p>
-        </div>
+        <main className="container-main py-16 min-h-[50vh] flex items-center justify-center">
+          <div className="max-w-md w-full text-center">
+            <p className="text-surface-900 dark:text-white font-Poppins">
+              No payment methods are available right now. Please check back soon.
+            </p>
+          </div>
+        </main>
       ) : (
-        <div className="w-full max-w-2xl mx-auto px-4 pt-28 pb-20">
-          <h1 className={`${styles.title} !pb-1`}>
-            {isPlan ? "Go Premium — Pay via QR" : "Pay for Course"}
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 pb-6 text-[14px]">
+        <main className="container-narrow py-10">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
+              <FiGrid size={20} className="text-brand-600 dark:text-brand-400" />
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-surface-900 dark:text-white">
+              {isPlan ? "Go Premium — Pay via QR" : "Pay for Course"}
+            </h1>
+          </div>
+          <p className="text-surface-500 dark:text-surface-400 font-Poppins text-sm pb-8">
             Scan the QR with your banking app, complete the payment, then submit
             your transaction details below.
           </p>
 
           {/* step 1 — method */}
           <div className="mb-6">
-            <label className={`${styles.label}`}>1. Payment Method</label>
-            <div className="flex flex-wrap gap-2 mt-2">
+            <label className="font-Poppins text-sm font-semibold text-surface-800 dark:text-surface-200">
+              1. Payment Method
+            </label>
+            <div className="flex flex-wrap gap-2 mt-3">
               {methods.map((m) => (
                 <button
                   key={m._id}
                   onClick={() => setSelectedMethod(m)}
-                  className={`px-4 py-2 rounded-lg border text-[14px] font-medium transition ${
+                  className={`px-4 py-2 rounded-xl border text-[14px] font-Poppins font-medium transition-all ${
                     selectedMethod?._id === m._id
-                      ? "border-[#2190ff] bg-[#2190ff]/10 text-[#147dd8]"
-                      : "border-slate-300 dark:border-slate-600 text-black dark:text-white"
+                      ? "border-brand-500 bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400"
+                      : "border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-800"
                   }`}
                 >
                   {m.name}
@@ -197,34 +202,34 @@ const QrPaymentPage: FC<Props> = () => {
 
           {/* step 2 — QR */}
           {selectedMethod && (
-            <div className="border border-slate-200 dark:border-slate-700 rounded-2xl p-5 mb-6 bg-white dark:bg-slate-900">
-              <label className={`${styles.label}`}>
+            <div className="rounded-3xl border border-surface-100 dark:border-surface-800 p-6 mb-6 bg-white dark:bg-surface-900">
+              <label className="font-Poppins text-sm font-semibold text-surface-800 dark:text-surface-200">
                 2. Scan this QR ({selectedMethod.name})
               </label>
-              <div className="flex flex-col sm:flex-row gap-5 items-center mt-3">
+              <div className="flex flex-col sm:flex-row gap-6 items-center mt-4">
                 {selectedMethod.qrImage?.url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={selectedMethod.qrImage.url}
                     alt={`${selectedMethod.name} QR`}
-                    className="w-[190px] h-[190px] object-contain border rounded-lg p-1"
+                    className="w-[190px] h-[190px] object-contain border border-surface-200 dark:border-surface-700 rounded-2xl p-1.5 bg-white"
                   />
                 ) : null}
-                <div className="text-[14px] space-y-1 text-black dark:text-white">
+                <div className="text-[14px] space-y-1.5 text-surface-900 dark:text-white font-Poppins">
                   {selectedMethod.accountName && (
                     <p>
-                      <span className="text-slate-500">Account name:</span>{" "}
+                      <span className="text-surface-500">Account name:</span>{" "}
                       <b>{selectedMethod.accountName}</b>
                     </p>
                   )}
                   {selectedMethod.accountNumber && (
                     <p>
-                      <span className="text-slate-500">Account number:</span>{" "}
+                      <span className="text-surface-500">Account number:</span>{" "}
                       <b>{selectedMethod.accountNumber}</b>
                     </p>
                   )}
                   {selectedMethod.instructions && (
-                    <p className="text-slate-500 pt-2 text-[13px]">
+                    <p className="text-surface-500 dark:text-surface-400 pt-2 text-[13px] leading-relaxed">
                       {selectedMethod.instructions}
                     </p>
                   )}
@@ -234,65 +239,73 @@ const QrPaymentPage: FC<Props> = () => {
           )}
 
           {/* step 3 — submission form */}
-          <div className="border border-slate-200 dark:border-slate-700 rounded-2xl p-5 bg-white dark:bg-slate-900">
-            <label className={`${styles.label}`}>
+          <div className="rounded-3xl border border-surface-100 dark:border-surface-800 p-6 sm:p-8 bg-white dark:bg-surface-900">
+            <label className="font-Poppins text-sm font-semibold text-surface-800 dark:text-surface-200">
               3. After paying, submit your details
             </label>
 
-            <div className="mt-4">
-              <label className={`${styles.label}`}>
-                Transaction / Reference Code *
-              </label>
-              <input
-                value={transactionCode}
-                onChange={(e) => setTransactionCode(e.target.value)}
-                placeholder="e.g. 9F3K2L8Q"
-                className={`${styles.input}`}
-              />
-            </div>
+            <div className="mt-5 space-y-5">
+              <div>
+                <label className="font-Poppins text-sm font-medium text-surface-700 dark:text-surface-300 block mb-2">
+                  Transaction / Reference Code *
+                </label>
+                <input
+                  value={transactionCode}
+                  onChange={(e) => setTransactionCode(e.target.value)}
+                  placeholder="e.g. 9F3K2L8Q"
+                  className={inputClass}
+                />
+              </div>
 
-            <div className="mt-4">
-              <label className={`${styles.label}`}>Paid Amount (NPR) *</label>
-              <input
-                type="number"
-                value={paidAmount}
-                onChange={(e) => setPaidAmount(e.target.value)}
-                placeholder="e.g. 1500"
-                className={`${styles.input}`}
-              />
-            </div>
+              <div>
+                <label className="font-Poppins text-sm font-medium text-surface-700 dark:text-surface-300 block mb-2">
+                  Paid Amount (NPR) *
+                </label>
+                <input
+                  type="number"
+                  value={paidAmount}
+                  onChange={(e) => setPaidAmount(e.target.value)}
+                  placeholder="e.g. 1500"
+                  className={inputClass}
+                />
+              </div>
 
-            <div className="mt-4">
-              <label className={`${styles.label}`}>
-                Payment Proof (screenshot) *
-              </label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleFile(e.target.files?.[0])}
-                className="block w-full text-[14px] text-black dark:text-white file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-[#2190ff] file:text-white file:cursor-pointer cursor-pointer"
-              />
-              {proofName && (
-                <p className="text-green-600 text-[13px] mt-1">
-                  ✓ {proofName} ready
-                </p>
-              )}
+              <div>
+                <label className="font-Poppins text-sm font-medium text-surface-700 dark:text-surface-300 block mb-2">
+                  Payment Proof (screenshot) *
+                </label>
+                <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-surface-200 dark:border-surface-700 rounded-2xl cursor-pointer hover:border-brand-400 transition-colors">
+                  <FiUpload size={20} className="text-surface-400 mb-1.5" />
+                  <span className="text-[13px] font-Poppins text-surface-400">
+                    Click to upload an image screenshot
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleFile(e.target.files?.[0])}
+                    className="hidden"
+                  />
+                </label>
+                {proofName && (
+                  <p className="text-emerald-600 dark:text-emerald-400 text-[13px] font-Poppins mt-1.5 flex items-center gap-1">
+                    <FiCheckCircle size={13} /> {proofName} ready
+                  </p>
+                )}
+              </div>
             </div>
 
             <button
               disabled={submitting}
               onClick={handleSubmit}
-              className={`${
-                submitting ? "opacity-60" : ""
-              } ${styles.button} w-full mt-6 !rounded-lg`}
+              className="w-full h-12 mt-7 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-Poppins font-semibold text-sm transition-all shadow-brand hover:shadow-brand-lg disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99]"
             >
               {submitting ? "Submitting..." : "Submit Payment"}
             </button>
-            <p className="text-[12px] text-slate-400 mt-2 text-center">
+            <p className="text-[12px] text-surface-400 font-Poppins mt-3 text-center">
               Course access activates after admin verification.
             </p>
           </div>
-        </div>
+        </main>
       )}
       <Footer />
     </div>

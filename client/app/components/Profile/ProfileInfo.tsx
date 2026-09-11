@@ -1,14 +1,13 @@
-import Image from "next/image";
-import { styles } from "../../../app/styles/style";
 import React, { FC, useEffect, useState } from "react";
+import SafeImage from "../../utils/SafeImage";
 import { AiOutlineCamera } from "react-icons/ai";
-import avatarIcon from "../../../public/assests/avatar.png";
 import {
   useEditProfileMutation,
   useUpdateAvatarMutation,
 } from "@/redux/features/user/userApi";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
 import { toast } from "react-hot-toast";
+import { FiUpload } from "react-icons/fi";
 
 type Props = {
   avatar: string | null;
@@ -38,15 +37,16 @@ const ProfileInfo: FC<Props> = ({ avatar, user }) => {
   useEffect(() => {
     if (isSuccess) {
       setLoadUser(true);
+      toast.success("Profile photo updated!");
     }
     if (error || updateError) {
       console.log(error);
     }
-    if(success){
+    if (success) {
       toast.success("Profile updated successfully!");
       setLoadUser(true);
     }
-  }, [isSuccess, error,success, updateError]);
+  }, [isSuccess, error, success, updateError]);
 
   const handleSubmit = async (e: any) => {
     e.preventDefault();
@@ -58,15 +58,19 @@ const ProfileInfo: FC<Props> = ({ avatar, user }) => {
   };
 
   return (
-    <>
-      <div className="w-full flex justify-center">
+    <div className="max-w-xl mx-auto">
+      <h1 className="text-2xl font-bold font-Poppins text-surface-900 dark:text-white mb-8">
+        My Account
+      </h1>
+
+      <div className="flex justify-center mb-10">
         <div className="relative">
-          <Image
+          <SafeImage
             src={user.avatar}
             alt=""
             width={120}
             height={120}
-            className="w-[120px] h-[120px] cursor-pointer border-[3px] border-[#37a39a] rounded-full"
+            className="w-28 h-28 cursor-pointer border-[3px] border-brand-500 rounded-full object-cover"
           />
           <input
             type="file"
@@ -76,49 +80,52 @@ const ProfileInfo: FC<Props> = ({ avatar, user }) => {
             onChange={imageHandler}
             accept="image/png,image/jpg,image/jpeg,image/webp"
           />
-          <label htmlFor="avatar">
-            <div className="w-[30px] h-[30px] bg-slate-900 rounded-full absolute bottom-2 right-2 flex items-center justify-center cursor-pointer">
-              <AiOutlineCamera size={20} className="z-1" />
-            </div>
+          <label
+            htmlFor="avatar"
+            className="w-9 h-9 bg-brand-600 rounded-full absolute bottom-1 right-1 flex items-center justify-center cursor-pointer hover:bg-brand-700 transition-colors shadow-brand"
+          >
+            <FiUpload size={16} className="text-white" />
           </label>
         </div>
       </div>
-      <br />
-      <br />
-      <div className="w-full pl-6 800px:pl-10">
+
+      <div className="rounded-3xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-6 sm:p-8">
         <form onSubmit={handleSubmit}>
-          <div className="800px:w-[50%] m-auto block pb-4">
-            <div className="w-[100%]">
-              <label className="block pb-2">Full Name</label>
+          <div className="space-y-6">
+            <div>
+              <label className="block font-Poppins text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                Full Name
+              </label>
               <input
                 type="text"
-                className={`${styles.input} !w-[95%] mb-4 800px:mb-0`}
+                className="w-full h-11 px-4 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-surface-900 dark:text-white font-Poppins text-sm transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
-            <div className="w-[100%] pt-2">
-              <label className="block pb-2">Email Address</label>
+            <div>
+              <label className="block font-Poppins text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                Email Address
+              </label>
               <input
                 type="text"
                 readOnly
-                className={`${styles.input} !w-[95%] mb-1 800px:mb-0`}
+                className="w-full h-11 px-4 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-surface-900 dark:text-white font-Poppins text-sm opacity-60 cursor-not-allowed"
                 required
                 value={user?.email}
               />
             </div>
-            <input
-              className={`w-full 800px:w-[250px] h-[40px] border border-[#37a39a] text-center dark:text-[#fff] text-black rounded-[3px] mt-8 cursor-pointer`}
-              required
-              value="Update"
+            <button
               type="submit"
-            />
+              className="w-full sm:w-auto h-11 px-8 rounded-xl bg-brand-600 text-white font-Poppins text-sm font-semibold hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98]"
+            >
+              Update
+            </button>
           </div>
         </form>
-        <br />
       </div>
-    </>
+    </div>
   );
 };
 
