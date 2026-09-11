@@ -3,13 +3,15 @@ import PrimaryButton from "@components/onboarding/PrimaryButton";
 import ScreenHeader from "@components/common/screen.header";
 import { Colors } from "@constants/Colors";
 import { EXAM_TYPES, TARGET_YEARS } from "@screens/onboarding/onboarding.data";
-import React, { useEffect, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { updateProfileInfo } from "@utils/api";
 import { useAuth } from "@hooks/useAuth";
+
+const PRIVACY_POLICY_URL = "https://super100.com/policy";
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -18,13 +20,14 @@ export default function SettingsScreen() {
 
   const [examType, setExamType] = useState<string | null>(null);
   const [targetYear, setTargetYear] = useState<string | null>(null);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    // prefer server-synced values; fall back to locally stored onboarding prefs
+  if (user && user._id !== loadedUserId) {
+    setLoadedUserId(user._id);
     setExamType(user?.examType || null);
     setTargetYear(user?.targetYear || null);
-  }, [user]);
+  }
 
   const handleSave = async () => {
     if (saving) return;
@@ -104,6 +107,14 @@ export default function SettingsScreen() {
               Medical entrance preparation
             </Text>
           </View>
+          <View style={styles.aboutDivider} />
+          <Pressable
+            onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)}
+            style={({ pressed }) => [styles.aboutRow, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={styles.aboutLabel}>Privacy Policy</Text>
+            <Text style={styles.aboutLink}>View</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </View>
@@ -161,5 +172,10 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_700Bold",
     fontSize: 13.5,
     color: Colors.textPrimary,
+  },
+  aboutLink: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13.5,
+    color: Colors.primary,
   },
 });
