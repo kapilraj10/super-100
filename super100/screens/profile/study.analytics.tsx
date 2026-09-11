@@ -1,6 +1,7 @@
 import { Colors } from "@constants/Colors";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { MyAnalytics, fetchMyAnalytics } from "@utils/api";
 
@@ -18,6 +19,7 @@ function formatHours(hours: number): string {
 export default function StudyAnalytics() {
   const [analytics, setAnalytics] = useState<MyAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [expandedCourse, setExpandedCourse] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -29,9 +31,12 @@ export default function StudyAnalytics() {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+      return undefined;
+    }, [load])
+  );
 
   const dailyMins = (analytics?.daily ?? []).map((d) => ({
     date: d.date,
@@ -178,6 +183,97 @@ export default function StudyAnalytics() {
               <Text style={styles.metaLabel}>Avg. score</Text>
             </View>
           </View>
+
+          <View style={styles.divider} />
+
+          <Text style={styles.sectionLabel}>Quiz performance</Text>
+          {(analytics.quizByType ?? []).length === 0 ? (
+            <Text style={styles.emptyText}>
+              No completed quizzes yet — take a quiz to see your results here.
+            </Text>
+          ) : (
+            <View style={styles.typeList}>
+              {(analytics.quizByType ?? []).map((row) => (
+                <View key={row.type} style={styles.typeRow}>
+                  <View style={styles.typeChip}>
+                    <Text style={styles.typeChipText}>{row.type}</Text>
+                  </View>
+                  <Text style={styles.typeMeta}>
+                    {row.attempts} attempt{row.attempts === 1 ? "" : "s"}
+                  </Text>
+                  <View style={{ flex: 1 }} />
+                  <Text style={styles.typeAvg}>avg {row.averagePercentage}%</Text>
+                  <Text style={styles.typeBest}>best {row.bestPercentage}%</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
+          <View style={styles.divider} />
+
+          <View style={styles.headerRow}>
+            <Text style={styles.sectionLabel}>Course study</Text>
+            <Ionicons name="book-outline" size={13} color={Colors.textMuted} />
+          </View>
+          <Text style={styles.subtitle}>
+            Kati padyo — hours watched per course
+          </Text>
+          {(analytics.courseStudy ?? []).length === 0 ? (
+            <Text style={styles.emptyText}>
+              No course study yet — start a course to track your progress.
+            </Text>
+          ) : (
+            <View style={styles.courseList}>
+              {(analytics.courseStudy ?? []).map((course) => {
+                const expanded = expandedCourse === course.courseId;
+                return (
+                  <Pressable
+                    key={course.courseId}
+                    style={styles.courseRow}
+                    onPress={() =>
+                      setExpandedCourse(expanded ? null : course.courseId)
+                    }
+                  >
+                    <View style={styles.courseTop}>
+                      <Text
+                        style={styles.courseName}
+                        numberOfLines={1}
+                      >
+                        {course.courseName}
+                      </Text>
+                      <Text style={styles.courseHours}>
+                        {course.watchedHours}h
+                      </Text>
+                    </View>
+                    <View style={styles.courseBar}>
+                      <View
+                        style={[
+                          styles.courseFill,
+                          { width: `${course.percentage}%` },
+                        ]}
+                      />
+                    </View>
+                    <View style={styles.courseBottom}>
+                      <Text style={styles.courseMeta}>
+                        {course.lecturesCompleted}/{course.totalLectures}{" "}
+                        lectures · {course.percentage}%
+                      </Text>
+                      {expanded ? (
+                        <Text style={styles.courseDetail}>
+                          Total time watched:{" "}
+                          {course.watchedHours >= 1
+                            ? `${course.watchedHours} hours`
+                            : `${Math.round(
+                                (course.watchedSeconds / 60) * 10,
+                              ) / 10} minutes`}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
         </>
       )}
     </View>
@@ -350,6 +446,104 @@ const styles = StyleSheet.create({
   metaLabel: {
     fontFamily: "Nunito_400Regular",
     fontSize: 10,
+    color: Colors.textMuted,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: "#F0F5FB",
+    marginVertical: 2,
+  },
+  sectionLabel: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 13,
+    color: Colors.textPrimary,
+  },
+  typeList: {
+    gap: 7,
+  },
+  typeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: Colors.softBackground,
+    borderRadius: 11,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  typeChip: {
+    backgroundColor: Colors.chipBackground,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  typeChipText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 10.5,
+    color: Colors.primaryDark,
+  },
+  typeMeta: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 11.5,
+    color: Colors.textMuted,
+  },
+  typeAvg: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 12,
+    color: Colors.textMuted,
+  },
+  typeBest: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 12,
+    color: "#1D7A46",
+  },
+  courseList: {
+    gap: 8,
+  },
+  courseRow: {
+    backgroundColor: Colors.softBackground,
+    borderRadius: 12,
+    padding: 10,
+    gap: 6,
+  },
+  courseTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  courseName: {
+    flex: 1,
+    fontFamily: "Nunito_700Bold",
+    fontSize: 12.5,
+    color: Colors.textPrimary,
+  },
+  courseHours: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 13,
+    color: Colors.primaryDark,
+  },
+  courseBar: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: Colors.chipBackground,
+    overflow: "hidden",
+  },
+  courseFill: {
+    height: "100%",
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
+  },
+  courseBottom: {
+    gap: 2,
+  },
+  courseMeta: {
+    fontFamily: "Nunito_500Medium",
+    fontSize: 10.5,
+    color: Colors.textMuted,
+  },
+  courseDetail: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 11,
     color: Colors.textMuted,
   },
 });

@@ -915,6 +915,23 @@ export interface DailyStudy {
   totalSeconds: number;
 }
 
+export interface QuizByTypeStat {
+  type: string;
+  attempts: number;
+  averagePercentage: number;
+  bestPercentage: number;
+}
+
+export interface CourseStudyStat {
+  courseId: string;
+  courseName: string;
+  watchedSeconds: number;
+  watchedHours: number;
+  lecturesCompleted: number;
+  totalLectures: number;
+  percentage: number;
+}
+
 export interface MyAnalytics {
   totals: {
     quizSeconds: number;
@@ -933,6 +950,8 @@ export interface MyAnalytics {
     averagePercentage: number;
     bestPercentage: number;
   };
+  quizByType: QuizByTypeStat[];
+  courseStudy: CourseStudyStat[];
   streakDays: number;
   daily: DailyStudy[];
 }
@@ -1103,4 +1122,100 @@ export async function fetchPlanPaymentStatus(
     price: envelope.planPrice,
     rejectionReason: envelope.rejectionReason,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Chat / Messages (mentor + students)
+// ---------------------------------------------------------------------------
+
+export interface ChatParticipant {
+  _id: string;
+  name: string;
+  email?: string;
+  role?: string;
+  avatar?: { public_id?: string; url?: string };
+}
+
+export interface ChatConversation {
+  _id: string;
+  participants: ChatParticipant[];
+  lastMessage: {
+    text: string;
+    image?: string;
+    senderId: string;
+    createdAt?: string;
+  } | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ChatMessage {
+  _id: string;
+  conversationId: string;
+  sender: ChatParticipant | string;
+  text: string;
+  image: { public_id?: string; url?: string } | null;
+  read: boolean;
+  createdAt: string;
+}
+
+interface ConversationsEnvelope extends ApiEnvelope {
+  conversations?: ChatConversation[];
+}
+
+interface ConversationEnvelope extends ApiEnvelope {
+  conversation?: ChatConversation;
+}
+
+interface MessagesEnvelope extends ApiEnvelope {
+  messages?: ChatMessage[];
+}
+
+interface SentMessageEnvelope {
+  success: boolean;
+  message?: ChatMessage;
+}
+
+export async function fetchConversations(): Promise<ChatConversation[]> {
+  const data = await request("/conversations", { method: "GET", auth: true });
+  return (data as ConversationsEnvelope).conversations ?? [];
+}
+
+export async function startConversation(payload: {
+  recipientId?: string;
+  mentor?: boolean;
+}): Promise<ChatConversation> {
+  const data = await request("/conversation", {
+    method: "POST",
+    body: payload,
+    auth: true,
+  });
+  const conversation = (data as ConversationEnvelope).conversation;
+  if (!conversation) throw new ApiError("Could not open conversation.", 500);
+  return conversation;
+}
+
+export async function fetchConversationMessages(
+  conversationId: string
+): Promise<ChatMessage[]> {
+  const data = await request(`/conversation/${conversationId}/messages`, {
+    method: "GET",
+    auth: true,
+  });
+  return (data as MessagesEnvelope).messages ?? [];
+}
+
+export async function sendChatMessage(payload: {
+  conversationId: string;
+  text?: string;
+  image?: string;
+}): Promise<ChatMessage> {
+  const data = await request("/conversation/message", {
+    method: "POST",
+    body: payload,
+    auth: true,
+  });
+  const message = (data as SentMessageEnvelope).message;
+  if (!message) throw new ApiError("Could not send message.", 500);
+  return message;
 }

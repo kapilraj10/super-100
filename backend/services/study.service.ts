@@ -1,6 +1,8 @@
 import StudyActivityModel from "../models/studyActivity.model";
 import AttemptModel from "../models/attempt.model";
 import CourseProgressModel from "../models/progress.model";
+import CourseModel from "../models/course.model";
+import QuizModel from "../models/quiz.model";
 
 export const todayKey = (): string => new Date().toISOString().slice(0, 10);
 
@@ -128,5 +130,144 @@ export const studyCounts = async (userId: string): Promise<{
     quizzesTaken,
     lecturesCompleted,
     coursesStarted: progressDocs.length,
+  };
+};
+
+// quiz performance grouped by quiz type (Weekly / Course / Mock), plus "Other"
+// for quizzes created before the type field was introduced (defaults to "Mock")
+export const quizPerformanceByType = async (userId: string): Promise<
+  Array<{
+    type: string;
+    attempts: number;
+    averagePercentage: number;
+    bestPercentage: number;
+  }>
+> => {
+  const completed = await AttemptModel.find({
+    userId,
+    status: "completed",
+  }).select("quizId percentage");
+
+  const quizIds = [...new Set(completed.map((a) => a.quizId))];
+  const quizzes = await QuizModel.find({ _id: { $in: quizIds } }).select(
+    "type"
+  );
+  const typeByQuiz = new Map(quizzes.map((q) => [String(q._id), q.type]));
+
+  const buckets = new Map<string, { attempts: number; sum: number; best: number }>();
+  for (const attempt of completed) {
+    const type = typeByQuiz.get(String(attempt.quizId)) ?? "Mock";
+    const bucket = buckets.get(type) ?? { attempts: 0, sum: 0, best: 0 };
+    bucket.attempts += 1;
+    bucket.sum += attempt.percentage ?? 0;
+    bucket.best = Math.max(bucket.best, attempt.percentage ?? 0);
+    buckets.set(type, bucket);
+  }
+
+  return ["Weekly", "Course", "Mock"]
+    .map((type) => {
+      const bucket = buckets.get(type);
+      return {
+        type,
+        attempts: bucket?.attempts ?? 0,
+        averagePercentage:
+          bucket && bucket.attempts > 0
+            ? Math.round((bucket.sum / bucket.attempts) * 100) / 100
+            : 0,
+        bestPercentage: bucket?.best ?? 0,
+      };
+    })
+    .filter((row) => row.attempts > 0);
+};
+
+// how long a user has studied in each course, plus lecture-progress summaries
+export const courseStudyBreakdown = async (userId: string): Promise<
+  Array<{
+    courseId: string;
+    courseName: string;
+    watchedSeconds: number;
+    watchedHours: number;
+    lecturesCompleted: number;
+    totalLectures: number;
+    percentage: number;
+  }>
+> => {
+  const progressDocs = await CourseProgressModel.find({ userId }).lean();
+
+  const courseIds = progressDocs.map((doc) => doc.courseId);
+  const courses = await CourseModel.find({ _id: { $in: courseIds } }).select(
+    "name courseData"
+  );
+  const courseMap = new Map(courses.map((c: any) => [String(c._id), c]));
+
+  return progressDocs
+    .map((doc) => {
+      let watchedSeconds = 0;
+      let lecturesCompleted = 0;
+      for (const lecture of doc.lectures ?? []) {
+        watchedSeconds += lecture.watchedSeconds ?? 0;
+        if (lecture.completed) lecturesCompleted += 1;
+      }
+      const dbCourse: any = courseMap.get(String(doc.courseId));
+      const total = Array.isArray(dbCourse?.courseData)
+        ? dbCourse.courseData.length
+        : 0;
+      return {
+        courseId: doc.courseId,
+        courseName: dbCourse?.name ?? "Deleted course",
+        watchedSeconds,
+        watchedHours: Math.round((watchedSeconds / 3600) * 100) / 100,
+        lecturesCompleted,
+        totalLectures: total,
+        percentage:
+          total > 0 ? Math.round((lecturesCompleted / total) * 100) : 0,
+      };
+    })
+    .sort((a, b) => b.watchedSeconds - a.watchedSeconds);
+};
+
+// full per-user study analytics, shared by the user's own dashboard and the
+// admin's per-user detail view
+export const buildStudyAnalytics = async (userId: string) => {
+  const [totals, daily, streakDays, counts, quizRows, quizByType, courseStudy] =
+    await Promise.all([
+      lifetimeStudyTotals(userId),
+      recentDailyStudy(userId, 7),
+      computeStudyStreak(userId),
+      studyCounts(userId),
+      AttemptModel.aggregate([
+        { $match: { userId, status: "completed" } },
+        {
+          $group: {
+            _id: null,
+            avgPercentage: { $avg: "$percentage" },
+            bestPercentage: { $max: "$percentage" },
+          },
+        },
+      ]),
+      quizPerformanceByType(userId),
+      courseStudyBreakdown(userId),
+    ]);
+
+  const quizStats = quizRows[0] ?? {};
+
+  return {
+    totals: {
+      quizSeconds: totals.quizSeconds,
+      videoSeconds: totals.videoSeconds,
+      totalSeconds: totals.totalSeconds,
+      quizHours: Math.round((totals.quizSeconds / 3600) * 100) / 100,
+      videoHours: Math.round((totals.videoSeconds / 3600) * 100) / 100,
+      totalHours: Math.round((totals.totalSeconds / 3600) * 100) / 100,
+    },
+    counts,
+    quiz: {
+      averagePercentage: Math.round((quizStats.avgPercentage ?? 0) * 100) / 100,
+      bestPercentage: Math.round((quizStats.bestPercentage ?? 0) * 100) / 100,
+    },
+    quizByType,
+    courseStudy,
+    streakDays,
+    daily,
   };
 };

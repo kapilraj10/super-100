@@ -19,6 +19,7 @@ export const toPublicQuiz = (quiz: IQuiz) => {
     title: obj.title,
     description: obj.description,
     category: obj.category,
+    type: obj.type,
     examType: obj.examType,
     difficulty: obj.difficulty,
     durationMinutes: obj.durationMinutes,
@@ -37,6 +38,7 @@ interface ICreateQuizBody {
   title: string;
   description: string;
   category: string;
+  type?: "Weekly" | "Course" | "Mock";
   examType?: string;
   difficulty?: string;
   durationMinutes?: number;
@@ -103,6 +105,7 @@ export const editQuiz = CatchAsyncError(
       if (data.title !== undefined) quiz.title = data.title;
       if (data.description !== undefined) quiz.description = data.description;
       if (data.category !== undefined) quiz.category = data.category;
+      if (data.type !== undefined) quiz.type = data.type;
       if (data.examType !== undefined) quiz.examType = data.examType!;
       if (data.difficulty !== undefined) quiz.difficulty = data.difficulty!;
       if (data.durationMinutes !== undefined) quiz.durationMinutes = data.durationMinutes!;

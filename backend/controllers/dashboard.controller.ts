@@ -3,17 +3,13 @@ import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import AttemptModel from "../models/attempt.model";
 import QuizModel from "../models/quiz.model";
+import userModel from "../models/user.model";
 import { computeLeaderboard } from "../services/leaderboard.service";
 import {
   getActiveSubscription,
   getLatestSubscription,
 } from "../services/subscription.service";
-import {
-  computeStudyStreak,
-  lifetimeStudyTotals,
-  recentDailyStudy,
-  studyCounts,
-} from "../services/study.service";
+import { buildStudyAnalytics } from "../services/study.service";
 
 // everything the user dashboard needs in a single request
 export const getUserDashboard = CatchAsyncError(
@@ -138,45 +134,28 @@ export const getMyAnalytics = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const userId = String(req.user?._id);
+      const analytics = await buildStudyAnalytics(userId);
+      res.status(200).json({ success: true, analytics });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
 
-      const [totals, daily, streakDays, counts, quizRows] = await Promise.all([
-        lifetimeStudyTotals(userId),
-        recentDailyStudy(userId, 7),
-        computeStudyStreak(userId),
-        studyCounts(userId),
-        AttemptModel.aggregate([
-          { $match: { userId, status: "completed" } },
-          {
-            $group: {
-              _id: null,
-              avgPercentage: { $avg: "$percentage" },
-              bestPercentage: { $max: "$percentage" },
-            },
-          },
-        ]),
-      ]);
-
-      const quizStats = quizRows[0] ?? {};
-
+// admin-only: study analytics for an arbitrary user ("kati padyo" + quiz results)
+export const getUserStudyAnalytics = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { userId } = req.params;
+      const user = await userModel.findById(userId).select("name email avatar");
+      if (!user) {
+        return next(new ErrorHandler("User not found", 404));
+      }
+      const analytics = await buildStudyAnalytics(String(user._id));
       res.status(200).json({
         success: true,
-        analytics: {
-          totals: {
-            quizSeconds: totals.quizSeconds,
-            videoSeconds: totals.videoSeconds,
-            totalSeconds: totals.totalSeconds,
-            quizHours: Math.round((totals.quizSeconds / 3600) * 100) / 100,
-            videoHours: Math.round((totals.videoSeconds / 3600) * 100) / 100,
-            totalHours: Math.round((totals.totalSeconds / 3600) * 100) / 100,
-          },
-          counts,
-          quiz: {
-            averagePercentage: Math.round((quizStats.avgPercentage ?? 0) * 100) / 100,
-            bestPercentage: Math.round((quizStats.bestPercentage ?? 0) * 100) / 100,
-          },
-          streakDays,
-          daily,
-        },
+        user: { _id: user._id, name: user.name, email: user.email },
+        analytics,
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
