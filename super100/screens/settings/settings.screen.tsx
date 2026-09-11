@@ -3,28 +3,33 @@ import PrimaryButton from "@components/onboarding/PrimaryButton";
 import ScreenHeader from "@components/common/screen.header";
 import { Colors } from "@constants/Colors";
 import { EXAM_TYPES, TARGET_YEARS } from "@screens/onboarding/onboarding.data";
-import React, { useEffect, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { updateProfileInfo } from "@utils/api";
+import { updateProfileInfo, deleteMyAccount } from "@utils/api";
 import { useAuth } from "@hooks/useAuth";
+
+const PRIVACY_POLICY_URL = "https://super100.com/policy";
+const DELETE_ACCOUNT_URL = "https://super100.com/delete-account";
 
 export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
 
   const [examType, setExamType] = useState<string | null>(null);
   const [targetYear, setTargetYear] = useState<string | null>(null);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
-    // prefer server-synced values; fall back to locally stored onboarding prefs
+  if (user && user._id !== loadedUserId) {
+    setLoadedUserId(user._id);
     setExamType(user?.examType || null);
     setTargetYear(user?.targetYear || null);
-  }, [user]);
+  }
 
   const handleSave = async () => {
     if (saving) return;
@@ -44,6 +49,37 @@ export default function SettingsScreen() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const confirmDeleteInApp = () => {
+    Alert.alert(
+      "Delete Account",
+      "This will permanently delete your account, courses, and study data. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete my account", style: "destructive", onPress: () => void performDeleteInApp() },
+      ],
+    );
+  };
+
+  const performDeleteInApp = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await deleteMyAccount();
+      await signOut();
+    } catch (err) {
+      Alert.alert(
+        "Error",
+        err instanceof Error ? err.message : "Could not delete your account. Please try again.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const openDeleteWeb = () => {
+    void Linking.openURL(DELETE_ACCOUNT_URL);
   };
 
   return (
@@ -104,6 +140,38 @@ export default function SettingsScreen() {
               Medical entrance preparation
             </Text>
           </View>
+          <View style={styles.aboutDivider} />
+          <Pressable
+            onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)}
+            style={({ pressed }) => [styles.aboutRow, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={styles.aboutLabel}>Privacy Policy</Text>
+            <Text style={styles.aboutLink}>View</Text>
+          </Pressable>
+        </View>
+
+        <Text style={styles.sectionTitle}>Account</Text>
+        <View style={styles.aboutCard}>
+          <Pressable
+            onPress={confirmDeleteInApp}
+            disabled={deleting}
+            style={({ pressed }) => [styles.aboutRow, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={styles.aboutDangerLabel}>
+              {deleting ? "Deleting account..." : "Delete Account"}
+            </Text>
+            <Text style={styles.aboutDangerLink}>In-app</Text>
+          </Pressable>
+          <View style={styles.aboutDivider} />
+          <Pressable
+            onPress={openDeleteWeb}
+            style={({ pressed }) => [styles.aboutRow, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={styles.aboutLabel}>Delete Account</Text>
+            <Text style={styles.aboutLink}>
+              {deleting ? "Deleting..." : "Web"}
+            </Text>
+          </Pressable>
         </View>
       </ScrollView>
     </View>
@@ -161,5 +229,20 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_700Bold",
     fontSize: 13.5,
     color: Colors.textPrimary,
+  },
+  aboutLink: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13.5,
+    color: Colors.primary,
+  },
+  aboutDangerLabel: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 13.5,
+    color: "#DC2626",
+  },
+  aboutDangerLink: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13.5,
+    color: "#DC2626",
   },
 });

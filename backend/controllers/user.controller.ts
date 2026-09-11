@@ -19,6 +19,15 @@ import {
   updateUserRoleService,
 } from "../services/user.service";
 import cloudinary from "cloudinary";
+import AttemptModel from "../models/attempt.model";
+import ConversationModel from "../models/conversation.Model";
+import CourseProgressModel from "../models/progress.model";
+import MessageModel from "../models/message.Model";
+import NotificationModel from "../models/notification.Model";
+import OrderModel from "../models/order.Model";
+import PaymentModel from "../models/payment.model";
+import StudyActivityModel from "../models/studyActivity.model";
+import SubscriptionModel from "../models/subscription.model";
 
 // register user
 interface IRegistrationBody {
@@ -607,6 +616,66 @@ export const deleteUser = CatchAsyncError(
       res.status(200).json({
         success: true,
         message: "User deleted successfully",
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 400));
+    }
+  }
+);
+
+// Delete own account --- self-serve, for the logged-in user
+export const deleteMyAccount = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user?._id;
+
+      if (!userId) {
+        return next(new ErrorHandler("User not found", 404));
+      }
+
+      const user = await userModel.findById(userId);
+
+      if (!user) {
+        return next(new ErrorHandler("User not found", 404));
+      }
+
+      // Delete user-generated study/activity data
+      await Promise.all([
+        AttemptModel.deleteMany({ userId }),
+        CourseProgressModel.deleteMany({ userId }),
+        StudyActivityModel.deleteMany({ userId }),
+        NotificationModel.deleteMany({ userId }),
+        SubscriptionModel.deleteMany({ userId }),
+      ]);
+
+      // Delete chat data (conversations the user is part of, plus their messages)
+      const conversations = await ConversationModel.find({
+        participants: userId,
+      });
+      const conversationIds = conversations.map((c) => c._id);
+      await MessageModel.deleteMany({
+        $or: [{ sender: userId }, { conversationId: { $in: conversationIds } }],
+      });
+      await ConversationModel.deleteMany({ _id: { $in: conversationIds } });
+
+      // Delete avatar from cloud storage if present
+      if (user.avatar?.public_id) {
+        try {
+          await cloudinary.v2.uploader.destroy(user.avatar.public_id);
+        } catch (error) {
+          // Ignore cloudinary cleanup failures; profile data is still removed
+        }
+      }
+
+      // Remove the user record and their server-side session
+      await user.deleteOne();
+
+      await redis.del(userId);
+      await redis.del(`user:${userId}`);
+
+      res.status(200).json({
+        success: true,
+        message: "Your account has been deleted successfully.",
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));

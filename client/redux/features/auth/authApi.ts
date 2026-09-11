@@ -104,6 +104,25 @@ export const authApi = apiSlice.injectEndpoints({
         }
       },
     }),
+    deleteMyAccount: builder.mutation<{ success: boolean; message: string }, void>(
+      {
+        query: () => ({
+          url: "user/delete-my-account",
+          method: "DELETE",
+          credentials: "include" as const,
+        }),
+        async onQueryStarted(arg, { queryFulfilled, dispatch }) {
+          try {
+            const result = await queryFulfilled;
+            if (result.data?.success) {
+              dispatch(userLoggedOut());
+            }
+          } catch (error: any) {
+            // handled by RTK Query error state in components
+          }
+        },
+      },
+    ),
   }),
 });
 
@@ -113,4 +132,5 @@ export const {
   useLoginMutation,
   useSocialAuthMutation,
   useLogOutQuery,
+  useDeleteMyAccountMutation,
 } = authApi;

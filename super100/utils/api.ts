@@ -236,6 +236,11 @@ export async function logoutUser(): Promise<void> {
   }
 }
 
+export async function deleteMyAccount(): Promise<void> {
+  await request("/user/delete-my-account", { method: "DELETE", auth: true });
+  await clearAuthSession();
+}
+
 // ---------------------------------------------------------------------------
 // Domain types
 // ---------------------------------------------------------------------------
