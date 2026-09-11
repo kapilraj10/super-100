@@ -1,6 +1,7 @@
 import express from "express";
 import {
   activateUser,
+  deleteMyAccount,
   deleteUser,
   getAllUsers,
   getUserInfo,
@@ -56,6 +57,12 @@ userRouter.delete(
   isAutheticated,
   authorizeRoles("admin"),
   deleteUser
+);
+
+userRouter.delete(
+  "/delete-my-account",
+  isAutheticated,
+  deleteMyAccount
 );
 
 export default userRouter;

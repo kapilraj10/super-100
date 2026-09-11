@@ -131,11 +131,18 @@ const Policy = (props: Props) => {
                 course progress.
               </li>
               <li>
-                <strong>Delete your account:</strong> if you wish to delete
-                your account and associated data, please contact us at the
-                email address below and we will process your request. Deleting
-                your account removes access to your enrolled courses and
-                learning data.
+                <strong>Delete your account:</strong> you can delete your
+                account permanently at any time from{" "}
+                <a
+                  href="/delete-account"
+                  className="text-brand-600 dark:text-brand-400 underline"
+                >
+                  our account deletion page
+                </a>{" "}
+                or from the Super100 app (Settings &rarr; Account &rarr; Delete
+                Account). Deleting your account removes your profile, course
+                access, and study data. Financial records may be retained to
+                comply with accounting and legal obligations.
               </li>
             </ul>
           </div>
@@ -154,7 +161,7 @@ const Policy = (props: Props) => {
 
           <div>
             <h2 className="text-xl font-bold font-Josefin text-surface-900 dark:text-white mb-3">
-              7. Children's Privacy
+              7. Children&apos;s Privacy
             </h2>
             <p>
               Our platform is intended for students aged 13 and above who are
