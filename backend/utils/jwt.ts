@@ -41,19 +41,26 @@ export const refreshTokenOptions: ITokenOptions = {
   secure: isProduction,
 };
 
-export const sendToken = (user: IUser, statusCode: number, res: Response) => {
-  const accessToken = user.SignAccessToken();
-  const refreshToken = user.SignRefreshToken();
+export const sendToken = (
+  user: IUser,
+  statusCode: number,
+  res: Response,
+  sessionId: string
+) => {
+  const accessToken = user.SignAccessToken(sessionId);
+  const refreshToken = user.SignRefreshToken(sessionId);
 
-  // upload session to redis
-  redis.set(user._id, JSON.stringify(user) as any,);
+  const userPayload = { ...user.toJSON() } as Record<string, any>;
+  delete userPayload.password;
+
+  redis.set(user._id, JSON.stringify(userPayload) as any);
 
   res.cookie("access_token", accessToken, accessTokenOptions);
   res.cookie("refresh_token", refreshToken, refreshTokenOptions);
 
   res.status(statusCode).json({
     success: true,
-    user,
+    user: userPayload,
     accessToken,
     refreshToken,
   });

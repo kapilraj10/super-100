@@ -22,7 +22,7 @@ userRouter.post("/registration", registrationUser);
 
 userRouter.post("/activate-user", activateUser);
 
-userRouter.post("/login", loginUser);
+userRouter.post("/login",  loginUser);
 
 userRouter.get("/refreshtoken", refreshTokenUser);
 

@@ -1,7 +1,7 @@
 "use client";
 import React, { FC, useEffect, useState } from "react";
 import SideBarProfile from "./SideBarProfile";
-import { useLogOutQuery } from "../../../redux/features/auth/authApi";
+import { useLogOutMutation } from "../../../redux/features/auth/authApi";
 import { signOut } from "next-auth/react";
 import ProfileInfo from "./ProfileInfo";
 import ChangePassword from "./ChangePassword";
@@ -20,13 +20,10 @@ type Props = {
 const Profile: FC<Props> = ({ user }) => {
   const [scroll, setScroll] = useState(false);
   const [avatar, setAvatar] = useState(null);
-  const [logout, setLogout] = useState(false);
   const [courses, setCourses] = useState([]);
   const { data, isLoading } = useGetUsersAllCoursesQuery(undefined, {});
 
-  const { isSuccess: logoutSuccess } = useLogOutQuery(undefined, {
-    skip: !logout ? true : false,
-  });
+  const [logOut, { isSuccess: logoutSuccess }] = useLogOutMutation();
 
   useEffect(() => {
     if (logoutSuccess) {
@@ -37,7 +34,7 @@ const Profile: FC<Props> = ({ user }) => {
   const [active, setActive] = useState(0);
 
   const logOutHandler = () => {
-    setLogout(true);
+    logOut(undefined);
   };
 
   useEffect(() => {

@@ -5,6 +5,8 @@ declare global {
     namespace Express{
         interface Request{
             user?: IUser
+            // current request's session id, populated by authenticated/optionalAuth middleware
+            sessionId?: string
         }
     }
 }

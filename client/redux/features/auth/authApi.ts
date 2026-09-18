@@ -6,7 +6,11 @@ type RegistrationResponse = {
   activationToken: string;
 };
 
-type RegistrationData = {};
+type RegistrationData = {
+  name: string;
+  email: string;
+  password: string;
+};
 
 export const authApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -90,7 +94,7 @@ export const authApi = apiSlice.injectEndpoints({
         }
       },
     }),
-    logOut: builder.query({
+    logOut: builder.mutation<{ success: boolean; message: string }, void>({
       query: () => ({
         url: "logout",
         method: "GET",
@@ -98,9 +102,12 @@ export const authApi = apiSlice.injectEndpoints({
       }),
       async onQueryStarted(arg, { queryFulfilled, dispatch }) {
         try {
-          dispatch(userLoggedOut());
+          const result = await queryFulfilled;
+          if (result.data?.success) {
+            dispatch(userLoggedOut());
+          }
         } catch (error: any) {
-          // handled by RTK Query error state in components
+          // handled by the calling component
         }
       },
     }),
@@ -131,6 +138,6 @@ export const {
   useActivationMutation,
   useLoginMutation,
   useSocialAuthMutation,
-  useLogOutQuery,
+  useLogOutMutation,
   useDeleteMyAccountMutation,
 } = authApi;

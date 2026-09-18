@@ -5,7 +5,7 @@ import * as Yup from "yup";
 import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
 import { FcGoogle } from "react-icons/fc";
 import { useRegisterMutation } from "@/redux/features/auth/authApi";
-import { toast } from "react-hot-toast";
+import {  toast } from "react-hot-toast";
 import { signIn } from "next-auth/react";
 
 type Props = {
@@ -20,7 +20,7 @@ const schema = Yup.object().shape({
 
 const SignUp: FC<Props> = ({ setRoute }) => {
   const [show, setShow] = useState(false);
-  const [register, { data, error, isSuccess }] = useRegisterMutation();
+  const [register, { data, error, isLoading, isSuccess }] = useRegisterMutation();
 
   useEffect(() => {
     if (isSuccess) {
@@ -63,11 +63,10 @@ const SignUp: FC<Props> = ({ setRoute }) => {
             value={values.name}
             onChange={handleChange}
             placeholder="John Doe"
-            className={`w-full h-11 px-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${
-              errors.name && touched.name
+            className={`w-full h-11 px-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${errors.name && touched.name
                 ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
                 : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-            } text-surface-900 dark:text-white placeholder:text-surface-400`}
+              } text-surface-900 dark:text-white placeholder:text-surface-400`}
           />
           {errors.name && touched.name && (
             <p className="mt-1 text-xs text-red-500 font-Poppins">{errors.name}</p>
@@ -83,11 +82,10 @@ const SignUp: FC<Props> = ({ setRoute }) => {
             value={values.email}
             onChange={handleChange}
             placeholder="you@example.com"
-            className={`w-full h-11 px-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${
-              errors.email && touched.email
+            className={`w-full h-11 px-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${errors.email && touched.email
                 ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
                 : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-            } text-surface-900 dark:text-white placeholder:text-surface-400`}
+              } text-surface-900 dark:text-white placeholder:text-surface-400`}
           />
           {errors.email && touched.email && (
             <p className="mt-1 text-xs text-red-500 font-Poppins">{errors.email}</p>
@@ -104,11 +102,10 @@ const SignUp: FC<Props> = ({ setRoute }) => {
               value={values.password}
               onChange={handleChange}
               placeholder="Min 6 characters"
-              className={`w-full h-11 px-4 pr-10 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${
-                errors.password && touched.password
+              className={`w-full h-11 px-4 pr-10 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${errors.password && touched.password
                   ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
                   : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-              } text-surface-900 dark:text-white placeholder:text-surface-400`}
+                } text-surface-900 dark:text-white placeholder:text-surface-400`}
             />
             <button
               type="button"
@@ -123,10 +120,18 @@ const SignUp: FC<Props> = ({ setRoute }) => {
           )}
         </div>
         <button
+          disabled={isLoading}
           type="submit"
-          className="w-full h-11 rounded-xl bg-brand-600 text-white text-sm font-semibold font-Poppins hover:bg-brand-700 transition-all active:scale-[0.98] disabled:opacity-50"
+          className="w-full h-11 rounded-xl bg-brand-600 text-white text-sm font-semibold font-Poppins hover:bg-brand-700 transition-all active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center"
         >
-          Create Account
+          {isLoading ? (
+            <>
+              <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              <span className="ml-2">Creating account...</span>
+            </>
+          ) : (
+            "Create Account"
+          )}
         </button>
       </form>
       <div className="mt-5">
@@ -143,6 +148,7 @@ const SignUp: FC<Props> = ({ setRoute }) => {
         <div className="mt-4 flex gap-3">
           <button
             type="button"
+            disabled={isLoading}
             onClick={() => signIn("google")}
             className="flex-1 h-10 flex items-center justify-center gap-2 border border-surface-200 dark:border-surface-700 rounded-xl hover:bg-surface-50 dark:hover:bg-surface-800 transition-colors"
           >
