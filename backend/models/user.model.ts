@@ -19,8 +19,8 @@ export interface IUser extends Document {
   examType?: string;
   targetYear?: string;
   comparePassword: (password: string) => Promise<boolean>;
-  SignAccessToken: () => string;
-  SignRefreshToken: () => string;
+  SignAccessToken: (sessionId: string) => string;
+  SignRefreshToken: (sessionId: string) => string;
 }
 
 const userSchema: Schema<IUser> = new mongoose.Schema(
@@ -84,15 +84,15 @@ userSchema.pre<IUser>("save", async function (next) {
 });
 
 // sign access token
-userSchema.methods.SignAccessToken = function () {
-  return jwt.sign({ id: this._id }, process.env.ACCESS_TOKEN || "", {
+userSchema.methods.SignAccessToken = function (sessionId: string) {
+  return jwt.sign({ id: this._id, sessionId }, process.env.ACCESS_TOKEN || "", {
     expiresIn: "5m",
   });
 };
 
 // sign refresh token
-userSchema.methods.SignRefreshToken = function () {
-  return jwt.sign({ id: this._id }, process.env.REFRESH_TOKEN || "", {
+userSchema.methods.SignRefreshToken = function (sessionId: string) {
+  return jwt.sign({ id: this._id, sessionId }, process.env.REFRESH_TOKEN || "", {
     expiresIn: "3d",
   });
 };

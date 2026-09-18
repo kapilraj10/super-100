@@ -4,7 +4,7 @@ import { useSelector } from "react-redux";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import SafeImage from "../../../utils/SafeImage";
-import { useLogOutQuery } from "../../../../redux/features/auth/authApi";
+import { useLogOutMutation } from "../../../../redux/features/auth/authApi";
 import { signOut } from "next-auth/react";
 import { Logo } from "../../ui";
 import {
@@ -74,15 +74,13 @@ const SectionLabel: FC<{ children: React.ReactNode; expanded: boolean }> = ({
 
 const Sidebar = () => {
   const { user } = useSelector((state: any) => state.auth);
-  const [logout, setLogout] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
 
-  const { isSuccess: logoutSuccess } = useLogOutQuery(undefined, {
-    skip: !logout,
-  });
+  const [logOut, { isSuccess: logoutSuccess, isLoading: logoutLoading }] =
+    useLogOutMutation();
 
   useEffect(() => setMounted(true), []);
 
@@ -107,7 +105,7 @@ const Sidebar = () => {
   }, []);
 
   const logOutHandler = () => {
-    setLogout(true);
+    logOut(undefined);
   };
 
   if (!mounted) {
@@ -227,13 +225,14 @@ const Sidebar = () => {
         <div className="p-3 border-t border-surface-100 dark:border-surface-800">
           <button
             onClick={logOutHandler}
-            disabled={logout}
+            disabled={logoutLoading}
             className={`flex items-center gap-3 px-4 py-2.5 rounded-xl font-Poppins text-[13.5px] font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-all w-full ${
               isCollapsed && !mobileOpen ? "justify-center" : ""
             } disabled:opacity-60 disabled:cursor-not-allowed`}
           >
             <FiLogOut size={17} className="shrink-0" />
-            {(!isCollapsed || mobileOpen) && (logout ? "Logging out..." : "Logout")}
+            {(!isCollapsed || mobileOpen) &&
+              (logoutLoading ? "Logging out..." : "Logout")}
           </button>
         </div>
       </aside>

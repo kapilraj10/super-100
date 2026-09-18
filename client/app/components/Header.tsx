@@ -8,16 +8,15 @@ import CustomModal from "../utils/CustomModal";
 import Login from "./Auth/Login";
 import SignUp from "./Auth/SignUp";
 import Verification from "./Auth/Verification";
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import {
-  useLogOutQuery,
+  useLogOutMutation,
   useSocialAuthMutation,
 } from "@/redux/features/auth/authApi";
 import { toast } from "react-hot-toast";
-import { signOut } from "next-auth/react";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
 import { FiMenu, FiX, FiUser, FiLogOut, FiSettings } from "react-icons/fi";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Logo } from "./ui";
 
 type Props = {
@@ -35,14 +34,8 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
   const { data: userData, isLoading, refetch } = useLoadUserQuery(undefined, {});
   const { data } = useSession();
   const [socialAuth, { isSuccess, error }] = useSocialAuthMutation();
-  const [logout, setLogout] = useState(false);
-  const [logoutInitiated, setLogoutInitiated] = useState(false);
-  const router = useRouter();
+  const [logOut, { isLoading: logoutLoading }] = useLogOutMutation();
   const pathname = usePathname();
-
-  const { isSuccess: logoutSuccess } = useLogOutQuery(undefined, {
-    skip: !logout,
-  });
 
   useEffect(() => {
     if (!isLoading) {
@@ -53,9 +46,6 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
           avatar: data.user?.image,
         });
         refetch();
-      }
-      if (data === null && !isLoading && !userData) {
-        setLogout(true);
       }
       if (data === null && isSuccess) {
         toast.success("Login Successfully");
@@ -74,17 +64,15 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
     setUserMenu(false);
   }, [pathname]);
 
-  useEffect(() => {
-    if (logoutSuccess && logoutInitiated) {
-      signOut({ callbackUrl: "/" });
-    }
-  }, [logoutSuccess, logoutInitiated]);
-
-  const handleLogout = () => {
-    setLogoutInitiated(true);
-    setLogout(true);
+  const handleLogout = async () => {
     setUserMenu(false);
-    router.push("/");
+    setMobileMenu(false);
+    try {
+      await logOut(undefined).unwrap();
+    } catch {
+      // best-effort — still clear the local session below
+    }
+    signOut({ callbackUrl: "/" });
   };
 
   return (
@@ -159,10 +147,11 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                         <div className="border-t border-surface-100 dark:border-surface-800 mt-1 pt-1">
                           <button
                             onClick={handleLogout}
-                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 w-full font-Poppins"
+                            disabled={logoutLoading}
+                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 w-full font-Poppins disabled:opacity-60"
                           >
                             <FiLogOut size={16} />
-                            Sign Out
+                            {logoutLoading ? "Signing out..." : "Sign Out"}
                           </button>
                         </div>
                       </div>
@@ -249,10 +238,11 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                 <div className="px-6 pb-4 border-t border-surface-100 dark:border-surface-800 pt-4 mt-2">
                   <button
                     onClick={handleLogout}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 font-Poppins"
+                    disabled={logoutLoading}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 font-Poppins disabled:opacity-60"
                   >
                     <FiLogOut size={16} />
-                    Sign Out
+                    {logoutLoading ? "Signing out..." : "Sign Out"}
                   </button>
                 </div>
               )}
