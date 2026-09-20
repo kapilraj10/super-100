@@ -48,6 +48,8 @@ interface ICourseData extends Document {
   courseData: ICourseData[];
   ratings?: number;
   purchased: number;
+  liveClasses: mongoose.Schema.Types.ObjectId[];
+  quizzes: mongoose.Schema.Types.ObjectId[];
 }
 
 const reviewSchema = new Schema<IReview>({
@@ -136,6 +138,18 @@ const courseSchema = new Schema<ICourse>({
     type: Number,
     default: 0,
    },
+   liveClasses: [
+     {
+       type: mongoose.Schema.Types.ObjectId,
+       ref: "LiveClass",
+     },
+   ],
+   quizzes: [
+     {
+       type: mongoose.Schema.Types.ObjectId,
+       ref: "Quiz",
+     },
+   ],
 },{timestamps: true});
 
 

@@ -3,6 +3,7 @@ import React, { FC, useEffect, useState } from "react";
 import CourseInformation from "./CourseInformation";
 import CourseOptions from "./CourseOptions";
 import CourseData from "./CourseData";
+import CourseLinks from "./CourseLinks";
 import CourseContent from "./CourseContent";
 import CoursePreview from "./CoursePreview";
 import { useEditCourseMutation, useGetAllCoursesQuery } from "../../../../redux/features/courses/coursesApi";
@@ -54,6 +55,12 @@ const EditCourse:FC<Props> = ({id}) => {
       setBenefits(editCourseData.benefits);
       setPrerequisites(editCourseData.prerequisites);
       setCourseContentData(editCourseData.courseData);
+      const prevLive =
+        editCourseData.liveClasses?.map((x: any) => String(x._id ?? x)) ?? [];
+      const prevQuizzes =
+        editCourseData.quizzes?.map((x: any) => String(x._id ?? x)) ?? [];
+      setLinkedLiveClasses(prevLive);
+      setLinkedQuizzes(prevQuizzes);
     }
   }, [editCourseData]);
 
@@ -88,6 +95,8 @@ const EditCourse:FC<Props> = ({id}) => {
   ]);
 
   const [courseData, setCourseData] = useState({});
+  const [linkedLiveClasses, setLinkedLiveClasses] = useState<string[]>([]);
+  const [linkedQuizzes, setLinkedQuizzes] = useState<string[]>([]);
 
 
   const handleSubmit = async () => {
@@ -130,6 +139,8 @@ const EditCourse:FC<Props> = ({id}) => {
       benefits: formattedBenefits,
       prerequisites: formattedPrerequisites,
       courseData: formattedCourseContentData,
+      liveClasses: linkedLiveClasses,
+      quizzes: linkedQuizzes,
     };
 
     setCourseData(data);
@@ -165,6 +176,17 @@ const EditCourse:FC<Props> = ({id}) => {
         )}
 
         {active === 2 && (
+          <CourseLinks
+            linkedLiveClasses={linkedLiveClasses}
+            setLinkedLiveClasses={setLinkedLiveClasses}
+            linkedQuizzes={linkedQuizzes}
+            setLinkedQuizzes={setLinkedQuizzes}
+            active={active}
+            setActive={setActive}
+          />
+        )}
+
+        {active === 3 && (
           <CourseContent
             active={active}
             setActive={setActive}
@@ -174,7 +196,7 @@ const EditCourse:FC<Props> = ({id}) => {
           />
         )}
 
-        {active === 3 && (
+        {active === 4 && (
           <CoursePreview
             active={active}
             setActive={setActive}

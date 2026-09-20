@@ -5,25 +5,64 @@ import { Colors } from "@constants/Colors";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { WebView } from "react-native-webview";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
 import {
   Course,
+  CourseLinkedLiveClass,
   CoursePaymentStatus,
+  CourseResources,
   fetchCourseDetail,
   fetchCoursePaymentStatus,
+  fetchCourseResources,
 } from "@utils/api";
 import { useAuth } from "@hooks/useAuth";
 
 const PLACEHOLDER_IMAGE =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+// Google blocks OAuth in WebViews that identify as WebView — presenting a
+// standard Chrome UA lets the in-meeting Google sign-in work
+const BROWSER_USER_AGENT =
+  "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+
+/** pre-identify the participant and strip any app-redirect fragments */
+function buildJoinUrl(url: string, displayName?: string): string {
+  const base = url.split("#")[0];
+  if (!displayName) return base;
+  return `${base}#userInfo.displayName=${encodeURIComponent(displayName)}`;
+}
+
+function shouldLoadInApp(requestUrl: string): boolean {
+  const blocked = [
+    "intent://",
+    "mailto:",
+    "tel:",
+    "market://",
+    "org.jitsi.meet://",
+  ];
+  return !blocked.some((scheme) => requestUrl.startsWith(scheme));
+}
+
+function formatWhen(iso: string): string {
+  const date = new Date(iso);
+  return date.toLocaleString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export default function CourseDetailsScreen() {
   const router = useRouter();
@@ -36,6 +75,10 @@ export default function CourseDetailsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [payStatus, setPayStatus] = useState<CoursePaymentStatus | null>(null);
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+  const [resources, setResources] = useState<CourseResources | null>(null);
+  const [activeClass, setActiveClass] = useState<CourseLinkedLiveClass | null>(
+    null,
+  );
   const { user } = useAuth();
 
   const load = useCallback(async () => {
@@ -53,9 +96,20 @@ export default function CourseDetailsScreen() {
     }
   }, [courseId]);
 
+  const loadResources = useCallback(async () => {
+    if (!courseId) return;
+    try {
+      const data = await fetchCourseResources(courseId);
+      setResources(data);
+    } catch {
+      // resources are an enhancement — keep showing whatever we last loaded
+    }
+  }, [courseId]);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadResources();
+  }, [load, loadResources]);
 
   // refresh payment state every time the screen gains focus so a
   // just-approved payment flips the CTA to "Start Learning"
@@ -65,11 +119,14 @@ export default function CourseDetailsScreen() {
       const status = await fetchCoursePaymentStatus(courseId);
       setPayStatus(status.status);
       setRejectionReason(status.rejectionReason ?? null);
+      if (status.status === "OWNED") {
+        await loadResources();
+      }
     } catch {
       // unauthenticated or transient failure — keep the optimistic default
       setPayStatus(null);
     }
-  }, [courseId, user]);
+  }, [courseId, user, loadResources]);
 
   useFocusEffect(
     useCallback(() => {
@@ -102,6 +159,65 @@ export default function CourseDetailsScreen() {
     }
     if (pendingPayment) return;
     router.push(`/(routes)/pay/${course._id}`);
+  };
+
+  // full-screen in-app meeting view for a linked live class
+  if (activeClass?.joinUrl) {
+    return (
+      <View style={styles.meetingScreen}>
+        <View style={[styles.meetingBar, { paddingTop: insets.top + 8 }]}>
+          <Text style={styles.meetingTitle} numberOfLines={1}>
+            {activeClass.title}
+          </Text>
+          <Pressable
+            style={styles.leaveButton}
+            onPress={() => setActiveClass(null)}
+          >
+            <Text style={styles.leaveText}>Leave</Text>
+          </Pressable>
+        </View>
+        <WebView
+          source={{ uri: buildJoinUrl(activeClass.joinUrl, user?.name) }}
+          userAgent={BROWSER_USER_AGENT}
+          onShouldStartLoadWithRequest={(request) =>
+            shouldLoadInApp(request.url)
+          }
+          style={styles.webview}
+          allowsInlineMediaPlayback
+          mediaPlaybackRequiresUserAction={false}
+          javaScriptEnabled
+          domStorageEnabled
+          sharedCookiesEnabled
+          thirdPartyCookiesEnabled
+          startInLoadingState
+          renderLoading={() => (
+            <View style={styles.webviewLoading}>
+              <Text style={styles.webviewLoadingText}>Connecting…</Text>
+            </View>
+          )}
+        />
+      </View>
+    );
+  }
+
+  const linkedLive = resources?.liveClasses ?? [];
+  const linkedQuizzes = resources?.quizzes ?? [];
+  const hasLinked =
+    linkedLive.length > 0 ||
+    linkedQuizzes.length > 0 ||
+    (resources?.totals?.liveClasses ?? 0) > 0 ||
+    (resources?.totals?.quizzes ?? 0) > 0;
+
+  const handleOpenLiveClass = (liveClass: CourseLinkedLiveClass) => {
+    if (!liveClass.unlocked) return;
+    if (liveClass.joinUrl && liveClass.status !== "cancelled") {
+      setActiveClass(liveClass);
+    }
+  };
+
+  const handleOpenQuiz = (quizId: string, unlocked: boolean) => {
+    if (!unlocked) return;
+    router.push(`/(routes)/quiz-details/${quizId}`);
   };
 
   return (
@@ -176,6 +292,101 @@ export default function CourseDetailsScreen() {
                 <Text style={styles.listText}>{pre.title}</Text>
               </View>
             ))}
+          </View>
+        ) : null}
+
+        {hasLinked ? (
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionTitle}>Included in this course</Text>
+            {!owned && !isFree ? (
+              <Text style={styles.lockHint}>
+                Buy this course to unlock live classes and quizzes.
+              </Text>
+            ) : null}
+
+            {linkedLive.length > 0 ? (
+              <View style={styles.resourceGroup}>
+                <Text style={styles.resourceLabel}>
+                  Live classes ({linkedLive.length})
+                </Text>
+                {linkedLive.map((liveClass) => {
+                  const unlocked = liveClass.unlocked;
+                  const joinable =
+                    unlocked &&
+                    Boolean(liveClass.joinUrl) &&
+                    liveClass.status !== "cancelled";
+                  return (
+                    <Pressable
+                      key={liveClass._id}
+                      style={styles.resourceRow}
+                      onPress={() => handleOpenLiveClass(liveClass)}
+                      disabled={!joinable}
+                    >
+                      <View style={styles.resourceIcon}>
+                        <Ionicons
+                          name={unlocked ? "videocam" : "lock-closed"}
+                          size={16}
+                          color={unlocked ? Colors.primaryDark : "#94A3B8"}
+                        />
+                      </View>
+                      <View style={styles.resourceBody}>
+                        <Text style={styles.resourceTitle}>
+                          {liveClass.title}
+                        </Text>
+                        <Text style={styles.resourceMeta}>
+                          {formatWhen(liveClass.scheduledAt)} ·{" "}
+                          {liveClass.durationMinutes} min
+                        </Text>
+                      </View>
+                      <Ionicons
+                        name={unlocked ? "chevron-forward" : "lock-closed"}
+                        size={16}
+                        color={unlocked ? Colors.primaryDark : "#CBD5E1"}
+                      />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+
+            {linkedQuizzes.length > 0 ? (
+              <View style={styles.resourceGroup}>
+                <Text style={styles.resourceLabel}>
+                  Quizzes ({linkedQuizzes.length})
+                </Text>
+                {linkedQuizzes.map((quiz) => {
+                  const unlocked = quiz.unlocked;
+                  return (
+                    <Pressable
+                      key={quiz._id}
+                      style={styles.resourceRow}
+                      onPress={() => handleOpenQuiz(quiz._id, unlocked)}
+                      disabled={!unlocked}
+                    >
+                      <View style={styles.resourceIcon}>
+                        <Ionicons
+                          name={unlocked ? "help-circle" : "lock-closed"}
+                          size={16}
+                          color={unlocked ? Colors.primaryDark : "#94A3B8"}
+                        />
+                      </View>
+                      <View style={styles.resourceBody}>
+                        <Text style={styles.resourceTitle}>{quiz.title}</Text>
+                        <Text style={styles.resourceMeta}>
+                          {quiz.category} · {quiz.questionCount ?? 0} questions
+                          · {quiz.durationMinutes} min
+                        </Text>
+                      </View>
+                      <Ionicons
+                        name={unlocked ? "chevron-forward" : "lock-closed"}
+                        size={16}
+                        color={unlocked ? Colors.primaryDark : "#CBD5E1"}
+                      />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -337,6 +548,103 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     marginBottom: 8,
+  },
+  lockHint: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: "#B45309",
+    backgroundColor: "#FEF3C7",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  resourceGroup: {
+    gap: 8,
+  },
+  resourceLabel: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 12.5,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  resourceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: Colors.softBackground,
+    borderRadius: 12,
+    padding: 11,
+  },
+  resourceIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: Colors.chipBackground,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resourceBody: {
+    flex: 1,
+    gap: 2,
+  },
+  resourceTitle: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13.5,
+    color: Colors.textPrimary,
+  },
+  resourceMeta: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 11.5,
+    color: Colors.textMuted,
+  },
+  meetingScreen: {
+    flex: 1,
+    backgroundColor: "#000000",
+  },
+  meetingBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    backgroundColor: Colors.background,
+  },
+  meetingTitle: {
+    flex: 1,
+    marginRight: 10,
+    fontFamily: "Raleway_700Bold",
+    fontSize: 15,
+    color: Colors.textPrimary,
+  },
+  leaveButton: {
+    backgroundColor: "#DC2626",
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  leaveText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13,
+    color: "#FFFFFF",
+  },
+  webview: {
+    flex: 1,
+  },
+  webviewLoading: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#000000",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  webviewLoadingText: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 14,
+    color: "#FFFFFF",
   },
   ctaBar: {
     position: "absolute",

@@ -2,8 +2,10 @@ import { NextFunction, Request, Response } from "express";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import cloudinary from "cloudinary";
-import { createCourse, getAllCoursesService } from "../services/course.service";
+import { createCourse, getAllCoursesService, canAccessCourse, syncCourseResources } from "../services/course.service";
 import CourseModel, { IComment } from "../models/course.model";
+import LiveClassModel from "../models/liveclass.model";
+import QuizModel from "../models/quiz.model";
 import { redis } from "../utils/redis";
 import mongoose from "mongoose";
 import path from "path";
@@ -14,19 +16,6 @@ import NotificationModel from "../models/notification.Model";
 import CourseProgressModel from "../models/progress.model";
 import { recordStudyActivity } from "../services/study.service";
 import userModel from "../models/user.model";
-
-// a user can open course content when enrolled/purchased, the course is free,
-// or they are an admin
-const canAccessCourse = (user: any, course: any): boolean => {
-  if (!user) return false;
-  if (user.role === "admin") return true;
-  const isEnrolled = (user.courses ?? []).some(
-    (c: any) =>
-      c.courseId?.toString?.() === String(course._id) ||
-      c._id?.toString?.() === String(course._id)
-  );
-  return isEnrolled || Number(course.price) === 0;
-};
 
 // compute aggregate progress for a course from its saved lecture progress
 export const buildCourseProgress = async (userId: string, courseId: string, totalLectures: number) => {
@@ -112,6 +101,16 @@ export const editCourse = CatchAsyncError(
         { new: true }
       );
       await redis.set(courseId, JSON.stringify(course)); // update course in redis
+
+      // keep the reverse courseId field in sync on linked live classes/quizzes
+      if (Array.isArray(data.liveClasses) || Array.isArray(data.quizzes)) {
+        await syncCourseResources(
+          courseId,
+          Array.isArray(data.liveClasses) ? data.liveClasses : undefined,
+          Array.isArray(data.quizzes) ? data.quizzes : undefined
+        );
+      }
+
       res.status(201).json({
         success: true,
         course,
@@ -206,6 +205,80 @@ export const getCourseByUser = CatchAsyncError(
         success: true,
         content,
         progress,
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// linked live classes + quizzes for a course, with per-user unlock gating.
+// locked live classes never leak their join link; locked quizzes never leak
+// their questions — the client only shows titles/counts until unlocked.
+export const getCourseResources = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const courseId = req.params.id;
+
+      if (!mongoose.Types.ObjectId.isValid(courseId)) {
+        return next(new ErrorHandler("Invalid course id", 400));
+      }
+
+      const course = await CourseModel.findById(courseId);
+      if (!course) {
+        return next(new ErrorHandler("Course not found", 404));
+      }
+
+      const owned = canAccessCourse(req.user, course);
+
+      const [liveClasses, quizzes] = await Promise.all([
+        LiveClassModel.find({ _id: { $in: course.liveClasses ?? [] } }),
+        QuizModel.find({ _id: { $in: course.quizzes ?? [] } }),
+      ]);
+
+      const liveClassList = liveClasses.map((lc: any) => ({
+        _id: lc._id,
+        title: lc.title,
+        description: lc.description,
+        scheduledAt: lc.scheduledAt,
+        durationMinutes: lc.durationMinutes,
+        status: lc.status,
+        courseId: lc.courseId,
+        unlocked: owned,
+        joinUrl: owned ? lc.joinUrl : undefined,
+      }));
+
+      const quizList = quizzes
+        .filter((q: any) => q.isActive || req.user?.role === "admin")
+        .map((q: any) => {
+          const obj = q.toObject({ virtuals: true });
+          return {
+            _id: obj._id,
+            title: obj.title,
+            description: obj.description,
+            category: obj.category,
+            type: obj.type,
+            examType: obj.examType,
+            difficulty: obj.difficulty,
+            durationMinutes: obj.durationMinutes,
+            isPremium: obj.isPremium,
+            negativeMarking: obj.negativeMarking,
+            totalMarks: obj.totalMarks,
+            questionCount: obj.questionCount,
+            courseId: obj.courseId,
+            unlocked: owned,
+          };
+        });
+
+      res.status(200).json({
+        success: true,
+        owned,
+        liveClasses: liveClassList,
+        quizzes: quizList,
+        totals: {
+          liveClasses: liveClassList.length,
+          quizzes: quizList.length,
+        },
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));

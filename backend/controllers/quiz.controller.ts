@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import QuizModel, { IQuiz } from "../models/quiz.model";
+import mongoose from "mongoose";
 import ExcelJS from "exceljs";
 
 // public shape of a question — never leaks correctIndex/explanation
@@ -28,6 +29,7 @@ export const toPublicQuiz = (quiz: IQuiz) => {
     isActive: obj.isActive,
     totalMarks: obj.totalMarks,
     questionCount: obj.questionCount,
+    courseId: obj.courseId ?? null,
     questions: (obj.questions || []).map(toPublicQuestion),
     createdAt: obj.createdAt,
   };
@@ -45,6 +47,7 @@ interface ICreateQuizBody {
   isPremium?: boolean;
   negativeMarking?: boolean;
   isActive?: boolean;
+  courseId?: string;
   questions: Array<{
     questionText: string;
     options: string[];
@@ -76,6 +79,10 @@ export const uploadQuiz = CatchAsyncError(
         ) {
           return next(new ErrorHandler(`Question ${i + 1} has an invalid correct option index`, 400));
         }
+      }
+
+      if (data.courseId && !mongoose.Types.ObjectId.isValid(data.courseId)) {
+        return next(new ErrorHandler("Invalid course id", 400));
       }
 
       const quiz = await QuizModel.create(data);
@@ -112,6 +119,12 @@ export const editQuiz = CatchAsyncError(
       if (data.isPremium !== undefined) quiz.isPremium = data.isPremium!;
       if (data.negativeMarking !== undefined) quiz.negativeMarking = data.negativeMarking!;
       if (data.isActive !== undefined) quiz.isActive = data.isActive!;
+      if (data.courseId !== undefined) {
+        quiz.courseId =
+          typeof data.courseId === "string" && data.courseId.trim()
+            ? (data.courseId as any)
+            : null;
+      }
       if (data.questions !== undefined && Array.isArray(data.questions)) {
         for (let i = 0; i < data.questions.length; i++) {
           const q = data.questions[i];

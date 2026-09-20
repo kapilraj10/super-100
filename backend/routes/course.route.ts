@@ -11,13 +11,14 @@ import {
   getAllCourses,
   getCourseByUser,
   getCourseProgress,
+  getCourseResources,
   getMyCourses,
   getSingleCourse,
   resolveDirectVideo,
   updateCourseProgress,
   uploadCourse,
 } from "../controllers/course.controller";
-import { authorizeRoles, isAutheticated } from "../middleware/auth";
+import { authorizeRoles, isAutheticated, optionalAuth } from "../middleware/auth";
 const courseRouter = express.Router();
 
 courseRouter.post(
@@ -46,6 +47,9 @@ courseRouter.get(
 );
 
 courseRouter.get("/get-course-content/:id", isAutheticated, getCourseByUser);
+
+// linked live classes + quizzes for a course (unlocked for owners/free/admin)
+courseRouter.get("/get-course-resources/:id", optionalAuth, getCourseResources);
 
 // enrolled courses + progress tracking
 courseRouter.get("/my-courses", isAutheticated, getMyCourses);
