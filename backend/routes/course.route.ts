@@ -75,8 +75,10 @@ courseRouter.put(
 
 courseRouter.post("/getVdoCipherOTP", generateVideoUrl);
 
-// exchange a VdoCipher video ID for a directly playable stream URL (native apps)
-courseRouter.post("/resolve-video-url", isAutheticated, resolveDirectVideo);
+// exchange a VdoCipher video ID for a directly playable stream URL (native apps).
+// optionalAuth so the demo/preview video can be previewed before login+purchase;
+// the VdoCipher secret stays server-side and an id is required either way.
+courseRouter.post("/resolve-video-url", optionalAuth, resolveDirectVideo);
 
 courseRouter.delete(
   "/delete-course/:id",

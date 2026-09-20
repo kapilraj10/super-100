@@ -15,6 +15,7 @@ import { WebView } from "react-native-webview";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { useVideoPlayer, VideoView, VideoSource } from "expo-video";
 
 import {
   Course,
@@ -24,6 +25,7 @@ import {
   fetchCourseDetail,
   fetchCoursePaymentStatus,
   fetchCourseResources,
+  resolveVideoSource,
 } from "@utils/api";
 import { useAuth } from "@hooks/useAuth";
 
@@ -64,6 +66,14 @@ function formatWhen(iso: string): string {
   });
 }
 
+// hint ExoPlayer/Media3 for HLS manifests (same as the course player screen)
+function toDemoVideoSource(url: string): VideoSource {
+  if (/\.m3u8(\?|#|$)/i.test(url)) {
+    return { uri: url, contentType: "hls" };
+  }
+  return url;
+}
+
 export default function CourseDetailsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -79,7 +89,13 @@ export default function CourseDetailsScreen() {
   const [activeClass, setActiveClass] = useState<CourseLinkedLiveClass | null>(
     null,
   );
+  const [demoSource, setDemoSource] = useState<string | null>(null);
   const { user } = useAuth();
+
+  // standalone player for the pre-purchase demo preview
+  const demoPlayer = useVideoPlayer(null, (p) => {
+    p.loop = false;
+  });
 
   const load = useCallback(async () => {
     if (!courseId) return;
@@ -110,6 +126,31 @@ export default function CourseDetailsScreen() {
     void load();
     void loadResources();
   }, [load, loadResources]);
+
+  // resolve a playable stream for the demo video so it can be previewed before
+  // buying. direct mp4/m3u8 urls play immediately; VdoCipher ids are exchanged
+  // server-side and resolve-video-url is optional-auth so logged-out visitors
+  // can watch the demo too.
+  useEffect(() => {
+    if (!course?.demoUrl) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const url = await resolveVideoSource(course.demoUrl);
+        if (!cancelled && url) setDemoSource(url);
+      } catch {
+        // fall back to the static thumbnail
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [course?.demoUrl]);
+
+  useEffect(() => {
+    if (!demoSource) return;
+    void demoPlayer.replaceAsync(toDemoVideoSource(demoSource));
+  }, [demoSource, demoPlayer]);
 
   // refresh payment state every time the screen gains focus so a
   // just-approved payment flips the CTA to "Start Learning"
@@ -235,11 +276,27 @@ export default function CourseDetailsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Image
-          source={{ uri: course.thumbnail?.url || PLACEHOLDER_IMAGE }}
-          style={styles.thumbnail}
-          resizeMode="cover"
-        />
+        {demoSource ? (
+          <View style={styles.previewWrap}>
+            <VideoView
+              player={demoPlayer}
+              style={styles.previewVideo}
+              nativeControls
+              contentFit="contain"
+              fullscreenOptions={{ enable: true }}
+            />
+            <View style={styles.previewChip} pointerEvents="none">
+              <Ionicons name="play" size={10} color="#FFFFFF" />
+              <Text style={styles.previewChipText}>Demo Preview</Text>
+            </View>
+          </View>
+        ) : (
+          <Image
+            source={{ uri: course.thumbnail?.url || PLACEHOLDER_IMAGE }}
+            style={styles.thumbnail}
+            resizeMode="cover"
+          />
+        )}
 
         <Text style={styles.name}>{course.name}</Text>
 
@@ -449,6 +506,32 @@ const styles = StyleSheet.create({
     height: 190,
     borderRadius: 18,
     backgroundColor: Colors.chipBackground,
+  },
+  previewWrap: {
+    position: "relative",
+  },
+  previewVideo: {
+    width: "100%",
+    height: 190,
+    borderRadius: 18,
+    backgroundColor: "#000000",
+  },
+  previewChip: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(11,31,58,0.75)",
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  previewChipText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 10,
+    color: "#FFFFFF",
   },
   name: {
     fontFamily: "Raleway_700Bold",

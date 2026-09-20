@@ -64,6 +64,8 @@ const CreateCourse = (props: Props) => {
   const [courseData, setCourseData] = useState({});
   const [linkedLiveClasses, setLinkedLiveClasses] = useState<string[]>([]);
   const [linkedQuizzes, setLinkedQuizzes] = useState<string[]>([]);
+  const [slides, setSlides] = useState<any[]>([]);
+  const [notes, setNotes] = useState<any[]>([]);
 
 
   const handleSubmit = async () => {
@@ -109,6 +111,8 @@ const CreateCourse = (props: Props) => {
       courseData: formattedCourseContentData,
       liveClasses: linkedLiveClasses,
       quizzes: linkedQuizzes,
+      slides,
+      notes,
     };
     setCourseData(data);
   };
@@ -161,6 +165,10 @@ const CreateCourse = (props: Props) => {
             courseContentData={courseContentData}
             setCourseContentData={setCourseContentData}
             handleSubmit={handleSubmit}
+            slides={slides}
+            setSlides={setSlides}
+            notes={notes}
+            setNotes={setNotes}
           />
         )}
 

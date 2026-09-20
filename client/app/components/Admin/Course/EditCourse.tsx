@@ -61,6 +61,8 @@ const EditCourse:FC<Props> = ({id}) => {
         editCourseData.quizzes?.map((x: any) => String(x._id ?? x)) ?? [];
       setLinkedLiveClasses(prevLive);
       setLinkedQuizzes(prevQuizzes);
+      setSlides(editCourseData.slides ?? []);
+      setNotes(editCourseData.notes ?? []);
     }
   }, [editCourseData]);
 
@@ -97,6 +99,8 @@ const EditCourse:FC<Props> = ({id}) => {
   const [courseData, setCourseData] = useState({});
   const [linkedLiveClasses, setLinkedLiveClasses] = useState<string[]>([]);
   const [linkedQuizzes, setLinkedQuizzes] = useState<string[]>([]);
+  const [slides, setSlides] = useState<any[]>([]);
+  const [notes, setNotes] = useState<any[]>([]);
 
 
   const handleSubmit = async () => {
@@ -141,6 +145,8 @@ const EditCourse:FC<Props> = ({id}) => {
       courseData: formattedCourseContentData,
       liveClasses: linkedLiveClasses,
       quizzes: linkedQuizzes,
+      slides,
+      notes,
     };
 
     setCourseData(data);
@@ -193,6 +199,10 @@ const EditCourse:FC<Props> = ({id}) => {
             courseContentData={courseContentData}
             setCourseContentData={setCourseContentData}
             handleSubmit={handleSubmit}
+            slides={slides}
+            setSlides={setSlides}
+            notes={notes}
+            setNotes={setNotes}
           />
         )}
 

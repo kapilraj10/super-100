@@ -16,7 +16,7 @@ import {
   AiOutlineStar,
 } from "react-icons/ai";
 import { BiMessage } from "react-icons/bi";
-import { FiSend, FiLink } from "react-icons/fi";
+import { FiSend, FiLink, FiFileText, FiDownload } from "react-icons/fi";
 import { VscVerifiedFilled } from "react-icons/vsc";
 import Ratings from "@/app/utils/Ratings";
 import socketIO from "socket.io-client";
@@ -36,6 +36,8 @@ type Props = {
   setActiveVideo: (activeVideo: number) => void;
   user: any;
   refetch: any;
+  slides?: any[];
+  notes?: any[];
 };
 
 const CourseContentMedia = ({
@@ -45,6 +47,8 @@ const CourseContentMedia = ({
   setActiveVideo,
   user,
   refetch,
+  slides = [],
+  notes = [],
 }: Props) => {
   const socketRef = useRef<ReturnType<typeof socketIO> | null>(null);
   const [activeBar, setactiveBar] = useState(0);
@@ -527,9 +531,96 @@ const CourseContentMedia = ({
           </div>
         </div>
       )}
+
+      {(slides.length > 0 || notes.length > 0) && (
+        <div className="mt-8">
+          {notes.length > 0 && (
+            <div className="mb-6">
+              <h3 className="text-[16px] font-[600] font-Poppins dark:text-white text-surface-900 mb-3 flex items-center gap-2">
+                <FiFileText className="text-emerald-600" /> Course Notes
+              </h3>
+              <div className="space-y-2">
+                {notes.map((note, index) => (
+                  <a
+                    key={index}
+                    href={note.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-3 p-3.5 rounded-xl bg-surface-50 dark:bg-surface-800/40 ring-1 ring-surface-100 dark:ring-surface-800 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+                  >
+                    <span className="w-9 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center shrink-0">
+                      <FiFileText className="text-emerald-600 dark:text-emerald-400" />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[14px] font-Poppins font-medium dark:text-white text-surface-900 truncate">
+                        {note.title || `Note ${index + 1}`}
+                      </span>
+                      <span className="block text-[12px] font-Poppins text-surface-400 truncate">
+                        {note.url}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[12.5px] font-Poppins font-medium text-brand-600 dark:text-brand-400 shrink-0">
+                      <FiDownload /> Download
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {slides.length > 0 && (
+            <div>
+              <h3 className="text-[16px] font-[600] font-Poppins dark:text-white text-surface-900 mb-3 flex items-center gap-2">
+                Slide Deck
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {slides.map((slide, index) =>
+                  isSlideImage(slide.url) ? (
+                    <a
+                      key={index}
+                      href={slide.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="group relative rounded-xl overflow-hidden ring-1 ring-surface-100 dark:ring-surface-800 bg-surface-100 dark:bg-surface-800"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={slide.url}
+                        alt={slide.title || `Slide ${index + 1}`}
+                        className="w-full aspect-[16/10] object-cover group-hover:scale-105 transition-transform"
+                      />
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent px-3 py-2">
+                        <span className="text-[12px] font-Poppins font-medium text-white truncate block">
+                          {slide.title || `Slide ${index + 1}`}
+                        </span>
+                      </div>
+                    </a>
+                  ) : (
+                    <a
+                      key={index}
+                      href={slide.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex flex-col items-center justify-center gap-2 aspect-[16/10] rounded-xl bg-surface-50 dark:bg-surface-800/40 ring-1 ring-surface-100 dark:ring-surface-800 text-surface-400 hover:text-brand-600 transition-colors"
+                    >
+                      <FiFileText size={26} />
+                      <span className="text-[12px] font-Poppins text-center px-2 truncate max-w-full">
+                        {slide.title || `Slide ${index + 1}`}
+                      </span>
+                    </a>
+                  ),
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
+
+const isSlideImage = (url: string) =>
+  /\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(url);
 
 const CommentReply = ({
   data,

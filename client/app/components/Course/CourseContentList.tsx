@@ -2,6 +2,20 @@ import React, { FC, useState } from "react";
 import { BsChevronDown, BsChevronUp } from "react-icons/bs";
 import { FiPlayCircle } from "react-icons/fi";
 
+// "Untitled Section" is the wizard placeholder; never surface it to users.
+const isUntitledSection = (v: any): boolean =>
+  typeof v === "string"
+    ? v === "Untitled Section" || /^Untitled Section( \d+)?$/.test(v.trim())
+    : true;
+
+const sectionDisplayName = (section: string, index: number): string =>
+  !section || isUntitledSection(section) ? `Section ${index + 1}` : section;
+
+const toMinutes = (v: any): number => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
 type Props = {
   data: any;
   activeVideo?: number;
@@ -45,13 +59,15 @@ const CourseContentList: FC<Props> = (props) => {
 
         const sectionVideoCount: number = sectionVideos.length;
         const sectionVideoLength: number = sectionVideos.reduce(
-          (totalLength: number, item: any) => totalLength + item.videoLength,
+          (totalLength: number, item: any) =>
+            totalLength + toMinutes(item.videoLength),
           0,
         );
         const sectionStartIndex: number = totalCount;
         totalCount += sectionVideoCount;
 
         const sectionContentHours: number = sectionVideoLength / 60;
+        const hasSectionLength = sectionVideoLength > 0;
 
         return (
           <div
@@ -68,14 +84,20 @@ const CourseContentList: FC<Props> = (props) => {
             >
               <div className="min-w-0">
                 <h2 className="text-[15px] font-Poppins font-semibold text-surface-900 dark:text-white truncate">
-                  {section}
+                  {sectionDisplayName(section, sectionIndex)}
                 </h2>
                 <p className="text-[12px] font-Poppins text-surface-400">
-                  {sectionVideoCount} {sectionVideoCount === 1 ? "Lesson" : "Lessons"} ·{" "}
-                  {sectionVideoLength < 60
-                    ? sectionVideoLength
-                    : sectionContentHours.toFixed(2)}{" "}
-                  {sectionVideoLength >= 60 ? "hrs" : "min"}
+                  {sectionVideoCount}{" "}
+                  {sectionVideoCount === 1 ? "Lesson" : "Lessons"}
+                  {hasSectionLength && (
+                    <>
+                      {" "}·{" "}
+                      {sectionVideoLength < 60
+                        ? sectionVideoLength
+                        : sectionContentHours.toFixed(2)}{" "}
+                      {sectionVideoLength >= 60 ? "hrs" : "min"}
+                    </>
+                  )}
                 </p>
               </div>
               <button className="text-surface-400 shrink-0 ml-3">
@@ -87,7 +109,8 @@ const CourseContentList: FC<Props> = (props) => {
               <div className="px-2 pb-2">
                 {sectionVideos.map((item: any, index: number) => {
                   const videoIndex: number = sectionStartIndex + index;
-                  const contentLength: number = item.videoLength / 60;
+                  const minutes: number = toMinutes(item.videoLength);
+                  const contentLength: number = minutes / 60;
                   const isActive = videoIndex === props.activeVideo;
                   return (
                     <div
@@ -118,12 +141,10 @@ const CourseContentList: FC<Props> = (props) => {
                           {item.title}
                         </h1>
                       </div>
-                      {props.isDemo && (
+                      {props.isDemo && minutes > 0 && (
                         <h5 className="pl-7 text-[12px] font-Poppins text-surface-400">
-                          {item.videoLength >= 60
-                            ? contentLength.toFixed(2)
-                            : item.videoLength}{" "}
-                          {item.videoLength >= 60 ? "hrs" : "min"}
+                          {minutes >= 60 ? contentLength.toFixed(2) : minutes}{" "}
+                          {minutes >= 60 ? "hrs" : "min"}
                         </h5>
                       )}
                     </div>

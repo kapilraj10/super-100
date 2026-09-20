@@ -801,9 +801,18 @@ interface MyCoursesEnvelope extends ApiEnvelope {
 interface CourseEnvelope extends ApiEnvelope {
   course: Course;
 }
+// course material (slide page / note document) — uploaded by admin, gated as
+// paid content and returned only to enrolled/free/admin users
+export interface CourseMaterial {
+  title: string;
+  public_id?: string;
+  url: string;
+}
 interface ContentEnvelope extends ApiEnvelope {
   content: CourseLecture[];
   progress: CourseProgressSummary;
+  slides?: CourseMaterial[];
+  notes?: CourseMaterial[];
 }
 interface ProgressEnvelope extends ApiEnvelope {
   progress: CourseProgressSummary;
@@ -831,13 +840,23 @@ export async function fetchCourseDetail(courseId: string): Promise<Course> {
 
 export async function fetchCourseContent(
   courseId: string
-): Promise<{ content: CourseLecture[]; progress: CourseProgressSummary }> {
+): Promise<{
+  content: CourseLecture[];
+  progress: CourseProgressSummary;
+  slides: CourseMaterial[];
+  notes: CourseMaterial[];
+}> {
   const data = await request(`/get-course-content/${courseId}`, {
     method: "GET",
     auth: true,
   });
   const envelope = data as ContentEnvelope;
-  return { content: envelope.content ?? [], progress: envelope.progress };
+  return {
+    content: envelope.content ?? [],
+    progress: envelope.progress,
+    slides: envelope.slides ?? [],
+    notes: envelope.notes ?? [],
+  };
 }
 
 // per-course linked live classes + quizzes, with per-user unlock state.
