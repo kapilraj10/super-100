@@ -2,8 +2,10 @@ import { NextFunction, Request, Response } from "express";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import cloudinary from "cloudinary";
-import { createCourse, getAllCoursesService } from "../services/course.service";
+import { createCourse, getAllCoursesService, canAccessCourse, syncCourseResources } from "../services/course.service";
 import CourseModel, { IComment } from "../models/course.model";
+import LiveClassModel from "../models/liveclass.model";
+import QuizModel from "../models/quiz.model";
 import { redis } from "../utils/redis";
 import mongoose from "mongoose";
 import path from "path";
@@ -14,19 +16,6 @@ import NotificationModel from "../models/notification.Model";
 import CourseProgressModel from "../models/progress.model";
 import { recordStudyActivity } from "../services/study.service";
 import userModel from "../models/user.model";
-
-// a user can open course content when enrolled/purchased, the course is free,
-// or they are an admin
-const canAccessCourse = (user: any, course: any): boolean => {
-  if (!user) return false;
-  if (user.role === "admin") return true;
-  const isEnrolled = (user.courses ?? []).some(
-    (c: any) =>
-      c.courseId?.toString?.() === String(course._id) ||
-      c._id?.toString?.() === String(course._id)
-  );
-  return isEnrolled || Number(course.price) === 0;
-};
 
 // compute aggregate progress for a course from its saved lecture progress
 export const buildCourseProgress = async (userId: string, courseId: string, totalLectures: number) => {
@@ -64,6 +53,16 @@ export const uploadCourse = CatchAsyncError(
           url: myCloud.secure_url,
         };
       }
+
+      // slides/notes arrive as base64 data-URLs from the admin — move each new
+      // upload to Cloudinary and store { title, public_id, url }
+      if (Array.isArray(data.slides)) {
+        data.slides = await Promise.all(data.slides.map(uploadMaterial));
+      }
+      if (Array.isArray(data.notes)) {
+        data.notes = await Promise.all(data.notes.map(uploadMaterial));
+      }
+
       createCourse(data, res, next);
     } catch (error: any) {
       console.error("Cloudinary Upload Error Details:", error);
@@ -71,6 +70,49 @@ export const uploadCourse = CatchAsyncError(
     }
   }
 );
+
+// upload a single course material item (slide/note). already-hosted https urls
+// are kept as-is (with their public_id); base64 data-URLs are uploaded to
+// Cloudinary and replaced with their hosted url + public_id.
+const uploadMaterial = async (item: any) => {
+  const url = item?.url as string | undefined;
+  if (url && typeof url === "string" && url.startsWith("data:")) {
+    const myCloud = await cloudinary.v2.uploader.upload(url, {
+      folder: "courses",
+    });
+    return {
+      title: item?.title ?? "",
+      public_id: myCloud.public_id,
+      url: myCloud.secure_url,
+    };
+  }
+  return {
+    title: item?.title ?? "",
+    public_id: item?.public_id ?? undefined,
+    url: url ?? "",
+  };
+};
+
+// destroy cloudinary assets that were removed from a course via edit
+const destroyRemovedMaterials = async (
+  oldList: any[] | undefined,
+  newList: any[] | undefined
+) => {
+  if (!Array.isArray(newList) || !Array.isArray(oldList)) return;
+  const keep = new Set(
+    newList.map((x: any) => x.public_id).filter((p: any) => typeof p === "string")
+  );
+  await Promise.all(
+    oldList
+      .filter(
+        (x: any) =>
+          typeof x.public_id === "string" && !keep.has(x.public_id)
+      )
+      .map((x: any) =>
+        cloudinary.v2.uploader.destroy(x.public_id).catch(() => undefined)
+      )
+  );
+};
 
 // edit course
 export const editCourse = CatchAsyncError(
@@ -104,6 +146,17 @@ export const editCourse = CatchAsyncError(
         };
       }
 
+      // slides/notes: upload any new base64 items, keep hosted urls, then
+      // garbage-collect assets no longer linked to the course
+      if (Array.isArray(data.slides)) {
+        data.slides = await Promise.all(data.slides.map(uploadMaterial));
+      }
+      if (Array.isArray(data.notes)) {
+        data.notes = await Promise.all(data.notes.map(uploadMaterial));
+      }
+      await destroyRemovedMaterials(courseData?.slides, data.slides);
+      await destroyRemovedMaterials(courseData?.notes, data.notes);
+
       const course = await CourseModel.findByIdAndUpdate(
         courseId,
         {
@@ -112,6 +165,16 @@ export const editCourse = CatchAsyncError(
         { new: true }
       );
       await redis.set(courseId, JSON.stringify(course)); // update course in redis
+
+      // keep the reverse courseId field in sync on linked live classes/quizzes
+      if (Array.isArray(data.liveClasses) || Array.isArray(data.quizzes)) {
+        await syncCourseResources(
+          courseId,
+          Array.isArray(data.liveClasses) ? data.liveClasses : undefined,
+          Array.isArray(data.quizzes) ? data.quizzes : undefined
+        );
+      }
+
       res.status(201).json({
         success: true,
         course,
@@ -132,13 +195,17 @@ export const getSingleCourse = CatchAsyncError(
 
       if (isCacheExist) {
         const course = JSON.parse(isCacheExist);
+        // the redis cache may hold a post-edit full course document — never
+        // leak paid materials (slides/notes/video urls) to public viewers
+        delete course.slides;
+        delete course.notes;
         res.status(200).json({
           success: true,
           course,
         });
       } else {
         const course = await CourseModel.findById(req.params.id).select(
-          "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links"
+          "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links -slides -notes"
         );
 
         await redis.set(courseId, JSON.stringify(course), "EX", 604800); // 7days
@@ -159,7 +226,7 @@ export const getAllCourses = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const courses = await CourseModel.find().select(
-        "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links"
+        "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links -slides -notes"
       );
 
       res.status(200).json({
@@ -206,6 +273,82 @@ export const getCourseByUser = CatchAsyncError(
         success: true,
         content,
         progress,
+        slides: course.slides ?? [],
+        notes: course.notes ?? [],
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// linked live classes + quizzes for a course, with per-user unlock gating.
+// locked live classes never leak their join link; locked quizzes never leak
+// their questions — the client only shows titles/counts until unlocked.
+export const getCourseResources = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const courseId = req.params.id;
+
+      if (!mongoose.Types.ObjectId.isValid(courseId)) {
+        return next(new ErrorHandler("Invalid course id", 400));
+      }
+
+      const course = await CourseModel.findById(courseId);
+      if (!course) {
+        return next(new ErrorHandler("Course not found", 404));
+      }
+
+      const owned = canAccessCourse(req.user, course);
+
+      const [liveClasses, quizzes] = await Promise.all([
+        LiveClassModel.find({ _id: { $in: course.liveClasses ?? [] } }),
+        QuizModel.find({ _id: { $in: course.quizzes ?? [] } }),
+      ]);
+
+      const liveClassList = liveClasses.map((lc: any) => ({
+        _id: lc._id,
+        title: lc.title,
+        description: lc.description,
+        scheduledAt: lc.scheduledAt,
+        durationMinutes: lc.durationMinutes,
+        status: lc.status,
+        courseId: lc.courseId,
+        unlocked: owned,
+        joinUrl: owned ? lc.joinUrl : undefined,
+      }));
+
+      const quizList = quizzes
+        .filter((q: any) => q.isActive || req.user?.role === "admin")
+        .map((q: any) => {
+          const obj = q.toObject({ virtuals: true });
+          return {
+            _id: obj._id,
+            title: obj.title,
+            description: obj.description,
+            category: obj.category,
+            type: obj.type,
+            examType: obj.examType,
+            difficulty: obj.difficulty,
+            durationMinutes: obj.durationMinutes,
+            isPremium: obj.isPremium,
+            negativeMarking: obj.negativeMarking,
+            totalMarks: obj.totalMarks,
+            questionCount: obj.questionCount,
+            courseId: obj.courseId,
+            unlocked: owned,
+          };
+        });
+
+      res.status(200).json({
+        success: true,
+        owned,
+        liveClasses: liveClassList,
+        quizzes: quizList,
+        totals: {
+          liveClasses: liveClassList.length,
+          quizzes: quizList.length,
+        },
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
@@ -227,7 +370,7 @@ export const getMyCourses = CatchAsyncError(
 
       const enrolledCourses = courseIds.length
         ? await CourseModel.find({ _id: { $in: courseIds } }).select(
-            "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links"
+            "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links -slides -notes"
           )
         : [];
 

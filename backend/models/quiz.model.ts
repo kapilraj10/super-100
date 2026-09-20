@@ -25,6 +25,7 @@ export interface IQuiz extends Document {
   isActive: boolean;
   totalMarks: number;
   questionCount: number;
+  courseId?: mongoose.Schema.Types.ObjectId;
 }
 
 const questionSchema = new Schema<IQuizQuestion>(
@@ -115,6 +116,11 @@ const quizSchema = new Schema<IQuiz>(
     isActive: {
       type: Boolean,
       default: true,
+    },
+    courseId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Course",
+      default: null,
     },
   },
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }

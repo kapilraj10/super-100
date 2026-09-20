@@ -10,6 +10,7 @@ const CourseOptions: FC<Props> = ({ active, setActive }) => {
     const options = [
         "Course Information",
         "Course Options",
+        "Link Live & Quiz",
         "Course Content",
         "Course Preview",
       ];

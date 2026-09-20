@@ -6,7 +6,7 @@ import {
   getLiveClasses,
   updateLiveClass,
 } from "../controllers/liveclass.controller";
-import { authorizeRoles, isAutheticated } from "../middleware/auth";
+import { authorizeRoles, isAutheticated, optionalAuth } from "../middleware/auth";
 
 const liveClassRouter = express.Router();
 
@@ -38,6 +38,6 @@ liveClassRouter.delete(
   deleteLiveClass
 );
 
-liveClassRouter.get("/get-live-classes", getLiveClasses);
+liveClassRouter.get("/get-live-classes", optionalAuth, getLiveClasses);
 
 export default liveClassRouter;

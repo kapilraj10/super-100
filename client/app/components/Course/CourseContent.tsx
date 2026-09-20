@@ -19,6 +19,8 @@ const CourseContent = ({ id, user }: Props) => {
   const [open, setOpen] = useState(false);
   const [route, setRoute] = useState("Login");
   const data = contentData?.content;
+  const slides = contentData?.slides ?? [];
+  const notes = contentData?.notes ?? [];
 
   const [activeVideo, setActiveVideo] = useState(0);
 
@@ -50,6 +52,8 @@ const CourseContent = ({ id, user }: Props) => {
                   setActiveVideo={setActiveVideo}
                   user={user}
                   refetch={refetch}
+                  slides={slides}
+                  notes={notes}
                 />
               </div>
               <div className="hidden lg:block lg:col-span-3">

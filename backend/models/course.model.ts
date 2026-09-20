@@ -32,6 +32,14 @@ interface ICourseData extends Document {
   questions: IComment[];
 }
 
+// uploaded study material for a course — slides (presentation pages) and notes
+// (documents). admin-only create; surfaced as paid content after purchase.
+interface ICourseMaterial {
+  title: string;
+  public_id: string;
+  url: string;
+}
+
  export interface ICourse extends Document {
   name: string;
   description: string;
@@ -48,6 +56,10 @@ interface ICourseData extends Document {
   courseData: ICourseData[];
   ratings?: number;
   purchased: number;
+  liveClasses: mongoose.Schema.Types.ObjectId[];
+  quizzes: mongoose.Schema.Types.ObjectId[];
+  slides: ICourseMaterial[];
+  notes: ICourseMaterial[];
 }
 
 const reviewSchema = new Schema<IReview>({
@@ -136,6 +148,32 @@ const courseSchema = new Schema<ICourse>({
     type: Number,
     default: 0,
    },
+   liveClasses: [
+     {
+       type: mongoose.Schema.Types.ObjectId,
+       ref: "LiveClass",
+     },
+   ],
+   quizzes: [
+     {
+       type: mongoose.Schema.Types.ObjectId,
+       ref: "Quiz",
+     },
+   ],
+   slides: [
+     {
+       title: String,
+       public_id: String,
+       url: String,
+     },
+   ],
+   notes: [
+     {
+       title: String,
+       public_id: String,
+       url: String,
+     },
+   ],
 },{timestamps: true});
 
 

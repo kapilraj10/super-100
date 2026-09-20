@@ -2,8 +2,10 @@ import { NextFunction, Request, Response } from "express";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import QuizModel, { IQuiz } from "../models/quiz.model";
+import CourseModel from "../models/course.model";
 import AttemptModel, { IAttemptAnswer } from "../models/attempt.model";
 import { hasActiveSubscription } from "../services/subscription.service";
+import { canAccessCourse } from "../services/course.service";
 import { recordStudyActivity } from "../services/study.service";
 
 // start (or resume) an attempt for a quiz
@@ -22,13 +24,32 @@ export const startAttempt = CatchAsyncError(
         return next(new ErrorHandler("Quiz not found", 404));
       }
 
-      // premium restriction — needs an active subscription
-      if (quiz.isPremium) {
+      const isAdmin = req.user?.role === "admin";
+
+      // the quiz may be bought as part of a course — buying the linked course
+      // (or a free linked course) unlocks it too. look up the course from the
+      // quiz's own courseId OR any course that references this quiz.
+      let ownsLinkedCourse = false;
+      const linkedCourse = quiz.courseId
+        ? await CourseModel.findById(quiz.courseId)
+        : await CourseModel.findOne({ quizzes: quiz._id });
+      if (linkedCourse) {
+        ownsLinkedCourse = canAccessCourse(req.user, linkedCourse);
+        if (!ownsLinkedCourse) {
+          return next(
+            new ErrorHandler("Buy this course to unlock this quiz", 403)
+          );
+        }
+      }
+
+      // premium restriction — needs an active subscription OR ownership of the
+      // linked course
+      if (quiz.isPremium && !isAdmin) {
         const subscribed = await hasActiveSubscription(req.user?._id);
-        if (!subscribed && req.user?.role !== "admin") {
+        if (!subscribed && !ownsLinkedCourse) {
           return next(
             new ErrorHandler(
-              "This quiz requires an active subscription. Please subscribe to continue.",
+              "This quiz requires an active subscription or an enrolled course. Please subscribe or buy the linked course to continue.",
               403
             )
           );

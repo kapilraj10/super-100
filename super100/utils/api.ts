@@ -257,6 +257,7 @@ export interface QuizSummary {
   isActive: boolean;
   totalMarks?: number;
   questionCount?: number;
+  courseId?: string | null;
   createdAt?: string;
 }
 
@@ -800,9 +801,18 @@ interface MyCoursesEnvelope extends ApiEnvelope {
 interface CourseEnvelope extends ApiEnvelope {
   course: Course;
 }
+// course material (slide page / note document) — uploaded by admin, gated as
+// paid content and returned only to enrolled/free/admin users
+export interface CourseMaterial {
+  title: string;
+  public_id?: string;
+  url: string;
+}
 interface ContentEnvelope extends ApiEnvelope {
   content: CourseLecture[];
   progress: CourseProgressSummary;
+  slides?: CourseMaterial[];
+  notes?: CourseMaterial[];
 }
 interface ProgressEnvelope extends ApiEnvelope {
   progress: CourseProgressSummary;
@@ -830,13 +840,83 @@ export async function fetchCourseDetail(courseId: string): Promise<Course> {
 
 export async function fetchCourseContent(
   courseId: string
-): Promise<{ content: CourseLecture[]; progress: CourseProgressSummary }> {
+): Promise<{
+  content: CourseLecture[];
+  progress: CourseProgressSummary;
+  slides: CourseMaterial[];
+  notes: CourseMaterial[];
+}> {
   const data = await request(`/get-course-content/${courseId}`, {
     method: "GET",
     auth: true,
   });
   const envelope = data as ContentEnvelope;
-  return { content: envelope.content ?? [], progress: envelope.progress };
+  return {
+    content: envelope.content ?? [],
+    progress: envelope.progress,
+    slides: envelope.slides ?? [],
+    notes: envelope.notes ?? [],
+  };
+}
+
+// per-course linked live classes + quizzes, with per-user unlock state.
+// locked items never include join links (live) or questions (quizzes).
+export interface CourseLinkedLiveClass {
+  _id: string;
+  title: string;
+  description?: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  status: "scheduled" | "live" | "completed" | "cancelled";
+  courseId?: string;
+  unlocked: boolean;
+  joinUrl?: string;
+}
+
+export interface CourseLinkedQuiz {
+  _id: string;
+  title: string;
+  description: string;
+  category: string;
+  type?: string;
+  examType?: string;
+  difficulty: string;
+  durationMinutes: number;
+  isPremium: boolean;
+  totalMarks: number;
+  questionCount: number;
+  courseId?: string;
+  unlocked: boolean;
+}
+
+export interface CourseResources {
+  owned: boolean;
+  liveClasses: CourseLinkedLiveClass[];
+  quizzes: CourseLinkedQuiz[];
+  totals: { liveClasses: number; quizzes: number };
+}
+
+interface CourseResourcesEnvelope extends ApiEnvelope {
+  owned?: boolean;
+  liveClasses?: CourseLinkedLiveClass[];
+  quizzes?: CourseLinkedQuiz[];
+  totals?: { liveClasses: number; quizzes: number };
+}
+
+export async function fetchCourseResources(
+  courseId: string
+): Promise<CourseResources> {
+  const data = await request(`/get-course-resources/${courseId}`, {
+    method: "GET",
+    auth: true,
+  });
+  const envelope = data as CourseResourcesEnvelope;
+  return {
+    owned: Boolean(envelope.owned),
+    liveClasses: envelope.liveClasses ?? [],
+    quizzes: envelope.quizzes ?? [],
+    totals: envelope.totals ?? { liveClasses: 0, quizzes: 0 },
+  };
 }
 
 export async function saveLectureProgress(
@@ -978,6 +1058,7 @@ export interface LiveClass {
   _id: string;
   title: string;
   description?: string;
+  courseId?: string;
   scheduledAt: string;
   durationMinutes: number;
   joinUrl?: string;
@@ -990,7 +1071,7 @@ interface LiveClassesEnvelope {
 }
 
 export async function fetchLiveClasses(): Promise<LiveClass[]> {
-  const data = await request("/get-live-classes");
+  const data = await request("/get-live-classes", { auth: true });
   return (data as LiveClassesEnvelope).liveClasses ?? [];
 }
 

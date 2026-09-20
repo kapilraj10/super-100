@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import CourseInformation from "./CourseInformation";
 import CourseOptions from "./CourseOptions";
 import CourseData from "./CourseData";
+import CourseLinks from "./CourseLinks";
 import CourseContent from "./CourseContent";
 import CoursePreview from "./CoursePreview";
 import { useCreateCourseMutation } from "../../../../redux/features/courses/coursesApi";
@@ -61,6 +62,10 @@ const CreateCourse = (props: Props) => {
 
 
   const [courseData, setCourseData] = useState({});
+  const [linkedLiveClasses, setLinkedLiveClasses] = useState<string[]>([]);
+  const [linkedQuizzes, setLinkedQuizzes] = useState<string[]>([]);
+  const [slides, setSlides] = useState<any[]>([]);
+  const [notes, setNotes] = useState<any[]>([]);
 
 
   const handleSubmit = async () => {
@@ -104,6 +109,10 @@ const CreateCourse = (props: Props) => {
       benefits: formattedBenefits,
       prerequisites: formattedPrerequisites,
       courseData: formattedCourseContentData,
+      liveClasses: linkedLiveClasses,
+      quizzes: linkedQuizzes,
+      slides,
+      notes,
     };
     setCourseData(data);
   };
@@ -139,16 +148,31 @@ const CreateCourse = (props: Props) => {
         )}
 
         {active === 2 && (
+          <CourseLinks
+            linkedLiveClasses={linkedLiveClasses}
+            setLinkedLiveClasses={setLinkedLiveClasses}
+            linkedQuizzes={linkedQuizzes}
+            setLinkedQuizzes={setLinkedQuizzes}
+            active={active}
+            setActive={setActive}
+          />
+        )}
+
+        {active === 3 && (
           <CourseContent
             active={active}
             setActive={setActive}
             courseContentData={courseContentData}
             setCourseContentData={setCourseContentData}
             handleSubmit={handleSubmit}
+            slides={slides}
+            setSlides={setSlides}
+            notes={notes}
+            setNotes={setNotes}
           />
         )}
 
-        {active === 3 && (
+        {active === 4 && (
           <CoursePreview
             active={active}
             setActive={setActive}

@@ -162,11 +162,13 @@ export default function QuizDetailsScreen() {
             <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
           </View>
         </Pressable>
-        {!quiz.isPremium ? null : (
+        {quiz.isPremium || quiz.courseId ? (
           <Text style={styles.footerHint}>
-            Requires an active subscription
+            {quiz.isPremium
+              ? "Requires an active subscription"
+              : "Included with the linked course — buy the course to unlock"}
           </Text>
-        )}
+        ) : null}
       </View>
     </View>
   );

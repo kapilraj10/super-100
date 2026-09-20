@@ -11,13 +11,14 @@ import {
   getAllCourses,
   getCourseByUser,
   getCourseProgress,
+  getCourseResources,
   getMyCourses,
   getSingleCourse,
   resolveDirectVideo,
   updateCourseProgress,
   uploadCourse,
 } from "../controllers/course.controller";
-import { authorizeRoles, isAutheticated } from "../middleware/auth";
+import { authorizeRoles, isAutheticated, optionalAuth } from "../middleware/auth";
 const courseRouter = express.Router();
 
 courseRouter.post(
@@ -47,6 +48,9 @@ courseRouter.get(
 
 courseRouter.get("/get-course-content/:id", isAutheticated, getCourseByUser);
 
+// linked live classes + quizzes for a course (unlocked for owners/free/admin)
+courseRouter.get("/get-course-resources/:id", optionalAuth, getCourseResources);
+
 // enrolled courses + progress tracking
 courseRouter.get("/my-courses", isAutheticated, getMyCourses);
 courseRouter.get("/get-course-progress/:id", isAutheticated, getCourseProgress);
@@ -71,8 +75,10 @@ courseRouter.put(
 
 courseRouter.post("/getVdoCipherOTP", generateVideoUrl);
 
-// exchange a VdoCipher video ID for a directly playable stream URL (native apps)
-courseRouter.post("/resolve-video-url", isAutheticated, resolveDirectVideo);
+// exchange a VdoCipher video ID for a directly playable stream URL (native apps).
+// optionalAuth so the demo/preview video can be previewed before login+purchase;
+// the VdoCipher secret stays server-side and an id is required either way.
+courseRouter.post("/resolve-video-url", optionalAuth, resolveDirectVideo);
 
 courseRouter.delete(
   "/delete-course/:id",

@@ -9,6 +9,8 @@ import React, {
   useState,
 } from "react";
 import {
+  Image,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -23,6 +25,7 @@ import { useVideoPlayer, VideoView, VideoSource, VideoTrack } from "expo-video";
 
 import {
   CourseLecture,
+  CourseMaterial,
   CourseProgressSummary,
   fetchCourseContent,
   resolveVideoSource,
@@ -79,6 +82,18 @@ function formatMinutes(totalSeconds: number): string {
   return `${mins} min`;
 }
 
+// a slide that points to an image can be thumbnailed and viewed in-app; pdfs
+// and other documents are opened in the system browser instead
+function isSlideImage(url: string): boolean {
+  return /\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(url);
+}
+
+// the wizard's "Untitled Section" placeholders should not reach students —
+// present them as numbered sections instead of the raw placeholder
+const UNTITLED_SECTION_RE = /^Untitled Section( \d+)?$/;
+const isUntitledSection = (v: string): boolean =>
+  v === "" || v === "Untitled Section" || UNTITLED_SECTION_RE.test(v.trim());
+
 export default function CoursePlayerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -101,6 +116,11 @@ export default function CoursePlayerScreen() {
     Array<{ label: string; url: string }> | null
   >(null);
   const [adaptiveTracks, setAdaptiveTracks] = useState<VideoTrack[]>([]);
+  const [slides, setSlides] = useState<CourseMaterial[]>([]);
+  const [notes, setNotes] = useState<CourseMaterial[]>([]);
+  const [viewingSlide, setViewingSlide] = useState<CourseMaterial | null>(
+    null,
+  );
 
   // refs mirroring state for use inside player listeners without re-subscribing
   const activeRef = useRef<{ id: string | null; completed: boolean }>({
@@ -120,8 +140,18 @@ export default function CoursePlayerScreen() {
 
   const sections = useMemo(() => {
     const map = new Map<string, CourseLecture[]>();
+    const fallbackByRaw = new Map<string, string>();
+    let placeholderCount = 0;
     for (const lecture of content) {
-      const key = lecture.videoSection?.trim() || "Content";
+      const raw = (lecture.videoSection ?? "").trim();
+      let key = raw;
+      if (isUntitledSection(raw)) {
+        if (!fallbackByRaw.has(raw)) {
+          placeholderCount += 1;
+          fallbackByRaw.set(raw, `Section ${placeholderCount}`);
+        }
+        key = fallbackByRaw.get(raw)!;
+      }
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(lecture);
     }
@@ -239,6 +269,8 @@ export default function CoursePlayerScreen() {
         if (cancelled) return;
         setContent(result.content);
         setProgress(result.progress);
+        setSlides(result.slides);
+        setNotes(result.notes);
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -572,9 +604,9 @@ export default function CoursePlayerScreen() {
                     >
                       {lecture.title}
                     </Text>
-                    {lecture.videoLength ? (
+                    {Number(lecture.videoLength) > 0 ? (
                       <Text style={styles.lectureLength}>
-                        {formatMinutes(lecture.videoLength * 60)}
+                        {formatMinutes(Number(lecture.videoLength) * 60)}
                       </Text>
                     ) : null}
                   </Pressable>
@@ -583,6 +615,83 @@ export default function CoursePlayerScreen() {
             </View>
           ))}
         </View>
+
+        {(notes.length > 0 || slides.length > 0) ? (
+          <View style={styles.materialSection}>
+            {notes.length > 0 ? (
+              <View style={styles.materialBlock}>
+                <Text style={styles.materialTitle}>Course notes</Text>
+                {notes.map((note, index) => (
+                  <Pressable
+                    key={index}
+                    style={styles.docRow}
+                    onPress={() =>
+                      void Linking.openURL(note.url).catch(() => undefined)
+                    }
+                  >
+                    <View style={styles.docIcon}>
+                      <Ionicons
+                        name="document-text"
+                        size={16}
+                        color={Colors.primaryDark}
+                      />
+                    </View>
+                    <Text style={styles.docTitle} numberOfLines={2}>
+                      {note.title || `Note ${index + 1}`}
+                    </Text>
+                    <Ionicons
+                      name="open-outline"
+                      size={16}
+                      color={Colors.textMuted}
+                    />
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+
+            {slides.length > 0 ? (
+              <View style={styles.materialBlock}>
+                <Text style={styles.materialTitle}>Slides</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.slideRow}
+                >
+                  {slides.map((slide, index) => (
+                    <Pressable
+                      key={index}
+                      style={styles.slideCard}
+                      onPress={() => {
+                        if (isSlideImage(slide.url)) setViewingSlide(slide);
+                        else
+                          void Linking.openURL(slide.url).catch(() => undefined);
+                      }}
+                    >
+                      {isSlideImage(slide.url) ? (
+                        <Image
+                          source={{ uri: slide.url }}
+                          style={styles.slideThumb}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <View style={[styles.slideThumb, styles.slideThumbDoc]}>
+                          <Ionicons
+                            name="document-text"
+                            size={22}
+                            color={Colors.primaryDark}
+                          />
+                        </View>
+                      )}
+                      <Text style={styles.slideLabel} numberOfLines={2}>
+                        {slide.title || `Slide ${index + 1}`}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </ScrollView>
 
       {/* floating lecture sheet trigger */}
@@ -683,6 +792,35 @@ export default function CoursePlayerScreen() {
             ) : null}
           </Pressable>
         </Pressable>
+      </Modal>
+
+      {/* full-screen slide viewer */}
+      <Modal
+        visible={viewingSlide !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setViewingSlide(null)}
+      >
+        <View style={styles.slideViewer}>
+          <Pressable
+            style={styles.slideClose}
+            onPress={() => setViewingSlide(null)}
+          >
+            <Ionicons name="close" size={24} color="#FFFFFF" />
+          </Pressable>
+          {viewingSlide && isSlideImage(viewingSlide.url) ? (
+            <Image
+              source={{ uri: viewingSlide.url }}
+              style={styles.slideFull}
+              resizeMode="contain"
+            />
+          ) : null}
+          {viewingSlide ? (
+            <Text style={styles.slideViewerTitle}>
+              {viewingSlide.title || "Slide"}
+            </Text>
+          ) : null}
+        </View>
       </Modal>
     </View>
   );
@@ -965,5 +1103,100 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: Colors.textMuted,
+  },
+  materialSection: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    gap: 16,
+  },
+  materialBlock: {
+    backgroundColor: Colors.background,
+    borderRadius: 16,
+    padding: 14,
+    gap: 8,
+  },
+  materialTitle: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13,
+    color: Colors.textMuted,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  docRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: Colors.softBackground,
+    borderRadius: 12,
+    padding: 11,
+  },
+  docIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: Colors.chipBackground,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  docTitle: {
+    flex: 1,
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 13,
+    lineHeight: 18,
+    color: Colors.textPrimary,
+  },
+  slideRow: {
+    gap: 10,
+    paddingBottom: 2,
+  },
+  slideCard: {
+    width: 150,
+    gap: 6,
+  },
+  slideThumb: {
+    width: 150,
+    height: 94,
+    borderRadius: 12,
+    backgroundColor: Colors.chipBackground,
+  },
+  slideThumbDoc: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  slideLabel: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 11.5,
+    lineHeight: 15,
+    color: Colors.textMuted,
+  },
+  slideViewer: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.95)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  slideClose: {
+    position: "absolute",
+    top: 50,
+    right: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  slideFull: {
+    width: "100%",
+    height: "80%",
+  },
+  slideViewerTitle: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 14,
+    color: "#FFFFFF",
+    marginTop: 14,
+    marginHorizontal: 24,
+    textAlign: "center",
   },
 });

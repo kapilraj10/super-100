@@ -4,6 +4,7 @@ import ErrorHandler from "../utils/ErrorHandler";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import LiveClassModel from "../models/liveclass.model";
 import { createJitsiMeeting } from "../services/jitsi.service";
+import { ownedCourseIds } from "../services/course.service";
 
 // admin — create a live class with a Jitsi Meet room
 export const createLiveClass = CatchAsyncError(
@@ -81,9 +82,11 @@ export const getAdminLiveClasses = CatchAsyncError(
   }
 );
 
-// public/authenticated — upcoming then recent classes for users
+// public/authenticated — upcoming then recent classes for users.
+// course-linked classes only appear for users who own the linked course
+// (admin always sees them); standalone classes are public for everyone.
 export const getLiveClasses = CatchAsyncError(
-  async (_req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
       const liveClasses = await LiveClassModel.find({
         status: { $ne: "cancelled" },
@@ -91,7 +94,17 @@ export const getLiveClasses = CatchAsyncError(
         .select("-createdBy")
         .sort({ scheduledAt: -1 })
         .limit(50);
-      res.status(200).json({ success: true, liveClasses });
+
+      const owned = ownedCourseIds(req.user);
+      const isAdmin = req.user?.role === "admin";
+
+      const visible = liveClasses.filter((lc: any) => {
+        if (!lc.courseId) return true;
+        if (isAdmin) return true;
+        return owned.has(String(lc.courseId));
+      });
+
+      res.status(200).json({ success: true, liveClasses: visible });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
     }
