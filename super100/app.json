@@ -8,15 +8,19 @@
     "scheme": "super100",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon.png"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.kapil.super100"
     },
     "android": {
+      "package": "com.kapil.super100",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/icon-adaptive.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.kapil_5.super100"
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -38,7 +42,9 @@
         {
           "photosPermission": "Allow Super100 to access your photos so you can attach a payment screenshot."
         }
-      ]
+      ],
+      "expo-image",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
