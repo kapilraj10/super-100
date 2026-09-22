@@ -1,13 +1,10 @@
 require("dotenv").config();
 import { randomUUID } from "crypto";
 import { Request, Response, NextFunction } from "express";
-import userModel, { IUser } from "../models/user.model";
+import userModel from "../models/user.model";
 import ErrorHandler from "../utils/ErrorHandler";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import jwt, { JwtPayload, Secret } from "jsonwebtoken";
-import ejs from "ejs";
-import path from "path";
-import sendMail from "../utils/sendMail";
 import {
   accessTokenOptions,
   refreshTokenOptions,
@@ -39,14 +36,19 @@ import {
   userHasActiveSession,
   userSessionKey,
 } from "../utils/session";
+import {
+  PendingRegistrationUser,
+  checkOtpAttemptLock,
+  clearOtpAttempts,
+  createActivationToken,
+  recordFailedOtpAttempt,
+  sendRestrictedActivationOtp,
+  verifyActivationToken,
+} from "../utils/auth.helper";
+
+export { createActivationToken };
 
 // register user
-interface IRegistrationBody {
-  name: string;
-  email: string;
-  password: string;
-  avatar?: string;
-}
 export const registrationUser = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -67,7 +69,6 @@ export const registrationUser = CatchAsyncError(
         "tempmail.com",
         "throwawaymail.com",
         "maildrop.cc",
-        "yopmail.com",
         "fakemailgenerator.com",
         "burnermail.io",
         "spamgourmet.com",
@@ -98,34 +99,19 @@ export const registrationUser = CatchAsyncError(
         return next(new ErrorHandler("Email already exists", 400));
       }
 
-      const user: IRegistrationBody = {
+      const user: PendingRegistrationUser = {
         name,
         email,
         password,
       };
 
-      const activationToken = createActivationToken(user);
-
-      const activationCode = activationToken.activationCode;
-
-      const data = { user: { name: user.name }, activationCode };
-      const html = await ejs.renderFile(
-        path.join(__dirname, "../mails/activation-mail.ejs"),
-        data
-      );
-
       try {
-        await sendMail({
-          email: user.email,
-          subject: "Activate your account",
-          template: "activation-mail.ejs",
-          data,
-        });
+        const activationToken = await sendRestrictedActivationOtp(user);
 
         res.status(201).json({
           success: true,
           message: `Please check your email: ${user.email} to activate your account!`,
-          activationToken: activationToken.token,
+          activationToken,
         });
       } catch (error: any) {
         return next(new ErrorHandler(error.message, 400));
@@ -135,28 +121,6 @@ export const registrationUser = CatchAsyncError(
     }
   }
 );
-
-interface IActivationToken {
-  token: string;
-  activationCode: string;
-}
-
-export const createActivationToken = (user: any): IActivationToken => {
-  const activationCode = Math.floor(1000 + Math.random() * 9000).toString();
-
-  const token = jwt.sign(
-    {
-      user,
-      activationCode,
-    },
-    process.env.ACTIVATION_SECRET as Secret,
-    {
-      expiresIn: "5m",
-    }
-  );
-
-  return { token, activationCode };
-};
 
 // activate user
 interface IActivationRequest {
@@ -170,13 +134,12 @@ export const activateUser = CatchAsyncError(
       const { activation_token, activation_code } =
         req.body as IActivationRequest;
 
-      const newUser: { user: IUser; activationCode: string } = jwt.verify(
-        activation_token,
-        process.env.ACTIVATION_SECRET as string
-      ) as { user: IUser; activationCode: string };
+      const newUser = verifyActivationToken(activation_token);
+
+      await checkOtpAttemptLock(newUser.user.email);
 
       if (newUser.activationCode !== activation_code) {
-        return next(new ErrorHandler("Invalid activation code", 400));
+        await recordFailedOtpAttempt(newUser.user.email);
       }
 
       const { name, email, password } = newUser.user;
@@ -192,8 +155,44 @@ export const activateUser = CatchAsyncError(
         password,
       });
 
+      await clearOtpAttempts(email);
+
       res.status(201).json({
         success: true,
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 400));
+    }
+  }
+);
+
+// resend the registration OTP without changing the pending user data
+export const resendActivationOtp = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { activation_token } = req.body as {
+        activation_token?: string;
+      };
+
+      if (!activation_token) {
+        return next(new ErrorHandler("Activation token is required", 400));
+      }
+
+      // An expired token may be refreshed, but its signature must still be valid.
+      const pendingUser = verifyActivationToken(activation_token, true);
+
+      const { user } = pendingUser;
+      const existUser = await userModel.findOne({ email: user.email });
+      if (existUser) {
+        return next(new ErrorHandler("Email already exist", 400));
+      }
+
+      const activationToken = await sendRestrictedActivationOtp(user);
+
+      res.status(200).json({
+        success: true,
+        message: `A new activation code was sent to ${user.email}.`,
+        activationToken,
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));

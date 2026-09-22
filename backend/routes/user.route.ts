@@ -9,6 +9,7 @@ import {
   logoutUser,
   refreshTokenUser,
   registrationUser,
+  resendActivationOtp,
   socialAuth,
   updatePassword,
   updateProfilePicture,
@@ -21,6 +22,8 @@ const userRouter = express.Router();
 userRouter.post("/registration", registrationUser);
 
 userRouter.post("/activate-user", activateUser);
+
+userRouter.post("/resend-activation-otp", resendActivationOtp);
 
 userRouter.post("/login",  loginUser);
 

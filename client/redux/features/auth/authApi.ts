@@ -12,6 +12,12 @@ type RegistrationData = {
   password: string;
 };
 
+type ResendActivationResponse = {
+  success: boolean;
+  message: string;
+  activationToken: string;
+};
+
 export const authApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     // endpoints here
@@ -44,6 +50,24 @@ export const authApi = apiSlice.injectEndpoints({
           activation_code,
         },
       }),
+    }),
+    resendActivationOtp: builder.mutation<
+      ResendActivationResponse,
+      { activation_token: string }
+    >({
+      query: ({ activation_token }) => ({
+        url: "resend-activation-otp",
+        method: "POST",
+        body: { activation_token },
+      }),
+      async onQueryStarted(arg, { queryFulfilled, dispatch }) {
+        try {
+          const result = await queryFulfilled;
+          dispatch(userRegistration({ token: result.data.activationToken }));
+        } catch (error) {
+          // handled by the verification component
+        }
+      },
     }),
     login: builder.mutation({
       query: ({ email, password }) => ({
@@ -136,6 +160,7 @@ export const authApi = apiSlice.injectEndpoints({
 export const {
   useRegisterMutation,
   useActivationMutation,
+  useResendActivationOtpMutation,
   useLoginMutation,
   useSocialAuthMutation,
   useLogOutMutation,

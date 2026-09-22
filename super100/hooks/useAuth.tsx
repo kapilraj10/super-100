@@ -13,6 +13,7 @@ import {
   loginUser,
   logoutUser,
   registerUser,
+  resendActivationOtp,
   type AuthUser,
 } from "@utils/api";
 import {
@@ -33,6 +34,9 @@ interface AuthContextValue {
     password: string
   ) => Promise<{ activationToken: string; message: string }>;
   confirmSignUp: (activationToken: string, otp: string) => Promise<void>;
+  resendSignUpOtp: (
+    activationToken: string,
+  ) => Promise<{ activationToken: string; message: string }>;
   signOut: () => Promise<void>;
 }
 
@@ -90,6 +94,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const resendSignUpOtp = useCallback(
+    (activationToken: string) => resendActivationOtp(activationToken),
+    [],
+  );
+
   const signOut = useCallback(async () => {
     await logoutUser();
     setUser(null);
@@ -103,6 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signIn,
       beginSignUp,
       confirmSignUp,
+      resendSignUpOtp,
       signOut,
     }),
     [
@@ -110,6 +120,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signIn,
       beginSignUp,
       confirmSignUp,
+      resendSignUpOtp,
       signOut,
       user,
     ],

@@ -1,4 +1,7 @@
-import { useActivationMutation } from "@/redux/features/auth/authApi";
+import {
+  useActivationMutation,
+  useResendActivationOtpMutation,
+} from "@/redux/features/auth/authApi";
 import React, { FC, useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useSelector } from "react-redux";
@@ -17,7 +20,18 @@ type VerifyNumber = {
 const Verification: FC<Props> = ({ setRoute }) => {
   const { token } = useSelector((state: any) => state.auth);
   const [activation, { isSuccess, error }] = useActivationMutation();
+  const [resendActivationOtp, { isLoading: isResending }] =
+    useResendActivationOtpMutation();
   const [invalidError, setInvalidError] = useState<boolean>(false);
+  const [cooldown, setCooldown] = useState(60);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldown((seconds) => Math.max(0, seconds - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldown]);
 
   useEffect(() => {
     if (isSuccess) {
@@ -54,6 +68,25 @@ const Verification: FC<Props> = ({ setRoute }) => {
       activation_token: token,
       activation_code: verificationNumber,
     });
+  };
+
+  const resendHandler = async () => {
+    if (!token || cooldown > 0 || isResending) return;
+
+    try {
+      const result = await resendActivationOtp({
+        activation_token: token,
+      }).unwrap();
+      setCooldown(60);
+      setVerifyNumber({ 0: "", 1: "", 2: "", 3: "" });
+      setInvalidError(false);
+      toast.success(result.message || "A new verification code was sent.");
+    } catch (resendError: any) {
+      toast.error(
+        resendError?.data?.message ||
+          "Unable to resend the verification code. Please try again.",
+      );
+    }
   };
 
   const handleInputChange = (index: number, value: string) => {
@@ -105,6 +138,21 @@ const Verification: FC<Props> = ({ setRoute }) => {
       >
         Verify Code
       </button>
+      <div className="mt-4 text-center text-sm font-Poppins text-surface-500 dark:text-surface-400">
+        Didn&apos;t receive the code?{" "}
+        <button
+          type="button"
+          onClick={resendHandler}
+          disabled={cooldown > 0 || isResending}
+          className="font-semibold text-brand-600 hover:text-brand-700 disabled:cursor-not-allowed disabled:text-surface-400"
+        >
+          {isResending
+            ? "Sending..."
+            : cooldown > 0
+              ? `Resend in ${cooldown}s`
+              : "Resend code"}
+        </button>
+      </div>
       <p className="mt-6 text-center text-sm text-surface-500 font-Poppins">
         Go back to{" "}
         <button
