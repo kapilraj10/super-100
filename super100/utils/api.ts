@@ -5,9 +5,7 @@ import {
   saveAuthSession,
 } from "@utils/storage";
 
-const BASE_URL =
-  (process.env.EXPO_PUBLIC_API_URL as string | undefined) ??
-  "https://apilms.kapilrajkc.com.np/api/v1";
+const BASE_URL = (process.env.EXPO_PUBLIC_API_URL as string | undefined) ?? "https://apilms.kapilrajkc.com.np/api/v1";
 
 export interface AuthUser {
   _id: string;
@@ -192,6 +190,22 @@ export async function activateAccount(payload: {
       activation_code: payload.otp.trim(),
     },
   });
+}
+
+export async function resendActivationOtp(
+  activationToken: string,
+): Promise<{ message: string; activationToken: string }> {
+  const data = await request("/resend-activation-otp", {
+    method: "POST",
+    body: { activation_token: activationToken },
+  });
+  if (!data.activationToken) {
+    throw new ApiError("Unable to resend the verification code.", 500);
+  }
+  return {
+    message: data.message ?? "A new verification code was sent.",
+    activationToken: data.activationToken,
+  };
 }
 
 // Login — direct email + password login (no OTP). Returns the signed-in user
