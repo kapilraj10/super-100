@@ -14,4 +14,13 @@ export const Colors = {
   border: "#DCE7F5",
   chipBackground: "#F4F8FF",
   dotInactive: "#C9D9EC",
+
+  // brand accent (logo red) + status colors
+  accent: "#E8262A",
+  success: "#1B7F4D",
+  successSoft: "#E6F6EE",
+  warning: "#F59E0B",
+  warningSoft: "#FFF4E0",
+  danger: "#E5484D",
+  dangerSoft: "#FDECEC",
 };

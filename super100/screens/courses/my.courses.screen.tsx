@@ -88,41 +88,71 @@ export default function MyCoursesScreen() {
             message="Browse our courses and enroll to start learning."
           />
         }
-        renderItem={({ item }) => (
-          <Pressable
-            style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-            onPress={() => router.push(`/(routes)/course-player/${item._id}`)}
-          >
-            <Image
-              source={{ uri: item.thumbnail?.url || PLACEHOLDER_IMAGE }}
-              style={styles.thumbnail}
-              resizeMode="cover"
-            />
-            <View style={styles.body}>
-              <Text style={styles.name} numberOfLines={2}>
-                {item.name}
-              </Text>
-              <View style={styles.progressRow}>
-                <View style={styles.progressTrack}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      { width: `${item.progress.percentage}%` },
-                    ]}
-                  />
+        renderItem={({ item }) => {
+          const done = item.progress.percentage === 100;
+          const openPlayer = () =>
+            router.push({
+              pathname: "/(routes)/course-player/[id]",
+              params: { id: item._id },
+            });
+          return (
+            <View style={styles.card}>
+              <Pressable
+                style={({ pressed }) => [styles.cardMain, pressed && styles.pressed]}
+                onPress={openPlayer}
+              >
+                <Image
+                  source={{ uri: item.thumbnail?.url || PLACEHOLDER_IMAGE }}
+                  style={styles.thumbnail}
+                  resizeMode="cover"
+                />
+                <View style={styles.body}>
+                  <Text style={styles.name} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  <View style={styles.progressRow}>
+                    <View style={styles.progressTrack}>
+                      <View
+                        style={[
+                          styles.progressFill,
+                          done && styles.progressFillDone,
+                          { width: `${item.progress.percentage}%` },
+                        ]}
+                      />
+                    </View>
+                    <Text style={styles.progressLabel}>
+                      {item.progress.percentage}%
+                    </Text>
+                  </View>
+                  <Text style={styles.lectures}>
+                    {item.progress.lecturesCompleted}/{item.lectureCount} lectures ·{" "}
+                    {done ? "Completed 🎉" : "In progress"}
+                  </Text>
                 </View>
-                <Text style={styles.progressLabel}>
-                  {item.progress.percentage}%
-                </Text>
+              </Pressable>
+              <View style={styles.actions}>
+                <Pressable style={[styles.actionBtn, styles.actionPrimary]} onPress={openPlayer}>
+                  <Ionicons name={done ? "refresh" : "play"} size={14} color="#FFFFFF" />
+                  <Text style={[styles.actionText, styles.actionTextPrimary]}>
+                    {done ? "Rewatch" : item.progress.lecturesCompleted > 0 ? "Continue" : "Start"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={styles.actionBtn}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(routes)/course-materials/[id]",
+                      params: { id: item._id, name: item.name },
+                    })
+                  }
+                >
+                  <Ionicons name="library-outline" size={14} color={Colors.primaryDark} />
+                  <Text style={styles.actionText}>Notes & Slides</Text>
+                </Pressable>
               </View>
-              <Text style={styles.lectures}>
-                {item.progress.lecturesCompleted}/{item.lectureCount} lectures ·{" "}
-                {item.progress.percentage === 100 ? "Completed" : "In progress"}
-              </Text>
             </View>
-            <Ionicons name="play" size={18} color={Colors.primary} />
-          </Pressable>
-        )}
+          );
+        }}
       />
     </View>
   );
@@ -134,12 +164,40 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.softBackground,
   },
   card: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
     backgroundColor: Colors.background,
     borderRadius: 16,
     padding: 10,
+    gap: 10,
+  },
+  cardMain: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  actionBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 11,
+    backgroundColor: Colors.chipBackground,
+  },
+  actionPrimary: {
+    backgroundColor: Colors.primary,
+  },
+  actionText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 12.5,
+    color: Colors.primaryDark,
+  },
+  actionTextPrimary: {
+    color: "#FFFFFF",
   },
   pressed: {
     opacity: 0.9,
@@ -177,6 +235,9 @@ const styles = StyleSheet.create({
     height: "100%",
     borderRadius: 3,
     backgroundColor: Colors.primary,
+  },
+  progressFillDone: {
+    backgroundColor: Colors.success,
   },
   progressLabel: {
     fontFamily: "Nunito_700Bold",

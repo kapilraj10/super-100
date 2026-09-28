@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -21,6 +21,21 @@ import {
   fetchDashboard,
   fetchMyCourses,
 } from "@utils/api";
+
+const QUICK_ACTIONS: Array<{
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  href: Href;
+  tint: string;
+  bg: string;
+}> = [
+  { label: "Courses", icon: "play-circle", href: "/(routes)/courses", tint: "#1A5FB4", bg: "#E7F0FC" },
+  { label: "My Courses", icon: "book", href: "/(routes)/my-courses", tint: "#0B63D0", bg: "#EAF4FF" },
+  { label: "Live", icon: "videocam", href: "/(routes)/live-classes", tint: "#D93025", bg: "#FDECEC" },
+  { label: "Quizzes", icon: "grid", href: "/(tabs)/quiz", tint: "#7C3AED", bg: "#F1EAFE" },
+  { label: "Progress", icon: "analytics", href: "/(routes)/progress", tint: "#1B7F4D", bg: "#E6F6EE" },
+  { label: "History", icon: "time", href: "/(routes)/history", tint: "#B45309", bg: "#FFF4E0" },
+];
 
 function StatCard({
   icon,
@@ -161,50 +176,42 @@ export default function DashboardScreen() {
           </LinearGradient>
         </Pressable>
 
+        {/* progress snapshot */}
+        <Pressable
+          style={styles.progressCard}
+          onPress={() => router.push("/(routes)/progress")}
+        >
+          <View style={styles.progressIcon}>
+            <Ionicons name="analytics" size={20} color={Colors.primaryDark} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.progressCardTitle}>My Progress</Text>
+            <Text style={styles.progressCardSub}>
+              Avg {stats.averagePercentage}% · Best {stats.bestPercentage}% · Weekly goal & achievements
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+        </Pressable>
+
         {/* quick actions */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Quick Start</Text>
         </View>
-        <View style={styles.quickRow}>
-          <Pressable
-            style={styles.quickCard}
-            onPress={() => router.push("/(routes)/courses")}
-          >
-            <Ionicons name="play-circle" size={22} color={Colors.primaryDark} />
-            <Text style={styles.quickLabel}>Courses</Text>
-          </Pressable>
-          <Pressable
-            style={styles.quickCard}
-            onPress={() => router.push("/(routes)/my-courses")}
-          >
-            <Ionicons name="book" size={22} color={Colors.primaryDark} />
-            <Text style={styles.quickLabel}>My Courses</Text>
-          </Pressable>
-        </View>
-        <View style={styles.quickRow}>
-          <Pressable
-            style={styles.quickCard}
-            onPress={() => router.push("/(routes)/live-classes")}
-          >
-            <Ionicons name="videocam" size={22} color={Colors.primaryDark} />
-            <Text style={styles.quickLabel}>Live</Text>
-          </Pressable>
-          <Pressable
-            style={styles.quickCard}
-            onPress={() => router.push("/(tabs)/quiz")}
-          >
-            <Ionicons name="grid" size={22} color={Colors.primaryDark} />
-            <Text style={styles.quickLabel}>Quizzes</Text>
-          </Pressable>
-        </View>
-        <View style={styles.quickRow}>
-          <Pressable
-            style={styles.quickCard}
-            onPress={() => router.push("/(routes)/history")}
-          >
-            <Ionicons name="time" size={22} color={Colors.primaryDark} />
-            <Text style={styles.quickLabel}>My History</Text>
-          </Pressable>
+        <View style={styles.quickGrid}>
+          {QUICK_ACTIONS.map((action) => (
+            <Pressable
+              key={action.label}
+              style={({ pressed }) => [styles.quickCard, pressed && { opacity: 0.85 }]}
+              onPress={() => router.push(action.href)}
+            >
+              <View style={[styles.quickIcon, { backgroundColor: action.bg }]}>
+                <Ionicons name={action.icon} size={20} color={action.tint} />
+              </View>
+              <Text style={styles.quickLabel} numberOfLines={1}>
+                {action.label}
+              </Text>
+            </Pressable>
+          ))}
         </View>
 
         {/* continue learning */}
@@ -508,15 +515,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.primaryDark,
   },
-  quickRow: {
+  quickGrid: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 10,
   },
   quickCard: {
-    flex: 1,
-    flexDirection: "row",
+    width: "31%",
+    flexGrow: 1,
     alignItems: "center",
-    justifyContent: "center",
     gap: 8,
     backgroundColor: Colors.background,
     borderRadius: 16,
@@ -524,10 +531,46 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
+  quickIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   quickLabel: {
     fontFamily: "Nunito_700Bold",
-    fontSize: 13.5,
+    fontSize: 12.5,
     color: Colors.textPrimary,
+  },
+  progressCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: Colors.background,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  progressIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: "#E6F6EE",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  progressCardTitle: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 15,
+    color: Colors.textPrimary,
+  },
+  progressCardSub: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 12,
+    color: Colors.textMuted,
+    marginTop: 2,
   },
   learnCard: {
     flexDirection: "row",

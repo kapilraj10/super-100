@@ -105,3 +105,59 @@ export async function resetOnboarding(): Promise<void> {
     KEYS.targetYear,
   ]);
 }
+
+// ---------------------------------------------------------------------------
+// Study materials the student has opened, per course (drives the "viewed"
+// badges and the materials progress bar)
+// ---------------------------------------------------------------------------
+
+const viewedMaterialsKey = (courseId: string) => `viewedMaterials:${courseId}`;
+
+export async function getViewedMaterials(courseId: string): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(viewedMaterialsKey(courseId));
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function markMaterialViewed(
+  courseId: string,
+  url: string,
+): Promise<string[]> {
+  const viewed = await getViewedMaterials(courseId);
+  if (viewed.includes(url)) return viewed;
+  const next = [...viewed, url];
+  try {
+    await AsyncStorage.setItem(viewedMaterialsKey(courseId), JSON.stringify(next));
+  } catch {
+    // non-fatal — the badge just won't persist
+  }
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Weekly study goal (hours) shown on the progress screen
+// ---------------------------------------------------------------------------
+
+const WEEKLY_GOAL_KEY = "weeklyGoalHours";
+export const DEFAULT_WEEKLY_GOAL_HOURS = 10;
+
+export async function getWeeklyGoalHours(): Promise<number> {
+  try {
+    const raw = await AsyncStorage.getItem(WEEKLY_GOAL_KEY);
+    const value = raw ? Number(raw) : NaN;
+    return Number.isFinite(value) && value > 0 ? value : DEFAULT_WEEKLY_GOAL_HOURS;
+  } catch {
+    return DEFAULT_WEEKLY_GOAL_HOURS;
+  }
+}
+
+export async function setWeeklyGoalHours(hours: number): Promise<void> {
+  try {
+    await AsyncStorage.setItem(WEEKLY_GOAL_KEY, String(hours));
+  } catch {
+    // non-fatal
+  }
+}
