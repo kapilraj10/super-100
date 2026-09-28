@@ -210,6 +210,21 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
 
+        {/* full progress tracker */}
+        <Pressable
+          style={styles.progressLink}
+          onPress={() => router.push("/(routes)/progress")}
+        >
+          <Ionicons name="analytics" size={20} color="#FFFFFF" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.progressLinkTitle}>View My Progress</Text>
+            <Text style={styles.progressLinkSub}>
+              Weekly goal, subject strengths & achievements
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+        </Pressable>
+
         {/* study analytics */}
         <StudyAnalytics />
 
@@ -335,6 +350,25 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  progressLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: Colors.primaryDark,
+    borderRadius: 16,
+    padding: 14,
+  },
+  progressLinkTitle: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 15,
+    color: "#FFFFFF",
+  },
+  progressLinkSub: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 12,
+    color: "rgba(255,255,255,0.8)",
+    marginTop: 2,
+  },
   screen: {
     flex: 1,
     backgroundColor: Colors.softBackground,

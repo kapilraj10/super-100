@@ -1,24 +1,18 @@
+import AuthShell, { FormBanner } from "@components/auth/auth.shell";
+import OtpInput from "@components/auth/otp.input";
 import TextField from "@components/auth/TextField";
 import PrimaryButton from "@components/onboarding/PrimaryButton";
 import { Colors } from "@constants/Colors";
+import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@hooks/useAuth";
-import React, { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import React, { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 6; // matches backend user schema
 const OTP_LENGTH = 4; // backend activation code is 4 digits
+const RESEND_COOLDOWN_SECONDS = 60;
 
 type Step = "form" | "otp";
 
@@ -30,10 +24,75 @@ interface FormErrors {
   otp?: string;
 }
 
+// 0..4 — length, mixed case, digits, symbols
+function passwordScore(password: string): number {
+  if (!password) return 0;
+  let score = password.length >= MIN_PASSWORD_LENGTH ? 1 : 0;
+  if (password.length >= 10) score += 1;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
+  if (/\d/.test(password) && /[^A-Za-z0-9]/.test(password)) score += 1;
+  else if (/\d/.test(password) || /[^A-Za-z0-9]/.test(password)) score += 0.5;
+  return Math.min(4, Math.floor(score));
+}
+
+const STRENGTH = [
+  { label: "Too short", color: Colors.danger },
+  { label: "Weak", color: Colors.danger },
+  { label: "Fair", color: Colors.warning },
+  { label: "Good", color: Colors.primary },
+  { label: "Strong", color: Colors.success },
+];
+
+function StepIndicator({ step }: { step: Step }) {
+  const steps: Array<{ key: Step; label: string }> = [
+    { key: "form", label: "Your details" },
+    { key: "otp", label: "Verify email" },
+  ];
+  const activeIndex = steps.findIndex((s) => s.key === step);
+  return (
+    <View style={styles.steps}>
+      {steps.map((s, index) => {
+        const done = index < activeIndex;
+        const active = index === activeIndex;
+        return (
+          <React.Fragment key={s.key}>
+            {index > 0 ? (
+              <View style={[styles.stepLine, index <= activeIndex && styles.stepLineDone]} />
+            ) : null}
+            <View style={styles.stepItem}>
+              <View
+                style={[
+                  styles.stepDot,
+                  (active || done) && styles.stepDotActive,
+                ]}
+              >
+                {done ? (
+                  <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+                ) : (
+                  <Text
+                    style={[styles.stepNum, active && styles.stepNumActive]}
+                  >
+                    {index + 1}
+                  </Text>
+                )}
+              </View>
+              <Text style={[styles.stepLabel, active && styles.stepLabelActive]}>
+                {s.label}
+              </Text>
+            </View>
+          </React.Fragment>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function RegisterScreen() {
   const { beginSignUp, confirmSignUp } = useAuth();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInput>(null);
 
   const [step, setStep] = useState<Step>("form");
   const [name, setName] = useState("");
@@ -46,9 +105,30 @@ export default function RegisterScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
+  const [verified, setVerified] = useState(false);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   const clearError = (key: keyof FormErrors) => {
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+
+  const strength = passwordScore(password);
+
+  const requestCode = async () => {
+    const result = await beginSignUp(
+      name.trim(),
+      email.trim().toLowerCase(),
+      password,
+    );
+    setActivationToken(result.activationToken);
+    setNotice(result.message);
+    setResendIn(RESEND_COOLDOWN_SECONDS);
   };
 
   const handleSubmitForm = async () => {
@@ -79,13 +159,8 @@ export default function RegisterScreen() {
 
     setSubmitting(true);
     try {
-      const result = await beginSignUp(
-        name.trim(),
-        email.trim().toLowerCase(),
-        password,
-      );
-      setActivationToken(result.activationToken);
-      setNotice(result.message);
+      await requestCode();
+      setOtp("");
       setStep("otp");
     } catch (error) {
       setFormError(
@@ -98,19 +173,39 @@ export default function RegisterScreen() {
     }
   };
 
-  const handleSubmitOtp = async () => {
+  const handleResend = async () => {
+    if (resendIn > 0 || submitting) return;
     setFormError(null);
-    if (!otp.trim()) {
-      setErrors((prev) => ({ ...prev, otp: "Verification code is required" }));
+    setSubmitting(true);
+    try {
+      await requestCode();
+      setOtp("");
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Could not resend the code.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmitOtp = async (code = otp) => {
+    setFormError(null);
+    if (code.length !== OTP_LENGTH) {
+      setErrors((prev) => ({
+        ...prev,
+        otp: `Enter the ${OTP_LENGTH}-digit code from your email`,
+      }));
       return;
     }
     if (submitting) return;
 
     setSubmitting(true);
     try {
-      await confirmSignUp(activationToken, otp);
+      await confirmSignUp(activationToken, code);
+      setVerified(true);
       // Account activated — send the student to login.
-      router.replace("/login");
+      setTimeout(() => router.replace("/login"), 1200);
     } catch (error) {
       setFormError(
         error instanceof Error
@@ -122,243 +217,317 @@ export default function RegisterScreen() {
     }
   };
 
-  return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 32 },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        bounces={false}
+  const footer =
+    step === "form" ? (
+      <>
+        <Text style={styles.footerText}>Already have an account?</Text>
+        <Link href="/login" asChild>
+          <Pressable hitSlop={8}>
+            <Text style={styles.footerLink}>Login</Text>
+          </Pressable>
+        </Link>
+      </>
+    ) : (
+      <Pressable
+        hitSlop={8}
+        onPress={() => {
+          setStep("form");
+          setFormError(null);
+          setNotice(null);
+        }}
+        style={styles.backRow}
       >
-        <View style={styles.header}>
-          <View style={styles.logoWrap}>
-            <LinearGradient
-              colors={[...Colors.gradient]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.logo}
-            >
-              <Text allowFontScaling={false} style={styles.logoEmoji}>
-                🎓
-              </Text>
-            </LinearGradient>
-          </View>
-          <Text style={styles.title}>
-            {step === "form" ? "Create Account" : "Verify Your Email"}
-          </Text>
-          <Text style={styles.subtitle}>
-            {step === "form"
-              ? "Start your journey to MBBS today"
-              : `Enter the ${OTP_LENGTH}-digit code sent to ${email.trim().toLowerCase()}`}
-          </Text>
-        </View>
+        <Ionicons name="arrow-back" size={15} color={Colors.primaryDark} />
+        <Text style={styles.footerLink}>Change email</Text>
+      </Pressable>
+    );
 
-        <View style={styles.form}>
-          {formError ? (
-            <View style={styles.errorBanner}>
-              <Text style={styles.bannerText}>{formError}</Text>
-            </View>
-          ) : null}
-          {notice && step === "otp" ? (
-            <View style={styles.noticeBanner}>
-              <Text style={styles.bannerText}>{notice}</Text>
-            </View>
-          ) : null}
+  return (
+    <AuthShell
+      title={step === "form" ? "Create your account" : "Verify your email"}
+      subtitle={
+        step === "form"
+          ? "Start your journey to MBBS today — it takes a minute."
+          : `We sent a ${OTP_LENGTH}-digit code to ${email.trim().toLowerCase()}`
+      }
+      top={<StepIndicator step={step} />}
+      footer={footer}
+    >
+      {formError ? <FormBanner tone="error" message={formError} /> : null}
+      {verified ? (
+        <FormBanner
+          tone="success"
+          message="Email verified! Taking you to login…"
+        />
+      ) : notice && step === "otp" ? (
+        <FormBanner tone="info" message={notice} />
+      ) : null}
 
-          {step === "form" ? (
-            <>
-              <TextField
-                label="Full Name"
-                placeholder="Enter your full name"
-                autoCapitalize="words"
-                autoComplete="name"
-                value={name}
-                onChangeText={(value) => {
-                  setName(value);
-                  clearError("name");
-                }}
-                error={errors.name}
-              />
-
-              <TextField
-                label="Email"
-                placeholder="you@example.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-                value={email}
-                onChangeText={(value) => {
-                  setEmail(value);
-                  clearError("email");
-                }}
-                error={errors.email}
-              />
-
-              <TextField
-                label="Password"
-                placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-                secureTextEntry
-                autoCapitalize="none"
-                value={password}
-                onChangeText={(value) => {
-                  setPassword(value);
-                  clearError("password");
-                }}
-                error={errors.password}
-              />
-
-              <TextField
-                label="Confirm Password"
-                placeholder="Re-enter your password"
-                secureTextEntry
-                autoCapitalize="none"
-                value={confirmPassword}
-                onChangeText={(value) => {
-                  setConfirmPassword(value);
-                  clearError("confirmPassword");
-                }}
-                error={errors.confirmPassword}
-              />
-            </>
-          ) : (
-            <TextField
-              label={`Verification Code (${OTP_LENGTH} digits)`}
-              placeholder={`${"•".repeat(OTP_LENGTH)}`}
-              keyboardType="number-pad"
-              maxLength={OTP_LENGTH}
-              autoCapitalize="none"
-              value={otp}
-              onChangeText={(value) => {
-                setOtp(value.replace(/[^0-9]/g, ""));
-                if (errors.otp)
-                  setErrors((prev) => ({ ...prev, otp: undefined }));
-              }}
-              error={errors.otp}
-            />
-          )}
-
-          <PrimaryButton
-            label={
-              step === "form" ? "Create Account" : "Verify & Create Account"
-            }
-            onPress={() =>
-              void (step === "form" ? handleSubmitForm() : handleSubmitOtp())
-            }
-            loading={submitting}
+      {step === "form" ? (
+        <>
+          <TextField
+            label="Full Name"
+            icon="person-outline"
+            placeholder="Enter your full name"
+            autoCapitalize="words"
+            autoComplete="name"
+            textContentType="name"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => emailRef.current?.focus()}
+            value={name}
+            onChangeText={(value) => {
+              setName(value);
+              clearError("name");
+            }}
+            error={errors.name}
           />
-        </View>
 
-        {step === "form" ? (
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Already have an account?</Text>
-            <Link href="/login" asChild>
-              <Pressable hitSlop={8}>
-                <Text style={styles.footerLink}>Login</Text>
-              </Pressable>
-            </Link>
+          <TextField
+            ref={emailRef}
+            label="Email"
+            icon="mail-outline"
+            placeholder="you@example.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            value={email}
+            onChangeText={(value) => {
+              setEmail(value);
+              clearError("email");
+            }}
+            error={errors.email}
+          />
+
+          <View style={styles.passwordGroup}>
+            <TextField
+              ref={passwordRef}
+              label="Password"
+              icon="lock-closed-outline"
+              placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+              secureTextEntry
+              autoCapitalize="none"
+              autoComplete="new-password"
+              textContentType="newPassword"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => confirmRef.current?.focus()}
+              value={password}
+              onChangeText={(value) => {
+                setPassword(value);
+                clearError("password");
+              }}
+              error={errors.password}
+            />
+            {password ? (
+              <View style={styles.strengthRow}>
+                <View style={styles.strengthBars}>
+                  {[1, 2, 3, 4].map((level) => (
+                    <View
+                      key={level}
+                      style={[
+                        styles.strengthBar,
+                        strength >= level && {
+                          backgroundColor: STRENGTH[strength].color,
+                        },
+                      ]}
+                    />
+                  ))}
+                </View>
+                <Text
+                  style={[
+                    styles.strengthLabel,
+                    { color: STRENGTH[strength].color },
+                  ]}
+                >
+                  {STRENGTH[strength].label}
+                </Text>
+              </View>
+            ) : null}
           </View>
-        ) : (
-          <View style={styles.footer}>
-            <Link href="/login" asChild>
-              <Pressable hitSlop={8}>
-                <Text style={styles.footerLink}>Back to Login</Text>
-              </Pressable>
-            </Link>
+
+          <TextField
+            ref={confirmRef}
+            label="Confirm Password"
+            icon="shield-checkmark-outline"
+            placeholder="Re-enter your password"
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="go"
+            onSubmitEditing={() => void handleSubmitForm()}
+            value={confirmPassword}
+            onChangeText={(value) => {
+              setConfirmPassword(value);
+              clearError("confirmPassword");
+            }}
+            error={errors.confirmPassword}
+          />
+        </>
+      ) : (
+        <>
+          <OtpInput
+            length={OTP_LENGTH}
+            value={otp}
+            onChange={(value) => {
+              setOtp(value);
+              clearError("otp");
+            }}
+            onComplete={(value) => void handleSubmitOtp(value)}
+            error={errors.otp}
+          />
+          <View style={styles.resendRow}>
+            <Text style={styles.footerText}>Didn’t get the code?</Text>
+            <Pressable
+              hitSlop={8}
+              disabled={resendIn > 0 || submitting}
+              onPress={() => void handleResend()}
+            >
+              <Text
+                style={[
+                  styles.footerLink,
+                  (resendIn > 0 || submitting) && styles.linkDisabled,
+                ]}
+              >
+                {resendIn > 0 ? `Resend in ${resendIn}s` : "Resend code"}
+              </Text>
+            </Pressable>
           </View>
-        )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </>
+      )}
+
+      <PrimaryButton
+        label={step === "form" ? "Continue" : "Verify & Create Account"}
+        onPress={() =>
+          void (step === "form" ? handleSubmitForm() : handleSubmitOtp())
+        }
+        loading={submitting}
+        disabled={verified}
+      />
+
+      {step === "form" ? (
+        <Text style={styles.terms}>
+          By continuing you agree to Super 100’s terms of use and privacy
+          policy.
+        </Text>
+      ) : null}
+    </AuthShell>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  content: {
-    flexGrow: 1,
-    backgroundColor: Colors.background,
-    paddingHorizontal: 24,
+  steps: {
+    flexDirection: "row",
+    alignItems: "center",
     justifyContent: "center",
-    gap: 30,
+    paddingHorizontal: 12,
   },
-  header: {
+  stepItem: {
+    alignItems: "center",
+    gap: 5,
+    width: 92,
+  },
+  stepDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: Colors.background,
+    borderWidth: 1.5,
+    borderColor: Colors.dotInactive,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepDotActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  stepNum: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 12,
+    color: Colors.textMuted,
+  },
+  stepNumActive: {
+    color: "#FFFFFF",
+  },
+  stepLabel: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 11.5,
+    color: Colors.textMuted,
+  },
+  stepLabelActive: {
+    fontFamily: "Nunito_700Bold",
+    color: Colors.primaryDeep,
+  },
+  stepLine: {
+    flex: 1,
+    maxWidth: 60,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: Colors.dotInactive,
+    marginBottom: 18,
+  },
+  stepLineDone: {
+    backgroundColor: Colors.primary,
+  },
+  passwordGroup: {
+    gap: 8,
+  },
+  strengthRow: {
+    flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
-  logoWrap: {
-    marginBottom: 4,
+  strengthBars: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 5,
   },
-  logo: {
-    width: 76,
-    height: 76,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: Colors.primary,
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 5,
+  strengthBar: {
+    flex: 1,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: Colors.border,
   },
-  logoEmoji: {
-    fontSize: 36,
+  strengthLabel: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 12,
+    minWidth: 60,
+    textAlign: "right",
   },
-  title: {
-    fontFamily: "Raleway_700Bold",
-    fontSize: 28,
-    color: Colors.textPrimary,
-  },
-  subtitle: {
-    fontFamily: "Nunito_400Regular",
-    fontSize: 15,
-    color: Colors.textMuted,
-    textAlign: "center",
-  },
-  form: {
-    gap: 16,
-  },
-  errorBanner: {
-    backgroundColor: "#FDECEC",
-    borderColor: "#F5B7B9",
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  noticeBanner: {
-    backgroundColor: "#EAF4FF",
-    borderColor: "#BFDDFB",
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  bannerText: {
-    fontFamily: "Nunito_400Regular",
-    fontSize: 13.5,
-    color: Colors.textPrimary,
-  },
-  footer: {
+  resendRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
   },
+  backRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  terms: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: Colors.textMuted,
+    textAlign: "center",
+  },
   footerText: {
     fontFamily: "Nunito_400Regular",
-    fontSize: 14.5,
+    fontSize: 14,
     color: Colors.textMuted,
   },
   footerLink: {
     fontFamily: "Nunito_700Bold",
-    fontSize: 14.5,
+    fontSize: 14,
     color: Colors.primaryDark,
+  },
+  linkDisabled: {
+    color: Colors.textMuted,
   },
 });

@@ -9,8 +9,6 @@ import React, {
   useState,
 } from "react";
 import {
-  Image,
-  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -82,12 +80,6 @@ function formatMinutes(totalSeconds: number): string {
   return `${mins} min`;
 }
 
-// a slide that points to an image can be thumbnailed and viewed in-app; pdfs
-// and other documents are opened in the system browser instead
-function isSlideImage(url: string): boolean {
-  return /\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(url);
-}
-
 // the wizard's "Untitled Section" placeholders should not reach students —
 // present them as numbered sections instead of the raw placeholder
 const UNTITLED_SECTION_RE = /^Untitled Section( \d+)?$/;
@@ -118,9 +110,6 @@ export default function CoursePlayerScreen() {
   const [adaptiveTracks, setAdaptiveTracks] = useState<VideoTrack[]>([]);
   const [slides, setSlides] = useState<CourseMaterial[]>([]);
   const [notes, setNotes] = useState<CourseMaterial[]>([]);
-  const [viewingSlide, setViewingSlide] = useState<CourseMaterial | null>(
-    null,
-  );
 
   // refs mirroring state for use inside player listeners without re-subscribing
   const activeRef = useRef<{ id: string | null; completed: boolean }>({
@@ -462,6 +451,23 @@ export default function CoursePlayerScreen() {
         title="Now Learning"
         subtitle={progress ? `${progress.percentage}% complete` : "Course"}
         onBack={() => router.back()}
+        right={
+          notes.length > 0 || slides.length > 0 ? (
+            <Pressable
+              style={styles.headerBtn}
+              hitSlop={6}
+              accessibilityLabel="Notes and slides"
+              onPress={() =>
+                router.push({
+                  pathname: "/(routes)/course-materials/[id]",
+                  params: { id: courseId! },
+                })
+              }
+            >
+              <Ionicons name="library-outline" size={19} color={Colors.primaryDark} />
+            </Pressable>
+          ) : undefined
+        }
       />
 
       <ScrollView
@@ -616,80 +622,52 @@ export default function CoursePlayerScreen() {
           ))}
         </View>
 
-        {(notes.length > 0 || slides.length > 0) ? (
+        {notes.length > 0 || slides.length > 0 ? (
           <View style={styles.materialSection}>
-            {notes.length > 0 ? (
-              <View style={styles.materialBlock}>
-                <Text style={styles.materialTitle}>Course notes</Text>
-                {notes.map((note, index) => (
+            <View style={styles.materialBlock}>
+              <View style={styles.materialHead}>
+                <Text style={styles.materialTitle}>Study materials</Text>
+                <Pressable
+                  hitSlop={6}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(routes)/course-materials/[id]",
+                      params: { id: courseId! },
+                    })
+                  }
+                >
+                  <Text style={styles.materialAction}>Open all</Text>
+                </Pressable>
+              </View>
+              <View style={styles.materialTiles}>
+                {([
+                  { tab: "notes", label: "Notes", icon: "document-text", count: notes.length, tint: "#D93025", bg: "#FDECEC" },
+                  { tab: "slides", label: "Slides", icon: "easel", count: slides.length, tint: "#7C3AED", bg: "#F1EAFE" },
+                ] as const).map((tile) => (
                   <Pressable
-                    key={index}
-                    style={styles.docRow}
+                    key={tile.tab}
+                    style={styles.materialTile}
                     onPress={() =>
-                      void Linking.openURL(note.url).catch(() => undefined)
+                      router.push({
+                        pathname: "/(routes)/course-materials/[id]",
+                        params: { id: courseId!, tab: tile.tab },
+                      })
                     }
                   >
-                    <View style={styles.docIcon}>
-                      <Ionicons
-                        name="document-text"
-                        size={16}
-                        color={Colors.primaryDark}
-                      />
+                    <View style={[styles.materialTileIcon, { backgroundColor: tile.bg }]}>
+                      <Ionicons name={tile.icon} size={20} color={tile.tint} />
                     </View>
-                    <Text style={styles.docTitle} numberOfLines={2}>
-                      {note.title || `Note ${index + 1}`}
-                    </Text>
-                    <Ionicons
-                      name="open-outline"
-                      size={16}
-                      color={Colors.textMuted}
-                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.materialTileLabel}>{tile.label}</Text>
+                      <Text style={styles.materialTileCount}>
+                        {tile.count} {tile.count === 1 ? "file" : "files"}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
                   </Pressable>
                 ))}
               </View>
-            ) : null}
-
-            {slides.length > 0 ? (
-              <View style={styles.materialBlock}>
-                <Text style={styles.materialTitle}>Slides</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.slideRow}
-                >
-                  {slides.map((slide, index) => (
-                    <Pressable
-                      key={index}
-                      style={styles.slideCard}
-                      onPress={() => {
-                        if (isSlideImage(slide.url)) setViewingSlide(slide);
-                        else
-                          void Linking.openURL(slide.url).catch(() => undefined);
-                      }}
-                    >
-                      {isSlideImage(slide.url) ? (
-                        <Image
-                          source={{ uri: slide.url }}
-                          style={styles.slideThumb}
-                          resizeMode="cover"
-                        />
-                      ) : (
-                        <View style={[styles.slideThumb, styles.slideThumbDoc]}>
-                          <Ionicons
-                            name="document-text"
-                            size={22}
-                            color={Colors.primaryDark}
-                          />
-                        </View>
-                      )}
-                      <Text style={styles.slideLabel} numberOfLines={2}>
-                        {slide.title || `Slide ${index + 1}`}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
-            ) : null}
+            </View>
           </View>
         ) : null}
       </ScrollView>
@@ -794,34 +772,6 @@ export default function CoursePlayerScreen() {
         </Pressable>
       </Modal>
 
-      {/* full-screen slide viewer */}
-      <Modal
-        visible={viewingSlide !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setViewingSlide(null)}
-      >
-        <View style={styles.slideViewer}>
-          <Pressable
-            style={styles.slideClose}
-            onPress={() => setViewingSlide(null)}
-          >
-            <Ionicons name="close" size={24} color="#FFFFFF" />
-          </Pressable>
-          {viewingSlide && isSlideImage(viewingSlide.url) ? (
-            <Image
-              source={{ uri: viewingSlide.url }}
-              style={styles.slideFull}
-              resizeMode="contain"
-            />
-          ) : null}
-          {viewingSlide ? (
-            <Text style={styles.slideViewerTitle}>
-              {viewingSlide.title || "Slide"}
-            </Text>
-          ) : null}
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -1123,80 +1073,52 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     marginBottom: 2,
   },
-  docRow: {
+  headerBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: Colors.chipBackground,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  materialHead: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    backgroundColor: Colors.softBackground,
-    borderRadius: 12,
-    padding: 11,
+    justifyContent: "space-between",
   },
-  docIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: Colors.chipBackground,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  docTitle: {
-    flex: 1,
-    fontFamily: "Nunito_600SemiBold",
+  materialAction: {
+    fontFamily: "Nunito_700Bold",
     fontSize: 13,
-    lineHeight: 18,
-    color: Colors.textPrimary,
+    color: Colors.primaryDark,
   },
-  slideRow: {
+  materialTiles: {
+    flexDirection: "row",
     gap: 10,
-    paddingBottom: 2,
   },
-  slideCard: {
-    width: 150,
-    gap: 6,
-  },
-  slideThumb: {
-    width: 150,
-    height: 94,
-    borderRadius: 12,
-    backgroundColor: Colors.chipBackground,
-  },
-  slideThumbDoc: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  slideLabel: {
-    fontFamily: "Nunito_600SemiBold",
-    fontSize: 11.5,
-    lineHeight: 15,
-    color: Colors.textMuted,
-  },
-  slideViewer: {
+  materialTile: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.95)",
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 9,
+    backgroundColor: Colors.softBackground,
+    borderRadius: 14,
+    padding: 10,
   },
-  slideClose: {
-    position: "absolute",
-    top: 50,
-    right: 18,
+  materialTileIcon: {
     width: 38,
     height: 38,
-    borderRadius: 19,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
   },
-  slideFull: {
-    width: "100%",
-    height: "80%",
-  },
-  slideViewerTitle: {
+  materialTileLabel: {
     fontFamily: "Nunito_700Bold",
-    fontSize: 14,
-    color: "#FFFFFF",
-    marginTop: 14,
-    marginHorizontal: 24,
-    textAlign: "center",
+    fontSize: 13.5,
+    color: Colors.textPrimary,
+  },
+  materialTileCount: {
+    fontFamily: "Nunito_400Regular",
+    fontSize: 11.5,
+    color: Colors.textMuted,
   },
 });

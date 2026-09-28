@@ -1,4 +1,5 @@
 import { Colors } from "@constants/Colors";
+import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
   Pressable,
@@ -13,17 +14,27 @@ interface TextFieldProps extends TextInputProps {
   label: string;
   error?: string | null;
   secureTextEntry?: boolean;
+  icon?: keyof typeof Ionicons.glyphMap;
+  ref?: React.Ref<TextInput>;
 }
 
 export default function TextField({
   label,
   error,
   secureTextEntry = false,
+  icon,
+  ref,
   style,
   ...inputProps
 }: TextFieldProps) {
   const [hidden, setHidden] = useState(secureTextEntry);
   const [focused, setFocused] = useState(false);
+
+  const iconColor = error
+    ? Colors.danger
+    : focused
+      ? Colors.primary
+      : "#8FA3BA";
 
   return (
     <View style={styles.group}>
@@ -35,8 +46,12 @@ export default function TextField({
           error ? styles.inputWrapError : null,
         ]}
       >
+        {icon ? (
+          <Ionicons name={icon} size={19} color={iconColor} style={styles.icon} />
+        ) : null}
         <TextInput
           {...inputProps}
+          ref={ref}
           style={[styles.input, style]}
           secureTextEntry={secureTextEntry ? hidden : false}
           onFocus={(event) => {
@@ -56,13 +71,21 @@ export default function TextField({
             accessibilityRole="button"
             accessibilityLabel={hidden ? "Show password" : "Hide password"}
           >
-            <Text allowFontScaling={false} style={styles.toggle}>
-              {hidden ? "👁" : "🙈"}
-            </Text>
+            <Ionicons
+              name={hidden ? "eye-outline" : "eye-off-outline"}
+              size={20}
+              color={Colors.textMuted}
+              style={styles.toggle}
+            />
           </Pressable>
         ) : null}
       </View>
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {error ? (
+        <View style={styles.errorRow}>
+          <Ionicons name="alert-circle" size={13} color={Colors.danger} />
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -73,7 +96,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: "Nunito_700Bold",
-    fontSize: 14,
+    fontSize: 13.5,
     color: Colors.textPrimary,
   },
   inputWrap: {
@@ -83,7 +106,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     borderRadius: 16,
     backgroundColor: Colors.chipBackground,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     minHeight: 54,
   },
   inputWrapFocused: {
@@ -91,7 +114,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   inputWrapError: {
-    borderColor: "#E5484D",
+    borderColor: Colors.danger,
+  },
+  icon: {
+    marginRight: 10,
   },
   input: {
     flex: 1,
@@ -101,12 +127,16 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   toggle: {
-    fontSize: 18,
     paddingLeft: 10,
+  },
+  errorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
   },
   errorText: {
     fontFamily: "Nunito_400Regular",
     fontSize: 12.5,
-    color: "#E5484D",
+    color: Colors.danger,
   },
 });
