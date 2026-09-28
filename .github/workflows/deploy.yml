@@ -45,18 +45,28 @@ jobs:
     steps:
       - name: Deploy to VPS
         uses: appleboy/ssh-action@v1.2.2
+        env:
+          # GHCR packages are private — the VPS must authenticate to pull them.
+          # GITHUB_TOKEN stays valid for the whole job, long enough for the pull.
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          envs: GHCR_USER,GHCR_TOKEN
 
           script: |
             set -e
 
             cd ~/apps/Elearning
 
+            echo "Logging in to GHCR..."
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
             echo "Pulling latest Docker images..."
             docker compose pull
+            docker logout ghcr.io
 
             echo "Restarting containers..."
             docker compose up -d --force-recreate
