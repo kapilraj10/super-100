@@ -34,12 +34,6 @@ const allowedOrigins = [
     : []),
 ];
 
-// body parser
-app.use(express.json({ limit: "50mb" }));
-
-// cookie parser
-app.use(cookieParser());
-
 // cors => cross origin resource sharing
 // origin: process.env.ORIGIN,
 app.use(
@@ -58,6 +52,14 @@ app.use(
   }),
 );
 // app.use(cors({ origin: process.env.ORIGIN, credentials: true, }))
+
+// body parser — registered after cors so errors it raises (e.g. 413 payload
+// too large) still carry CORS headers and reach the browser readably.
+// course slides/notes arrive as base64 data-URLs, so this needs headroom.
+app.use(express.json({ limit: "150mb" }));
+
+// cookie parser
+app.use(cookieParser());
 app.get("/", (_req, res) => {
   res.status(200).json({
     success: true,
