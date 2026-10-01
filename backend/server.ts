@@ -1,4 +1,3 @@
-import { v2 as cloudinary } from "cloudinary";
 import http from "http";
 import connectDB from "./utils/db";
 import { initSocketServer } from "./socketServer";
@@ -41,14 +40,6 @@ if (cluster.isPrimary) {
 
     // Wrap server initialization in try-catch
     try {
-        // cloudinary config
-        console.log("Configuring Cloudinary with cloud_name:", process.env.CLOUD_NAME?.trim(), "key length:", process.env.CLOUD_API_KEY ? process.env.CLOUD_API_KEY.trim().length : 0, "secret length:", process.env.CLOUD_SECRET_KEY ? process.env.CLOUD_SECRET_KEY.trim().length : 0);
-        cloudinary.config({
-            cloud_name: process.env.CLOUD_NAME?.trim(),
-            api_key: process.env.CLOUD_API_KEY?.trim(),
-            api_secret: process.env.CLOUD_SECRET_KEY?.trim(),
-        });
-
         initSocketServer(server);
 
         // Add error handler for the server

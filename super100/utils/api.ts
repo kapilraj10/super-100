@@ -967,9 +967,13 @@ const isCloudinaryVideoUrl = (value: string): boolean =>
   /^https?:\/\/res\.cloudinary\.com\//i.test(value) &&
   value.includes("/video/upload/");
 
+// videos uploaded through the drive media API
+const isDriveVideoUrl = (value: string): boolean =>
+  /^https?:\/\/drive-api\.kapilrajkc\.com\.np\/files\/videos\//i.test(value);
+
 const isDirectMediaUrl = (value: string): boolean =>
   /^https?:\/\//i.test(value) &&
-  (isCloudinaryVideoUrl(value) || /\.(mp4|m3u8|webm)(\?|#|$)/i.test(value));
+  (isCloudinaryVideoUrl(value) || isDriveVideoUrl(value) || /\.(mp4|m3u8|webm)(\?|#|$)/i.test(value));
 
 const isYouTubeUrl = (value: string): boolean =>
   /youtu\.?be/i.test(value);

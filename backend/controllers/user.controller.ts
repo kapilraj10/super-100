@@ -16,7 +16,7 @@ import {
   getUserById,
   updateUserRoleService,
 } from "../services/user.service";
-import cloudinary from "cloudinary";
+import { uploadMedia, deleteMedia } from "../utils/media";
 import AttemptModel from "../models/attempt.model";
 import ConversationModel from "../models/conversation.Model";
 import CourseProgressModel from "../models/progress.model";
@@ -648,21 +648,15 @@ export const updateProfilePicture = CatchAsyncError(
         // if user have one avatar then call this if
         if (user?.avatar?.public_id) {
           // first delete the old image
-          await cloudinary.v2.uploader.destroy(user?.avatar?.public_id);
+          await deleteMedia(user?.avatar?.public_id);
 
-          const myCloud = await cloudinary.v2.uploader.upload(avatar, {
-            folder: "avatars",
-            width: 150,
-          });
+          const myCloud = await uploadMedia(avatar, { folder: "avatars" });
           user.avatar = {
             public_id: myCloud.public_id,
             url: myCloud.secure_url,
           };
         } else {
-          const myCloud = await cloudinary.v2.uploader.upload(avatar, {
-            folder: "avatars",
-            width: 150,
-          });
+          const myCloud = await uploadMedia(avatar, { folder: "avatars" });
           user.avatar = {
             public_id: myCloud.public_id,
             url: myCloud.secure_url,
@@ -786,9 +780,9 @@ export const deleteMyAccount = CatchAsyncError(
       // Delete avatar from cloud storage if present
       if (user.avatar?.public_id) {
         try {
-          await cloudinary.v2.uploader.destroy(user.avatar.public_id);
+          await deleteMedia(user.avatar.public_id);
         } catch (error) {
-          // Ignore cloudinary cleanup failures; profile data is still removed
+          // Ignore media cleanup failures; profile data is still removed
         }
       }
 

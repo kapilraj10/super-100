@@ -27,7 +27,7 @@ import Avatar from "../ui/Avatar";
 const ENDPOINT = process.env.NEXT_PUBLIC_SOCKET_SERVER_URI || "";
 
 const DEFAULT_AVATAR =
-  "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png";
+  "/assests/avatar.png";
 
 type Props = {
   data: any;
