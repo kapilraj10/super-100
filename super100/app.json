@@ -15,7 +15,7 @@
 
     "android": {
       "package": "com.kapil.super100",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/icon-adaptive.png"

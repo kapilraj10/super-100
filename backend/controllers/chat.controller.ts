@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import cloudinary from "cloudinary";
+import { uploadMedia } from "../utils/media";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import ConversationModel from "../models/conversation.Model";
@@ -7,14 +7,12 @@ import MessageModel from "../models/message.Model";
 import userModel from "../models/user.model";
 import { getIO } from "../socketServer";
 
-// upload a base64 image to cloudinary (reuses the pattern from payment.controller)
+// upload a base64 image to media storage (reuses the pattern from payment.controller)
 async function uploadChatImage(image: string): Promise<{
   public_id: string;
   url: string;
 }> {
-  const myCloud = await cloudinary.v2.uploader.upload(image, {
-    folder: "chat",
-  });
+  const myCloud = await uploadMedia(image, { folder: "chat" });
   return { public_id: myCloud.public_id, url: myCloud.secure_url };
 }
 

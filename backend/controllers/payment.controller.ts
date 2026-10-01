@@ -1,6 +1,6 @@
 require("dotenv").config();
 import { NextFunction, Request, Response } from "express";
-import cloudinary from "cloudinary";
+import { uploadMedia, deleteMedia } from "../utils/media";
 import mongoose from "mongoose";
 import ErrorHandler from "../utils/ErrorHandler";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
@@ -16,7 +16,7 @@ import { redis } from "../utils/redis";
 const isValidId = (id: string) => mongoose.Types.ObjectId.isValid(id);
 
 // mobile clients may send a double-prefixed or unprefixed base64 payload —
-// normalize to a single, valid data URL so cloudinary never sees garbage
+// normalize to a single, valid data URL so the media API never sees garbage
 function normalizeProofImage(input: string): string {
   const matches = input.match(/base64,([A-Za-z0-9+/=]+)/g);
   if (matches && matches.length > 0) {
@@ -29,7 +29,7 @@ function normalizeProofImage(input: string): string {
 }
 
 async function uploadImage(image: string, folder: string) {
-  const result = await cloudinary.v2.uploader.upload(normalizeProofImage(image), { folder });
+  const result = await uploadMedia(normalizeProofImage(image), { folder });
   return { public_id: result.public_id, url: result.secure_url };
 }
 
@@ -116,7 +116,7 @@ export const updatePaymentMethod = CatchAsyncError(
       if (qrImage) {
         // replace the stored QR image
         if (method.qrImage?.public_id) {
-          await cloudinary.v2.uploader.destroy(method.qrImage.public_id);
+          await deleteMedia(method.qrImage.public_id);
         }
         method.qrImage = await uploadImage(qrImage, "payment-qr");
       }
@@ -137,7 +137,7 @@ export const deletePaymentMethod = CatchAsyncError(
         return next(new ErrorHandler("Payment method not found", 404));
       }
       if (method.qrImage?.public_id) {
-        await cloudinary.v2.uploader.destroy(method.qrImage.public_id);
+        await deleteMedia(method.qrImage.public_id);
       }
       await method.deleteOne();
       res
@@ -346,8 +346,7 @@ export const submitPayment = CatchAsyncError(
           new ErrorHandler("This transaction code has already been submitted", 409)
         );
       }
-      // cloudinary rejects with a plain { error: { message } } object,
-      // not an Error instance — surface its nested message
+      // surface the nested message if the upload rejected with a plain object
       const message: string =
         error?.message ?? error?.error?.message ?? "Payment proof upload failed";
       return next(new ErrorHandler(message, 500));

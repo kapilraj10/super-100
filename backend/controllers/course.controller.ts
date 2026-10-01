@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
-import cloudinary from "cloudinary";
+import { uploadMedia, deleteMedia } from "../utils/media";
 import { createCourse, getAllCoursesService, canAccessCourse, syncCourseResources } from "../services/course.service";
 import CourseModel, { IComment } from "../models/course.model";
 import LiveClassModel from "../models/liveclass.model";
@@ -44,9 +44,7 @@ export const uploadCourse = CatchAsyncError(
       const data = req.body;
       const thumbnail = data.thumbnail;
       if (thumbnail) {
-        const myCloud = await cloudinary.v2.uploader.upload(thumbnail, {
-          folder: "courses",
-        });
+        const myCloud = await uploadMedia(thumbnail, { folder: "courses" });
 
         data.thumbnail = {
           public_id: myCloud.public_id,
@@ -55,7 +53,7 @@ export const uploadCourse = CatchAsyncError(
       }
 
       // slides/notes arrive as base64 data-URLs from the admin — move each new
-      // upload to Cloudinary and store { title, public_id, url }
+      // upload to media storage and store { title, public_id, url }
       if (Array.isArray(data.slides)) {
         data.slides = await Promise.all(data.slides.map(uploadMaterial));
       }
@@ -65,7 +63,7 @@ export const uploadCourse = CatchAsyncError(
 
       createCourse(data, res, next);
     } catch (error: any) {
-      console.error("Cloudinary Upload Error Details:", error);
+      console.error("Media Upload Error Details:", error);
       return next(new ErrorHandler(error.message, 500));
     }
   }
@@ -73,13 +71,11 @@ export const uploadCourse = CatchAsyncError(
 
 // upload a single course material item (slide/note). already-hosted https urls
 // are kept as-is (with their public_id); base64 data-URLs are uploaded to
-// Cloudinary and replaced with their hosted url + public_id.
+// media storage and replaced with their hosted url + public_id.
 const uploadMaterial = async (item: any) => {
   const url = item?.url as string | undefined;
   if (url && typeof url === "string" && url.startsWith("data:")) {
-    const myCloud = await cloudinary.v2.uploader.upload(url, {
-      folder: "courses",
-    });
+    const myCloud = await uploadMedia(url, { folder: "courses" });
     return {
       title: item?.title ?? "",
       public_id: myCloud.public_id,
@@ -93,7 +89,7 @@ const uploadMaterial = async (item: any) => {
   };
 };
 
-// destroy cloudinary assets that were removed from a course via edit
+// delete media assets that were removed from a course via edit
 const destroyRemovedMaterials = async (
   oldList: any[] | undefined,
   newList: any[] | undefined
@@ -109,7 +105,7 @@ const destroyRemovedMaterials = async (
           typeof x.public_id === "string" && !keep.has(x.public_id)
       )
       .map((x: any) =>
-        cloudinary.v2.uploader.destroy(x.public_id).catch(() => undefined)
+        deleteMedia(x.public_id)
       )
   );
 };
@@ -127,11 +123,9 @@ export const editCourse = CatchAsyncError(
       const courseData = await CourseModel.findById(courseId) as any;
 
       if (thumbnail && !thumbnail.startsWith("https")) {
-        await cloudinary.v2.uploader.destroy(courseData.thumbnail.public_id);
+        await deleteMedia(courseData.thumbnail.public_id);
 
-        const myCloud = await cloudinary.v2.uploader.upload(thumbnail, {
-          folder: "courses",
-        });
+        const myCloud = await uploadMedia(thumbnail, { folder: "courses" });
 
         data.thumbnail = {
           public_id: myCloud.public_id,
