@@ -6,7 +6,9 @@ import {
   getUserStudyAnalytics,
 } from "../controllers/dashboard.controller";
 import {
+  getAllStudySessions,
   getMyStudySessions,
+  getStudyOverview,
   logStudySession,
 } from "../controllers/study.controller";
 
@@ -21,6 +23,19 @@ dashboardRouter.get(
   isAutheticated,
   authorizeRoles("admin"),
   getUserStudyAnalytics
+);
+
+dashboardRouter.get(
+  "/admin/study-overview",
+  isAutheticated,
+  authorizeRoles("admin"),
+  getStudyOverview
+);
+dashboardRouter.get(
+  "/admin/study-sessions",
+  isAutheticated,
+  authorizeRoles("admin"),
+  getAllStudySessions
 );
 
 export default dashboardRouter;

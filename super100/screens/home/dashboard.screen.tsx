@@ -3,6 +3,7 @@ import { Colors } from "@constants/Colors";
 import { useAuth } from "@hooks/useAuth";
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -70,6 +71,12 @@ export default function DashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [studyPickerOpen, setStudyPickerOpen] = useState(false);
+
+  const openStudy = (mode: "app" | "manual") => {
+    setStudyPickerOpen(false);
+    router.push({ pathname: "/(routes)/study", params: { mode } });
+  };
 
   const load = useCallback(async () => {
     setError(null);
@@ -147,30 +154,6 @@ export default function DashboardScreen() {
           />
         </View>
 
-        {/* study tracker */}
-        <View style={styles.studyCard}>
-          <View style={styles.studyHeader}>
-            <Ionicons name="time" size={18} color={Colors.primaryDark} />
-            <Text style={styles.studyTitle}>Track your study time</Text>
-          </View>
-          <View style={styles.studyButtons}>
-            <Pressable
-              style={({ pressed }) => [styles.studyButton, styles.studyButtonPrimary, pressed && { opacity: 0.85 }]}
-              onPress={() => router.push({ pathname: "/(routes)/study", params: { mode: "app" } })}
-            >
-              <Ionicons name="stopwatch" size={20} color="#FFFFFF" />
-              <Text style={[styles.studyButtonText, { color: "#FFFFFF" }]}>Learn with Super100</Text>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [styles.studyButton, pressed && { opacity: 0.85 }]}
-              onPress={() => router.push({ pathname: "/(routes)/study", params: { mode: "manual" } })}
-            >
-              <Ionicons name="create" size={20} color={Colors.primaryDark} />
-              <Text style={styles.studyButtonText}>Learn without Super100</Text>
-            </Pressable>
-          </View>
-        </View>
-
         {/* progress snapshot */}
         <Pressable
           style={styles.progressCard}
@@ -193,6 +176,17 @@ export default function DashboardScreen() {
           <Text style={styles.sectionTitle}>Quick Start</Text>
         </View>
         <View style={styles.quickGrid}>
+          <Pressable
+            style={({ pressed }) => [styles.quickCard, pressed && { opacity: 0.85 }]}
+            onPress={() => setStudyPickerOpen(true)}
+          >
+            <View style={[styles.quickIcon, { backgroundColor: "#E6F6EE" }]}>
+              <Ionicons name="stopwatch" size={20} color="#1B7F4D" />
+            </View>
+            <Text style={styles.quickLabel} numberOfLines={1}>
+              Study Time
+            </Text>
+          </Pressable>
           {QUICK_ACTIONS.map((action) => (
             <Pressable
               key={action.label}
@@ -378,11 +372,115 @@ export default function DashboardScreen() {
       </View>
 
       {renderContent()}
+
+      {/* Study Time: pick how you're studying */}
+      <Modal
+        visible={studyPickerOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setStudyPickerOpen(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setStudyPickerOpen(false)}>
+          <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>Study Time</Text>
+            <Text style={styles.sheetSub}>How are you studying today?</Text>
+            <StudyOption
+              icon="stopwatch"
+              title="Learn with Super100"
+              detail="Start a stopwatch — it keeps running even if you close the app"
+              primary
+              onPress={() => openStudy("app")}
+            />
+            <StudyOption
+              icon="create"
+              title="Learn without Super100"
+              detail="Studied from books or a class? Add the time yourself"
+              onPress={() => openStudy("manual")}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </ScrollView>
   );
 }
 
+function StudyOption({
+  icon,
+  title,
+  detail,
+  primary = false,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  detail: string;
+  primary?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.studyOption, primary && styles.studyOptionPrimary, pressed && { opacity: 0.85 }]}
+      onPress={onPress}
+    >
+      <View style={[styles.studyOptionIcon, primary && styles.studyOptionIconPrimary]}>
+        <Ionicons name={icon} size={22} color={primary ? "#FFFFFF" : Colors.primaryDark} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.studyOptionTitle}>{title}</Text>
+        <Text style={styles.studyOptionDetail}>{detail}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  sheetBackdrop: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(11,31,58,0.45)",
+  },
+  sheet: {
+    backgroundColor: Colors.background,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    gap: 12,
+  },
+  sheetHandle: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.dotInactive,
+    marginBottom: 6,
+  },
+  sheetTitle: { fontFamily: "Raleway_700Bold", fontSize: 18, color: Colors.textPrimary },
+  sheetSub: { fontFamily: "Nunito_400Regular", fontSize: 13.5, color: Colors.textMuted, marginTop: -6 },
+  studyOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.chipBackground,
+  },
+  studyOptionPrimary: { borderColor: Colors.primary, backgroundColor: "#EEF6FF" },
+  studyOptionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EAF4FF",
+  },
+  studyOptionIconPrimary: { backgroundColor: Colors.primary },
+  studyOptionTitle: { fontFamily: "Nunito_700Bold", fontSize: 15, color: Colors.textPrimary },
+  studyOptionDetail: { fontFamily: "Nunito_400Regular", fontSize: 12.5, color: Colors.textMuted, marginTop: 2 },
   screen: {
     flex: 1,
     backgroundColor: Colors.softBackground,
@@ -483,35 +581,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.primaryDark,
   },
-  studyCard: {
-    backgroundColor: Colors.background,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 14,
-    gap: 12,
-  },
-  studyHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
-  studyTitle: { fontFamily: "Raleway_700Bold", fontSize: 15, color: Colors.textPrimary },
-  studyButtons: { flexDirection: "row", gap: 10 },
-  studyButton: {
-    flex: 1,
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.chipBackground,
-  },
-  studyButtonPrimary: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  studyButtonText: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 13,
-    color: Colors.primaryDark,
-    textAlign: "center",
-  },
   quickGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -519,7 +588,6 @@ const styles = StyleSheet.create({
   },
   quickCard: {
     width: "31%",
-    flexGrow: 1,
     alignItems: "center",
     gap: 8,
     backgroundColor: Colors.background,

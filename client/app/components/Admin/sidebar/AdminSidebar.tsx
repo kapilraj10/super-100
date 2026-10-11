@@ -21,6 +21,7 @@ import {
   FiTag,
   FiSliders,
   FiBarChart2,
+  FiClock,
   FiShoppingBag,
   FiLogOut,
   FiChevronLeft,
@@ -218,6 +219,7 @@ const Sidebar = () => {
           <Item title="Courses Analytics" to="/admin/courses-analytics" icon={<FiBarChart2 />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Orders Analytics" to="/admin/orders-analytics" icon={<FiShoppingBag />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Users Analytics" to="/admin/users-analytics" icon={<FiUsers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Study Monitoring" to="/admin/study-monitoring" icon={<FiClock />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
         </nav>
 
         {/* Logout */}

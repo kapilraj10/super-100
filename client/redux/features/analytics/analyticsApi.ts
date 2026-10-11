@@ -31,6 +31,22 @@ export const analyticsApi = apiSlice.injectEndpoints({
                 credentials: 'include' as const,
             }),
         }),
+        // admin: every student's study time for a range (today / 7 / 30 / all)
+        getStudyOverview: builder.query({
+            query: (range: string) => ({
+                url: `admin/study-overview?range=${range}`,
+                method: 'GET',
+                credentials: 'include' as const,
+            }),
+        }),
+        // admin: feed of stopwatch + manual study sessions across students
+        getAllStudySessions: builder.query({
+            query: ({ page = 1, mode = "" }: { page?: number; mode?: string }) => ({
+                url: `admin/study-sessions?page=${page}&limit=20${mode ? `&mode=${mode}` : ""}`,
+                method: 'GET',
+                credentials: 'include' as const,
+            }),
+        }),
         // admin: study analytics for a specific user ("kati padyo" + quiz results)
         getUserStudyAnalytics: builder.query({
             query: (userId: string) => ({
@@ -43,6 +59,8 @@ export const analyticsApi = apiSlice.injectEndpoints({
 });
 
 export const {
+    useGetStudyOverviewQuery,
+    useGetAllStudySessionsQuery,
     useGetCoursesAnalyticsQuery,
     useGetUsersAnalyticsQuery,
     useGetOrdersAnalyticsQuery,

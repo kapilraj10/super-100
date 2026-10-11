@@ -10,6 +10,7 @@ import {
   getLatestSubscription,
 } from "../services/subscription.service";
 import { buildStudyAnalytics } from "../services/study.service";
+import StudySessionModel from "../models/studySession.model";
 
 // everything the user dashboard needs in a single request
 export const getUserDashboard = CatchAsyncError(
@@ -151,11 +152,36 @@ export const getUserStudyAnalytics = CatchAsyncError(
       if (!user) {
         return next(new ErrorHandler("User not found", 404));
       }
-      const analytics = await buildStudyAnalytics(String(user._id));
+      const [analytics, sessions, modeTotals] = await Promise.all([
+        buildStudyAnalytics(String(user._id)),
+        StudySessionModel.find({ userId: String(user._id) })
+          .sort({ createdAt: -1 })
+          .limit(50)
+          .lean(),
+        StudySessionModel.aggregate([
+          { $match: { userId: String(user._id) } },
+          {
+            $group: {
+              _id: "$mode",
+              seconds: { $sum: "$durationSeconds" },
+              count: { $sum: 1 },
+            },
+          },
+        ]),
+      ]);
+      const byMode = new Map(modeTotals.map((m) => [m._id, m]));
+      const selfStudy = {
+        appSeconds: byMode.get("app")?.seconds ?? 0,
+        manualSeconds: byMode.get("manual")?.seconds ?? 0,
+        sessions: modeTotals.reduce((n, m) => n + m.count, 0),
+      };
       res.status(200).json({
         success: true,
         user: { _id: user._id, name: user.name, email: user.email },
         analytics,
+        // self-study: stopwatch ("with Super100") vs manual ("without")
+        selfStudy,
+        sessions,
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
