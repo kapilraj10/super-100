@@ -39,42 +39,27 @@ jobs:
           tags: ghcr.io/${{ github.repository_owner }}/super100-client:development
 
   deploy:
-    runs-on: ubuntu-latest
     needs: build-and-push
+    runs-on: [self-hosted, home-server]
+    concurrency: deploy-elearning
 
     steps:
-      - name: Deploy to VPS
-        uses: appleboy/ssh-action@v1.2.2
-        env:
-          # GHCR packages are private — the VPS must authenticate to pull them.
-          # GITHUB_TOKEN stays valid for the whole job, long enough for the pull.
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          envs: GHCR_USER,GHCR_TOKEN
+      - name: Deploy on home server
+        run: |
+          set -e
 
-          script: |
-            set -e
+          cd /home/kapil/apps/Elearning
 
-            cd ~/apps/Elearning
+          echo "Pulling latest Docker images..."
+          docker compose pull
 
-            echo "Logging in to GHCR..."
-            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          echo "Restarting changed containers..."
+          docker compose up -d --remove-orphans
 
-            echo "Pulling latest Docker images..."
-            docker compose pull
-            docker logout ghcr.io
+          echo "Cleaning old images..."
+          docker image prune -f
 
-            echo "Restarting containers..."
-            docker compose up -d --force-recreate
+          echo "Checking container status..."
+          docker compose ps
 
-            echo "Cleaning old images..."
-            docker image prune -f
-
-            echo "Checking container status..."
-            docker compose ps
-
-            echo "Deployment completed successfully!"
+          echo "Deployment completed successfully!"

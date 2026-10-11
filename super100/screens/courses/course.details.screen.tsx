@@ -11,7 +11,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { WebView } from "react-native-webview";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -31,29 +30,6 @@ import { useAuth } from "@hooks/useAuth";
 
 const PLACEHOLDER_IMAGE =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-
-// Google blocks OAuth in WebViews that identify as WebView — presenting a
-// standard Chrome UA lets the in-meeting Google sign-in work
-const BROWSER_USER_AGENT =
-  "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
-
-/** pre-identify the participant and strip any app-redirect fragments */
-function buildJoinUrl(url: string, displayName?: string): string {
-  const base = url.split("#")[0];
-  if (!displayName) return base;
-  return `${base}#userInfo.displayName=${encodeURIComponent(displayName)}`;
-}
-
-function shouldLoadInApp(requestUrl: string): boolean {
-  const blocked = [
-    "intent://",
-    "mailto:",
-    "tel:",
-    "market://",
-    "org.jitsi.meet://",
-  ];
-  return !blocked.some((scheme) => requestUrl.startsWith(scheme));
-}
 
 function formatWhen(iso: string): string {
   const date = new Date(iso);
@@ -86,9 +62,6 @@ export default function CourseDetailsScreen() {
   const [payStatus, setPayStatus] = useState<CoursePaymentStatus | null>(null);
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
   const [resources, setResources] = useState<CourseResources | null>(null);
-  const [activeClass, setActiveClass] = useState<CourseLinkedLiveClass | null>(
-    null,
-  );
   const [demoSource, setDemoSource] = useState<string | null>(null);
   const { user } = useAuth();
 
@@ -202,45 +175,6 @@ export default function CourseDetailsScreen() {
     router.push(`/(routes)/pay/${course._id}`);
   };
 
-  // full-screen in-app meeting view for a linked live class
-  if (activeClass?.joinUrl) {
-    return (
-      <View style={styles.meetingScreen}>
-        <View style={[styles.meetingBar, { paddingTop: insets.top + 8 }]}>
-          <Text style={styles.meetingTitle} numberOfLines={1}>
-            {activeClass.title}
-          </Text>
-          <Pressable
-            style={styles.leaveButton}
-            onPress={() => setActiveClass(null)}
-          >
-            <Text style={styles.leaveText}>Leave</Text>
-          </Pressable>
-        </View>
-        <WebView
-          source={{ uri: buildJoinUrl(activeClass.joinUrl, user?.name) }}
-          userAgent={BROWSER_USER_AGENT}
-          onShouldStartLoadWithRequest={(request) =>
-            shouldLoadInApp(request.url)
-          }
-          style={styles.webview}
-          allowsInlineMediaPlayback
-          mediaPlaybackRequiresUserAction={false}
-          javaScriptEnabled
-          domStorageEnabled
-          sharedCookiesEnabled
-          thirdPartyCookiesEnabled
-          startInLoadingState
-          renderLoading={() => (
-            <View style={styles.webviewLoading}>
-              <Text style={styles.webviewLoadingText}>Connecting…</Text>
-            </View>
-          )}
-        />
-      </View>
-    );
-  }
-
   const linkedLive = resources?.liveClasses ?? [];
   const linkedQuizzes = resources?.quizzes ?? [];
   const hasLinked =
@@ -251,8 +185,11 @@ export default function CourseDetailsScreen() {
 
   const handleOpenLiveClass = (liveClass: CourseLinkedLiveClass) => {
     if (!liveClass.unlocked) return;
-    if (liveClass.joinUrl && liveClass.status !== "cancelled") {
-      setActiveClass(liveClass);
+    if (liveClass.hasMeeting && liveClass.status !== "cancelled") {
+      router.push({
+        pathname: "/(routes)/meeting/[id]",
+        params: { id: liveClass._id, title: liveClass.title },
+      });
     }
   };
 
@@ -370,7 +307,7 @@ export default function CourseDetailsScreen() {
                   const unlocked = liveClass.unlocked;
                   const joinable =
                     unlocked &&
-                    Boolean(liveClass.joinUrl) &&
+                    Boolean(liveClass.hasMeeting) &&
                     liveClass.status !== "cancelled";
                   return (
                     <Pressable
@@ -680,54 +617,6 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_400Regular",
     fontSize: 11.5,
     color: Colors.textMuted,
-  },
-  meetingScreen: {
-    flex: 1,
-    backgroundColor: "#000000",
-  },
-  meetingBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingBottom: 10,
-    backgroundColor: Colors.background,
-  },
-  meetingTitle: {
-    flex: 1,
-    marginRight: 10,
-    fontFamily: "Raleway_700Bold",
-    fontSize: 15,
-    color: Colors.textPrimary,
-  },
-  leaveButton: {
-    backgroundColor: "#DC2626",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  leaveText: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 13,
-    color: "#FFFFFF",
-  },
-  webview: {
-    flex: 1,
-  },
-  webviewLoading: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#000000",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  webviewLoadingText: {
-    fontFamily: "Nunito_600SemiBold",
-    fontSize: 14,
-    color: "#FFFFFF",
   },
   ctaBar: {
     position: "absolute",

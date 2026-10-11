@@ -1,26 +1,39 @@
 "use client";
-import React, { FC, useState } from "react";
+import React, { FC, useEffect, useState } from "react";
+import Link from "next/link";
 import Heading from "../utils/Heading";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Loader from "../components/Loader/Loader";
-import { useGetLiveClassesQuery, LiveClass } from "@/redux/features/liveclass/liveClassApi";
+import {
+  canJoinNow,
+  useGetMeetingsQuery,
+} from "@/redux/features/liveclass/meetingApi";
 import { useSelector } from "react-redux";
-import JitsiMeetEmbed from "../components/LiveClass/JitsiMeetEmbed";
 import Badge from "../components/ui/Badge";
 import EmptyState from "../components/ui/EmptyState";
-import { FiVideo, FiExternalLink, FiCalendar } from "react-icons/fi";
+import { FiVideo, FiCalendar } from "react-icons/fi";
 
 type Props = {};
 
 const LiveClassesPage: FC<Props> = () => {
   const [open, setOpen] = useState(false);
   const [route, setRoute] = useState("Login");
-  const [activeClass, setActiveClass] = useState<LiveClass | null>(null);
-  const { data, isLoading } = useGetLiveClassesQuery(undefined, {});
   const { user } = useSelector((state: any) => state.auth);
+  const { data, isLoading, error } = useGetMeetingsQuery(undefined, {
+    skip: !user,
+    refetchOnMountOrArgChange: true,
+  });
+  const isAdmin = user?.role === "admin";
 
-  const liveClasses = data?.liveClasses ?? [];
+  // re-render every 30s so Join buttons enable themselves at the right time
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTick((t) => t + 1), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const liveClasses = data?.meetings ?? [];
 
   const formatWhen = (iso: string) =>
     new Date(iso).toLocaleString(undefined, {
@@ -36,7 +49,7 @@ const LiveClassesPage: FC<Props> = () => {
       <Heading
         title="Live Classes | Super100"
         description="Join scheduled live classes"
-        keywords="Live classes,Jitsi,Super100"
+        keywords="Live classes,Zoom,Super100"
       />
       <Header open={open} setOpen={setOpen} activeItem={7} setRoute={setRoute} route={route} />
 
@@ -50,8 +63,20 @@ const LiveClassesPage: FC<Props> = () => {
           </h1>
         </div>
 
-        {isLoading ? (
+        {!user ? (
+          <EmptyState
+            icon={<FiVideo size={28} />}
+            title="Log in to see live classes"
+            description="Live classes are available to signed-in students."
+          />
+        ) : isLoading ? (
           <Loader />
+        ) : error ? (
+          <EmptyState
+            icon={<FiCalendar size={28} />}
+            title="Could not load live classes"
+            description="Please refresh the page and try again."
+          />
         ) : liveClasses.length === 0 ? (
           <EmptyState
             icon={<FiCalendar size={28} />}
@@ -87,18 +112,24 @@ const LiveClassesPage: FC<Props> = () => {
                       {formatWhen(cls.scheduledAt)} · {cls.durationMinutes} min
                     </p>
                   </div>
-                  {cls.joinUrl && cls.status !== "cancelled" ? (
-                    <button
-                      onClick={() => setActiveClass(cls)}
-                      className={`inline-flex items-center gap-2 transition-all px-6 py-2.5 rounded-xl font-semibold text-[15px] font-Poppins ${
-                        upcoming || cls.status === "live"
-                          ? "bg-brand-600 hover:bg-brand-700 text-white shadow-brand hover:shadow-brand-lg"
-                          : "bg-surface-200 dark:bg-surface-800 text-surface-600 dark:text-surface-400 hover:bg-surface-300 dark:hover:bg-surface-700"
-                      }`}
-                    >
-                      <FiVideo size={15} />
-                      {cls.status === "live" ? "Join Live" : "Join Class"}
-                    </button>
+                  {cls.hasMeeting && cls.status !== "cancelled" ? (
+                    canJoinNow(cls, isAdmin) ? (
+                      <Link
+                        href={`/meeting/${cls._id}`}
+                        className="inline-flex items-center gap-2 transition-all px-6 py-2.5 rounded-xl font-semibold text-[15px] font-Poppins bg-brand-600 hover:bg-brand-700 text-white shadow-brand hover:shadow-brand-lg"
+                      >
+                        <FiVideo size={15} />
+                        {isAdmin ? "Start" : cls.status === "live" ? "Join Live" : "Join Class"}
+                      </Link>
+                    ) : (
+                      <span
+                        title="Joining opens 15 minutes before the class starts"
+                        className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-semibold text-[15px] font-Poppins bg-surface-200 dark:bg-surface-800 text-surface-500 dark:text-surface-400 cursor-not-allowed"
+                      >
+                        <FiVideo size={15} />
+                        {upcoming ? "Opens soon" : "Ended"}
+                      </span>
+                    )
                   ) : null}
                 </li>
               );
@@ -107,36 +138,6 @@ const LiveClassesPage: FC<Props> = () => {
         )}
       </main>
 
-      {/* in-page meeting overlay */}
-      {activeClass?.joinUrl && (
-        <div className="fixed inset-0 z-[999] bg-black/95 flex flex-col">
-          <div className="flex items-center justify-between px-4 py-3 bg-black/80 border-b border-white/10">
-            <p className="text-white font-Poppins font-semibold text-[15px] truncate pr-3">
-              {activeClass.title}
-            </p>
-            <div className="flex items-center gap-2 shrink-0">
-              <a
-                href={activeClass.joinUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-white/70 hover:text-white text-[13px] underline"
-              >
-                <FiExternalLink size={13} />
-                New tab
-              </a>
-              <button
-                onClick={() => setActiveClass(null)}
-                className="bg-red-500 hover:bg-red-600 text-white px-4 py-1.5 rounded-lg text-[14px] font-Poppins"
-              >
-                Leave
-              </button>
-            </div>
-          </div>
-          <div className="flex-1 p-2 sm:p-4 min-h-0">
-            <JitsiMeetEmbed url={activeClass.joinUrl} displayName={user?.name} />
-          </div>
-        </div>
-      )}
       <Footer />
     </div>
   );

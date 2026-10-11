@@ -14,8 +14,8 @@ const page = (props: Props) => {
       <AdminProtected>
         <Heading
           title="Super100 - Admin | Live Classes"
-          description="Manage live Jitsi classes"
-          keywords="Live Classes,Jitsi,Super100"
+          description="Manage live Zoom classes"
+          keywords="Live Classes,Zoom,Super100"
         />
         <div className="flex min-h-screen">
           <div className="flex-shrink-0">

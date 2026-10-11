@@ -277,7 +277,7 @@ export const getCourseByUser = CatchAsyncError(
 );
 
 // linked live classes + quizzes for a course, with per-user unlock gating.
-// locked live classes never leak their join link; locked quizzes never leak
+// live classes never carry Zoom credentials here (they come from /meetings/:id/join); locked quizzes never leak
 // their questions — the client only shows titles/counts until unlocked.
 export const getCourseResources = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -309,7 +309,7 @@ export const getCourseResources = CatchAsyncError(
         status: lc.status,
         courseId: lc.courseId,
         unlocked: owned,
-        joinUrl: owned ? lc.joinUrl : undefined,
+        hasMeeting: Boolean(lc.zoomMeetingId),
       }));
 
       const quizList = quizzes

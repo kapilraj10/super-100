@@ -1,6 +1,6 @@
 "use client";
 import { styles } from "@/app/styles/style";
-import { useGetAdminLiveClassesQuery } from "@/redux/features/liveclass/liveClassApi";
+import { useGetMeetingsQuery } from "@/redux/features/liveclass/meetingApi";
 import { useGetAdminQuizzesQuery } from "@/redux/features/quiz/quizzesApi";
 import React, { FC } from "react";
 import { IoCheckmarkCircle, IoEllipseOutline } from "react-icons/io5";
@@ -30,7 +30,7 @@ const CourseLinks: FC<Props> = ({
   active,
   setActive,
 }) => {
-  const { data: liveData, isLoading: liveLoading } = useGetAdminLiveClassesQuery(
+  const { data: liveData, isLoading: liveLoading } = useGetMeetingsQuery(
     undefined,
     { refetchOnMountOrArgChange: true }
   );
@@ -38,7 +38,7 @@ const CourseLinks: FC<Props> = ({
     undefined
   );
 
-  const liveClasses = liveData?.liveClasses ?? [];
+  const liveClasses = liveData?.meetings ?? [];
   const quizzes = quizData?.quizzes ?? [];
 
   const handleSubmit = (e: any) => {

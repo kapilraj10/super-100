@@ -1,46 +1,36 @@
 import { EmptyState, ErrorState, LoadingView } from "@components/common/states";
 import ScreenHeader from "@components/common/screen.header";
 import { Colors } from "@constants/Colors";
+import DateTimePicker, {
+  DateTimePickerAndroid,
+} from "@react-native-community/datetimepicker";
+import { router } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
-import { WebView } from "react-native-webview";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@hooks/useAuth";
 
-import { fetchLiveClasses, LiveClass } from "@utils/api";
+import {
+  canJoinLiveClass,
+  createLiveClass,
+  deleteLiveClass,
+  fetchLiveClasses,
+  LiveClass,
+} from "@utils/api";
 
-// Google blocks OAuth in WebViews that identify as WebView — presenting a
-// standard Chrome UA lets the in-meeting Google sign-in work
-const BROWSER_USER_AGENT =
-  "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+const DEFAULT_DURATION = 40;
 
-/** pre-identify the participant and strip any app-redirect fragments */
-function buildJoinUrl(url: string, displayName?: string): string {
-  const base = url.split("#")[0];
-  if (!displayName) return base;
-  return `${base}#userInfo.displayName=${encodeURIComponent(displayName)}`;
-}
-
-/** keep external-app handoffs (intent:// org.jitsi.meet etc.) inside our webview */
-function shouldLoadInApp(requestUrl: string): boolean {
-  const blocked = [
-    "intent://",
-    "mailto:",
-    "tel:",
-    "market://",
-    "org.jitsi.meet://",
-  ];
-  return !blocked.some((scheme) => requestUrl.startsWith(scheme));
-}
-
-function formatWhen(iso: string): string {
+function formatWhen(iso: string | Date): string {
   const date = new Date(iso);
   return date.toLocaleString(undefined, {
     weekday: "short",
@@ -51,24 +41,146 @@ function formatWhen(iso: string): string {
   });
 }
 
+const nextHour = () => {
+  const d = new Date(Date.now() + 60 * 60 * 1000);
+  d.setMinutes(0, 0, 0);
+  return d;
+};
+
+function openMeeting(item: LiveClass) {
+  router.push({
+    pathname: "/(routes)/meeting/[id]",
+    params: { id: item._id, title: item.title },
+  });
+}
+
+// admin-only: schedule a Zoom meeting
+function CreateMeetingForm({ onCreated }: { onCreated: () => void }) {
+  const [topic, setTopic] = useState("");
+  const [startAt, setStartAt] = useState<Date>(nextHour);
+  const [duration, setDuration] = useState(String(DEFAULT_DURATION));
+  const [saving, setSaving] = useState(false);
+
+  const pickAndroid = () => {
+    DateTimePickerAndroid.open({
+      value: startAt,
+      mode: "date",
+      minimumDate: new Date(),
+      onValueChange: (_event, date) => {
+        DateTimePickerAndroid.open({
+          value: date,
+          mode: "time",
+          onValueChange: (_e, time) => setStartAt(time),
+        });
+      },
+    });
+  };
+
+  const submit = async () => {
+    const minutes = Number(duration);
+    if (!topic.trim()) {
+      Alert.alert("Topic required", "Give the class a topic.");
+      return;
+    }
+    if (!Number.isFinite(minutes) || minutes < 5 || minutes > 1440) {
+      Alert.alert("Invalid duration", "Duration must be 5–1440 minutes.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await createLiveClass({
+        topic: topic.trim(),
+        startTime: startAt.toISOString(),
+        duration: Math.round(minutes),
+      });
+      setTopic("");
+      setStartAt(nextHour());
+      setDuration(String(DEFAULT_DURATION));
+      onCreated();
+    } catch (err) {
+      Alert.alert(
+        "Could not create meeting",
+        err instanceof Error ? err.message : "Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={styles.formCard}>
+      <Text style={styles.formTitle}>Schedule a Zoom class</Text>
+      <TextInput
+        style={styles.input}
+        value={topic}
+        onChangeText={setTopic}
+        placeholder="Topic, e.g. Biology doubt session"
+        placeholderTextColor={Colors.textMuted}
+        maxLength={200}
+      />
+      <View style={styles.formRow}>
+        {Platform.OS === "android" ? (
+          <Pressable style={[styles.input, styles.flex]} onPress={pickAndroid}>
+            <Text style={styles.inputText}>🗓 {formatWhen(startAt)}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.flex}>
+            <DateTimePicker
+              value={startAt}
+              mode="datetime"
+              minimumDate={new Date()}
+              onValueChange={(_e, date) => setStartAt(date)}
+            />
+          </View>
+        )}
+        <TextInput
+          style={[styles.input, styles.durationInput]}
+          value={duration}
+          onChangeText={setDuration}
+          keyboardType="number-pad"
+          placeholder="min"
+          placeholderTextColor={Colors.textMuted}
+        />
+      </View>
+      <Pressable
+        style={({ pressed }) => [styles.joinButton, pressed && styles.joinPressed]}
+        onPress={() => void submit()}
+        disabled={saving}
+      >
+        {saving ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <Text style={styles.joinText}>Create meeting</Text>
+        )}
+      </Pressable>
+    </View>
+  );
+}
+
 export default function LiveClassesScreen() {
   const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [classes, setClasses] = useState<LiveClass[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeClass, setActiveClass] = useState<LiveClass | null>(null);
-  const insets = useSafeAreaInsets();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  // ticks every 30s so Join buttons enable themselves on time
+  const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
-    setError(null);
     try {
-      setClasses(await fetchLiveClasses());
+      const list = await fetchLiveClasses();
+      setClasses(list);
+      setError(null);
+      setNow(Date.now());
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Could not load live classes.",
+        err instanceof TypeError
+          ? "Network error — check your connection."
+          : err instanceof Error
+            ? err.message
+            : "Could not load live classes.",
       );
     } finally {
       setLoading(false);
@@ -77,7 +189,33 @@ export default function LiveClassesScreen() {
 
   useEffect(() => {
     void load();
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
   }, [load]);
+
+  const confirmDelete = (item: LiveClass) => {
+    Alert.alert("Delete class?", `"${item.title}" will also be deleted in Zoom.`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          setDeletingId(item._id);
+          try {
+            await deleteLiveClass(item._id);
+            await load();
+          } catch (err) {
+            Alert.alert(
+              "Could not delete",
+              err instanceof Error ? err.message : "Please try again.",
+            );
+          } finally {
+            setDeletingId(null);
+          }
+        },
+      },
+    ]);
+  };
 
   if (loading) return <LoadingView label="Loading live classes..." />;
 
@@ -85,58 +223,21 @@ export default function LiveClassesScreen() {
     return <ErrorState message={error} onRetry={() => void load()} />;
   }
 
-  // full-screen in-app meeting view
-  if (activeClass?.joinUrl) {
-    return (
-      <View style={styles.meetingScreen}>
-        <View style={[styles.meetingBar, { paddingTop: insets.top + 8 }]}>
-          <Text style={styles.meetingTitle} numberOfLines={1}>
-            {activeClass.title}
-          </Text>
-          <Pressable
-            style={styles.leaveButton}
-            onPress={() => setActiveClass(null)}
-          >
-            <Text style={styles.leaveText}>Leave</Text>
-          </Pressable>
-        </View>
-        <WebView
-          source={{
-            uri: buildJoinUrl(activeClass.joinUrl, user?.name),
-          }}
-          userAgent={BROWSER_USER_AGENT}
-          onShouldStartLoadWithRequest={(request) =>
-            shouldLoadInApp(request.url)
-          }
-          style={styles.webview}
-          allowsInlineMediaPlayback
-          mediaPlaybackRequiresUserAction={false}
-          javaScriptEnabled
-          domStorageEnabled
-          sharedCookiesEnabled
-          thirdPartyCookiesEnabled
-          startInLoadingState
-          renderLoading={() => (
-            <View style={styles.webviewLoading}>
-              <Text style={styles.webviewLoadingText}>Connecting…</Text>
-            </View>
-          )}
-        />
-      </View>
-    );
-  }
-
   return (
     <View style={styles.screen}>
       <ScreenHeader
         title="Live Classes"
-        subtitle="Join scheduled live sessions"
+        subtitle={isAdmin ? "Schedule and host Zoom classes" : "Join scheduled live sessions"}
       />
 
       <FlatList
         data={classes}
         keyExtractor={(item) => item._id}
         contentContainerStyle={{ padding: 16, gap: 12 }}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          isAdmin ? <CreateMeetingForm onCreated={() => void load()} /> : null
+        }
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -158,10 +259,15 @@ export default function LiveClassesScreen() {
         }
         renderItem={({ item }) => {
           const upcoming =
-            new Date(item.scheduledAt).getTime() > Date.now() &&
+            new Date(item.scheduledAt).getTime() > now &&
             item.status === "scheduled";
           const isLive = item.status === "live";
-          const joinable = Boolean(item.joinUrl) && item.status !== "cancelled";
+          const joinable = canJoinLiveClass(item, isAdmin, now);
+          const notOpenYet =
+            !joinable &&
+            item.hasMeeting &&
+            item.status !== "cancelled" &&
+            now < new Date(item.joinOpensAt).getTime();
           return (
             <View style={styles.card}>
               <View style={styles.chipRow}>
@@ -170,8 +276,12 @@ export default function LiveClassesScreen() {
                     <Text style={styles.chipLiveText}>● LIVE NOW</Text>
                   </View>
                 ) : upcoming ? (
-                  <View style={styles.chipUpcoming}>
+                  <View style={[styles.chip, styles.chipUpcoming]}>
                     <Text style={styles.chipUpcomingText}>UPCOMING</Text>
+                  </View>
+                ) : item.status === "cancelled" ? (
+                  <View style={[styles.chip, styles.chipLive]}>
+                    <Text style={styles.chipLiveText}>CANCELLED</Text>
                   </View>
                 ) : null}
               </View>
@@ -183,21 +293,44 @@ export default function LiveClassesScreen() {
               ) : null}
               <Text style={styles.meta}>
                 🗓 {formatWhen(item.scheduledAt)} · ⏱ {item.durationMinutes} min
+                {isAdmin && !item.hasMeeting ? " · no Zoom meeting" : ""}
               </Text>
-              {joinable ? (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.joinButton,
-                    (!upcoming && !isLive) && styles.joinButtonMuted,
-                    pressed && styles.joinPressed,
-                  ]}
-                  onPress={() => setActiveClass(item)}
-                >
-                  <Text style={styles.joinText}>
-                    {isLive ? "Join Live" : "Join Class"}
-                  </Text>
-                </Pressable>
-              ) : null}
+              <View style={styles.buttonRow}>
+                {item.hasMeeting && item.status !== "cancelled" ? (
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.joinButton,
+                      !joinable && styles.joinButtonMuted,
+                      pressed && joinable && styles.joinPressed,
+                    ]}
+                    onPress={() => openMeeting(item)}
+                    disabled={!joinable}
+                  >
+                    <Text style={styles.joinText}>
+                      {isAdmin
+                        ? "Start as host"
+                        : joinable
+                          ? isLive
+                            ? "Join Live"
+                            : "Join Class"
+                          : notOpenYet
+                            ? "Opens 15 min before"
+                            : "Ended"}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                {isAdmin ? (
+                  <Pressable
+                    style={({ pressed }) => [styles.deleteButton, pressed && styles.joinPressed]}
+                    onPress={() => confirmDelete(item)}
+                    disabled={deletingId === item._id}
+                  >
+                    <Text style={styles.deleteText}>
+                      {deletingId === item._id ? "Deleting…" : "Delete"}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
           );
         }}
@@ -211,53 +344,43 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.softBackground,
   },
-  meetingScreen: {
-    flex: 1,
-    backgroundColor: "#000000",
-  },
-  meetingBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingBottom: 10,
+  flex: { flex: 1 },
+  formCard: {
     backgroundColor: Colors.background,
+    borderRadius: 16,
+    padding: 15,
+    gap: 10,
+    marginBottom: 4,
   },
-  meetingTitle: {
-    flex: 1,
-    marginRight: 10,
+  formTitle: {
     fontFamily: "Raleway_700Bold",
     fontSize: 15,
     color: Colors.textPrimary,
   },
-  leaveButton: {
-    backgroundColor: "#DC2626",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  leaveText: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 13,
-    color: "#FFFFFF",
-  },
-  webview: {
-    flex: 1,
-  },
-  webviewLoading: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#000000",
+  formRow: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 10,
   },
-  webviewLoadingText: {
-    fontFamily: "Nunito_600SemiBold",
+  input: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontFamily: "Nunito_400Regular",
     fontSize: 14,
-    color: "#FFFFFF",
+    color: Colors.textPrimary,
+    backgroundColor: Colors.chipBackground,
+  },
+  inputText: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 13.5,
+    color: Colors.textPrimary,
+  },
+  durationInput: {
+    width: 76,
+    textAlign: "center",
   },
   card: {
     backgroundColor: Colors.background,
@@ -309,9 +432,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textMuted,
   },
-  joinButton: {
+  buttonRow: {
+    flexDirection: "row",
+    gap: 8,
     marginTop: 4,
+  },
+  joinButton: {
     alignSelf: "flex-start",
+    alignItems: "center",
     backgroundColor: Colors.primary,
     borderRadius: 12,
     paddingHorizontal: 18,
@@ -327,5 +455,16 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_700Bold",
     fontSize: 13.5,
     color: "#FFFFFF",
+  },
+  deleteButton: {
+    backgroundColor: Colors.dangerSoft,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  deleteText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13.5,
+    color: Colors.danger,
   },
 });
