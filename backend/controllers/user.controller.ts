@@ -51,6 +51,7 @@ import {
   getResetTokenUserId,
   sendPasswordResetMail,
 } from "../utils/passwordReset";
+import { isExpoPushToken } from "../utils/push";
 
 export { createActivationToken };
 
@@ -588,6 +589,50 @@ export const updatePassword = CatchAsyncError(
         success: true,
         user,
       });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 400));
+    }
+  }
+);
+
+// register this device's Expo push token for phone notifications
+export const registerPushToken = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { token } = req.body as { token?: string };
+      if (!isExpoPushToken(token)) {
+        return next(new ErrorHandler("Invalid push token", 400));
+      }
+
+      // a device belongs to whoever signed in on it last
+      await userModel.updateMany(
+        { pushTokens: token, _id: { $ne: req.user?._id } },
+        { $pull: { pushTokens: token } }
+      );
+      await userModel.updateOne(
+        { _id: req.user?._id },
+        { $addToSet: { pushTokens: token } }
+      );
+
+      res.status(200).json({ success: true });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 400));
+    }
+  }
+);
+
+// stop sending phone notifications to this device (on logout)
+export const removePushToken = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { token } = req.body as { token?: string };
+      if (token) {
+        await userModel.updateOne(
+          { _id: req.user?._id },
+          { $pull: { pushTokens: token } }
+        );
+      }
+      res.status(200).json({ success: true });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));
     }

@@ -48,7 +48,6 @@ export default function QuizTakeScreen() {
 
   const [phase, setPhase] = useState<Phase>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [needsSubscription, setNeedsSubscription] = useState(false);
 
   const [attemptId, setAttemptId] = useState<string>("");
   const [quiz, setQuiz] = useState<AttemptQuizPayload | null>(null);
@@ -80,9 +79,6 @@ export default function QuizTakeScreen() {
         if (cancelled) return;
         const message =
           err instanceof Error ? err.message : "Could not start this quiz.";
-        if (message.toLowerCase().includes("subscription")) {
-          setNeedsSubscription(true);
-        }
         setErrorMessage(message);
         setPhase("error");
       }
@@ -190,14 +186,6 @@ export default function QuizTakeScreen() {
     return (
       <View style={[styles.screen, styles.centerScreen]}>
         <ErrorState message={errorMessage ?? "Could not start this quiz."} />
-        {needsSubscription ? (
-          <View style={{ alignSelf: "stretch", paddingHorizontal: 32 }}>
-            <PrimaryButton
-              label="View Plans"
-              onPress={() => router.replace("/(routes)/subscription")}
-            />
-          </View>
-        ) : null}
       </View>
     );
   }
