@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import SafeImage from "../../../utils/SafeImage";
 import { useLogOutMutation } from "../../../../redux/features/auth/authApi";
-import { signOut } from "next-auth/react";
 import { Logo } from "../../ui";
 import {
   FiHome,
@@ -86,7 +85,7 @@ const Sidebar = () => {
 
   useEffect(() => {
     if (logoutSuccess) {
-      signOut({ callbackUrl: "/" });
+      window.location.href = "/";
     }
   }, [logoutSuccess]);
 

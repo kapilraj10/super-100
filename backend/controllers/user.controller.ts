@@ -45,6 +45,12 @@ import {
   sendRestrictedActivationOtp,
   verifyActivationToken,
 } from "../utils/auth.helper";
+import {
+  checkResetRequestLimits,
+  consumeResetToken,
+  getResetTokenUserId,
+  sendPasswordResetMail,
+} from "../utils/passwordReset";
 
 export { createActivationToken };
 
@@ -496,54 +502,6 @@ export const getUserInfo = CatchAsyncError(
   }
 );
 
-interface ISocialAuthBody {
-  email: string;
-  name: string;
-  avatar: string;
-}
-
-// social auth
-export const socialAuth = CatchAsyncError(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const { email, name, avatar } = req.body as ISocialAuthBody;
-      let user = await userModel.findOne({ email });
-      if (!user) {
-        user = await userModel.create({ email, name, avatar });
-      }
-
-      // social login is a login — enforce one active session per account
-      const deviceId = resolveDeviceId(req, res);
-      const alreadyActive = await userHasActiveSession(
-        user._id.toString(),
-        deviceId
-      );
-      if (alreadyActive) {
-        return next(
-          new ErrorHandler(
-            "This account is already logged in on another device. Please log out from that device first.",
-            409
-          )
-        );
-      }
-
-      const sessionId = randomUUID();
-
-      await createUserSession(
-        user._id.toString(),
-        sessionId,
-        deviceId,
-        req.ip || "",
-        req.headers["user-agent"] || ""
-      );
-
-      sendToken(user, 200, res, sessionId);
-    } catch (error: any) {
-      return next(new ErrorHandler(error.message, 400));
-    }
-  }
-);
-
 // update user info
 interface IUpdateUserInfo {
   name?: string;
@@ -629,6 +587,94 @@ export const updatePassword = CatchAsyncError(
       res.status(201).json({
         success: true,
         user,
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 400));
+    }
+  }
+);
+
+// forgot password — emails a one-time reset link
+export const forgotPassword = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { email, platform } = req.body as {
+        email?: string;
+        platform?: string;
+      };
+
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return next(new ErrorHandler("Please enter a valid email address", 400));
+      }
+
+      await checkResetRequestLimits(email);
+
+      // emails are stored as typed at sign-up, so match case-insensitively
+      const escaped = email.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const user = await userModel.findOne({
+        email: { $regex: `^${escaped}$`, $options: "i" },
+      });
+      if (user) {
+        await sendPasswordResetMail(user, platform === "app");
+      }
+
+      // same response whether or not the account exists
+      res.status(200).json({
+        success: true,
+        message:
+          "If an account exists for this email, a password reset link has been sent.",
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, error.statusCode || 400));
+    }
+  }
+);
+
+// reset password using the emailed token
+export const resetPassword = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { token, password } = req.body as {
+        token?: string;
+        password?: string;
+      };
+
+      if (!token || !password) {
+        return next(new ErrorHandler("Token and new password are required", 400));
+      }
+      if (password.length < 6) {
+        return next(
+          new ErrorHandler("Password must be at least 6 characters", 400)
+        );
+      }
+
+      const userId = await getResetTokenUserId(token);
+      if (!userId) {
+        return next(
+          new ErrorHandler(
+            "This reset link is invalid or has expired. Please request a new one.",
+            400
+          )
+        );
+      }
+
+      const user = await userModel.findById(userId).select("+password");
+      if (!user) {
+        await consumeResetToken(token, userId);
+        return next(new ErrorHandler("User not found", 404));
+      }
+
+      user.password = password;
+      await user.save();
+      await consumeResetToken(token, userId);
+
+      // sign out every device and drop the cached user
+      await deleteAllUserSessions(userId);
+      await redis.del(userId);
+
+      res.status(200).json({
+        success: true,
+        message: "Password reset successfully. Please log in with your new password.",
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));

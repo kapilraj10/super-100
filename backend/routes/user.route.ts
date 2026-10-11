@@ -3,6 +3,7 @@ import {
   activateUser,
   deleteMyAccount,
   deleteUser,
+  forgotPassword,
   getAllUsers,
   getUserInfo,
   loginUser,
@@ -10,7 +11,7 @@ import {
   refreshTokenUser,
   registrationUser,
   resendActivationOtp,
-  socialAuth,
+  resetPassword,
   updatePassword,
   updateProfilePicture,
   updateUserInfo,
@@ -27,13 +28,15 @@ userRouter.post("/resend-activation-otp", resendActivationOtp);
 
 userRouter.post("/login",  loginUser);
 
+userRouter.post("/forgot-password", forgotPassword);
+
+userRouter.post("/reset-password", resetPassword);
+
 userRouter.get("/refreshtoken", refreshTokenUser);
 
 userRouter.get("/logout", optionalAuth, logoutUser);
 
 userRouter.get("/me", isAutheticated, getUserInfo);
-
-userRouter.post("/social-auth", socialAuth);
 
 userRouter.put("/update-user-info",isAutheticated, updateUserInfo);
 
