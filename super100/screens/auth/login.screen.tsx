@@ -127,6 +127,12 @@ export default function LoginScreen() {
         error={errors.password}
       />
 
+      <Link href="/forgot-password" asChild>
+        <Pressable hitSlop={8} style={styles.forgotWrap}>
+          <Text style={styles.forgotText}>Forgot password?</Text>
+        </Pressable>
+      </Link>
+
       <PrimaryButton
         label="Login"
         onPress={() => void handleSubmit()}
@@ -163,6 +169,15 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_700Bold",
     fontSize: 12,
     color: Colors.primaryDeep,
+  },
+  forgotWrap: {
+    alignSelf: "flex-end",
+    marginTop: -6,
+  },
+  forgotText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13.5,
+    color: Colors.primaryDark,
   },
   secureRow: {
     flexDirection: "row",
