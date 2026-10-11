@@ -96,6 +96,8 @@ export async function clearAuthSession(): Promise<void> {
     KEYS.accessToken,
     KEYS.refreshToken,
     KEYS.authUser,
+    // a running study timer belongs to the signed-in user
+    "studyTimer",
   ]);
 }
 
@@ -182,6 +184,48 @@ export async function getWeeklyGoalHours(): Promise<number> {
   } catch {
     return DEFAULT_WEEKLY_GOAL_HOURS;
   }
+}
+
+// ---------------------------------------------------------------------------
+// "Learn with Super100" stopwatch. Stored as timestamps rather than a ticking
+// counter, so it keeps running while the app is in the background or closed.
+// ---------------------------------------------------------------------------
+
+const STUDY_TIMER_KEY = "studyTimer";
+
+export interface StudyTimerState {
+  // first start of this session (ISO), sent to the server on save
+  sessionStartedAt: string;
+  // when the current running stretch began (epoch ms); null while paused
+  runningSince: number | null;
+  // time banked from earlier stretches before a pause
+  accumulatedMs: number;
+  subject: string;
+}
+
+export async function getStudyTimer(): Promise<StudyTimerState | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STUDY_TIMER_KEY);
+    return raw ? (JSON.parse(raw) as StudyTimerState) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveStudyTimer(state: StudyTimerState | null): Promise<void> {
+  try {
+    if (state) await AsyncStorage.setItem(STUDY_TIMER_KEY, JSON.stringify(state));
+    else await AsyncStorage.removeItem(STUDY_TIMER_KEY);
+  } catch {
+    // non-fatal
+  }
+}
+
+export function studyTimerElapsedMs(state: StudyTimerState, now = Date.now()): number {
+  return (
+    state.accumulatedMs +
+    (state.runningSince !== null ? Math.max(0, now - state.runningSince) : 0)
+  );
 }
 
 export async function setWeeklyGoalHours(hours: number): Promise<void> {

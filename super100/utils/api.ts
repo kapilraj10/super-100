@@ -1066,6 +1066,7 @@ export interface DailyStudy {
   date: string;
   quizSeconds: number;
   videoSeconds: number;
+  selfStudySeconds?: number;
   totalSeconds: number;
 }
 
@@ -1090,6 +1091,7 @@ export interface MyAnalytics {
   totals: {
     quizSeconds: number;
     videoSeconds: number;
+    selfStudySeconds?: number;
     totalSeconds: number;
     quizHours: number;
     videoHours: number;
@@ -1117,6 +1119,39 @@ interface AnalyticsEnvelope extends ApiEnvelope {
 export async function fetchMyAnalytics(): Promise<MyAnalytics> {
   const data = await request("/my-analytics", { method: "GET", auth: true });
   return (data as AnalyticsEnvelope).analytics;
+}
+
+// Self-study sessions: "learn with Super100" (stopwatch) and
+// "learn without Super100" (entered by hand)
+export interface StudySession {
+  _id: string;
+  mode: "app" | "manual";
+  subject: string;
+  note: string;
+  durationSeconds: number;
+  date: string;
+  createdAt: string;
+}
+
+export async function logStudySession(payload: {
+  mode: "app" | "manual";
+  durationSeconds: number;
+  subject?: string;
+  note?: string;
+  date?: string;
+  startedAt?: string;
+}): Promise<StudySession> {
+  const data = await request("/study-session", {
+    method: "POST",
+    body: payload,
+    auth: true,
+  });
+  return (data as ApiEnvelope & { session: StudySession }).session;
+}
+
+export async function fetchMyStudySessions(): Promise<StudySession[]> {
+  const data = await request("/study-sessions", { auth: true });
+  return (data as ApiEnvelope & { sessions?: StudySession[] }).sessions ?? [];
 }
 
 // ---------------------------------------------------------------------------

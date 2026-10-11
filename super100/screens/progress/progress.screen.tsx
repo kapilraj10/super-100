@@ -31,6 +31,7 @@ import { getWeeklyGoalHours, setWeeklyGoalHours } from "@utils/storage";
 // chart series colors — validated for colour-blind separation (dataviz check)
 const VIDEO_COLOR = "#208AEF";
 const QUIZ_COLOR = "#E8862A";
+const SELF_COLOR = "#1B7F4D";
 const BAR_MAX_HEIGHT = 110;
 const GOAL_OPTIONS = [5, 10, 15, 20, 30];
 const POINTS_PER_LEVEL = 200;
@@ -255,7 +256,7 @@ export default function ProgressScreen() {
               <Text style={styles.cardSub}>
                 {bestDay && bestDay.totalSeconds > 0
                   ? `Best day: ${dayLabel(bestDay.date, "long")} · ${formatDuration(bestDay.totalSeconds)}`
-                  : "Watch lessons or take quizzes to fill this chart"}
+                  : "Watch lessons, take quizzes or track study time to fill this chart"}
               </Text>
             </View>
           </View>
@@ -267,6 +268,7 @@ export default function ProgressScreen() {
                 {daily.map((day) => {
                   const videoH = (day.videoSeconds / maxDaySeconds) * BAR_MAX_HEIGHT;
                   const quizH = (day.quizSeconds / maxDaySeconds) * BAR_MAX_HEIGHT;
+                  const selfH = ((day.selfStudySeconds ?? 0) / maxDaySeconds) * BAR_MAX_HEIGHT;
                   const selected = day.date === selectedDay;
                   const dimmed = selectedDay !== null && !selected;
                   return (
@@ -274,16 +276,19 @@ export default function ProgressScreen() {
                       key={day.date}
                       style={styles.dayCol}
                       onPress={() => setSelectedDay(selected ? null : day.date)}
-                      accessibilityLabel={`${dayLabel(day.date, "long")}: ${formatDuration(day.videoSeconds)} video, ${formatDuration(day.quizSeconds)} MCQ`}
+                      accessibilityLabel={`${dayLabel(day.date, "long")}: ${formatDuration(day.videoSeconds)} video, ${formatDuration(day.quizSeconds)} MCQ, ${formatDuration(day.selfStudySeconds ?? 0)} self-study`}
                     >
                       <View style={[styles.barSlot, dimmed && styles.dimmed]}>
                         {day.totalSeconds > 0 ? (
                           <>
+                            {selfH > 0 ? (
+                              <View style={[styles.bar, styles.barTop, { height: Math.max(3, selfH), backgroundColor: SELF_COLOR }, (quizH > 0 || videoH > 0) && styles.barGap]} />
+                            ) : null}
                             {quizH > 0 ? (
-                              <View style={[styles.bar, styles.barTop, { height: Math.max(3, quizH), backgroundColor: QUIZ_COLOR }, videoH > 0 && styles.barGap]} />
+                              <View style={[styles.bar, selfH > 0 ? styles.barBottom : styles.barTop, { height: Math.max(3, quizH), backgroundColor: QUIZ_COLOR }, videoH > 0 && styles.barGap]} />
                             ) : null}
                             {videoH > 0 ? (
-                              <View style={[styles.bar, quizH > 0 ? styles.barBottom : styles.barTop, { height: Math.max(3, videoH), backgroundColor: VIDEO_COLOR }]} />
+                              <View style={[styles.bar, quizH > 0 || selfH > 0 ? styles.barBottom : styles.barTop, { height: Math.max(3, videoH), backgroundColor: VIDEO_COLOR }]} />
                             ) : null}
                           </>
                         ) : (
@@ -311,12 +316,18 @@ export default function ProgressScreen() {
                     <Text style={styles.tooltipText}>MCQ practice</Text>
                     <Text style={styles.tooltipValue}>{formatDuration(focusDay.quizSeconds)}</Text>
                   </View>
+                  <View style={styles.tooltipRow}>
+                    <View style={[styles.legendDot, { backgroundColor: SELF_COLOR }]} />
+                    <Text style={styles.tooltipText}>Self-study</Text>
+                    <Text style={styles.tooltipValue}>{formatDuration(focusDay.selfStudySeconds ?? 0)}</Text>
+                  </View>
                 </View>
               ) : null}
 
               <View style={styles.legend}>
                 <Legend color={VIDEO_COLOR} label={`Video · ${formatDuration(daily.reduce((s, d) => s + d.videoSeconds, 0))}`} />
                 <Legend color={QUIZ_COLOR} label={`MCQ · ${formatDuration(daily.reduce((s, d) => s + d.quizSeconds, 0))}`} />
+                <Legend color={SELF_COLOR} label={`Self-study · ${formatDuration(daily.reduce((s, d) => s + (d.selfStudySeconds ?? 0), 0))}`} />
                 <Text style={styles.hint}>Tap a bar for details</Text>
               </View>
             </>

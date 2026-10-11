@@ -25,6 +25,7 @@ import NotificationModel from "../models/notification.Model";
 import OrderModel from "../models/order.Model";
 import PaymentModel from "../models/payment.model";
 import StudyActivityModel from "../models/studyActivity.model";
+import StudySessionModel from "../models/studySession.model";
 import SubscriptionModel from "../models/subscription.model";
 import {
   AuthTokenPayload,
@@ -860,6 +861,7 @@ export const deleteMyAccount = CatchAsyncError(
         AttemptModel.deleteMany({ userId }),
         CourseProgressModel.deleteMany({ userId }),
         StudyActivityModel.deleteMany({ userId }),
+        StudySessionModel.deleteMany({ userId }),
         NotificationModel.deleteMany({ userId }),
         SubscriptionModel.deleteMany({ userId }),
       ]);
