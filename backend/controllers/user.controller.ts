@@ -227,17 +227,20 @@ export const loginUser = CatchAsyncError(
       }
 
       // one active session per account
-      const alreadyActive = await userHasActiveSession(user._id.toString());
+      const deviceId = resolveDeviceId(req, res);
+      const alreadyActive = await userHasActiveSession(
+        user._id.toString(),
+        deviceId
+      );
       if (alreadyActive) {
         return next(
           new ErrorHandler(
-            "This account is already logged in on another device.",
+            "This account is already logged in on another device. Please log out from that device first.",
             409
           )
         );
       }
 
-      const deviceId = resolveDeviceId(req, res);
       const sessionId = randomUUID();
 
       await createUserSession(
@@ -510,17 +513,20 @@ export const socialAuth = CatchAsyncError(
       }
 
       // social login is a login — enforce one active session per account
-      const alreadyActive = await userHasActiveSession(user._id.toString());
+      const deviceId = resolveDeviceId(req, res);
+      const alreadyActive = await userHasActiveSession(
+        user._id.toString(),
+        deviceId
+      );
       if (alreadyActive) {
         return next(
           new ErrorHandler(
-            "This account is already logged in on another device.",
+            "This account is already logged in on another device. Please log out from that device first.",
             409
           )
         );
       }
 
-      const deviceId = resolveDeviceId(req, res);
       const sessionId = randomUUID();
 
       await createUserSession(

@@ -2,6 +2,7 @@ import {
   clearAuthSession,
   getAccessToken,
   getAuthSession,
+  getDeviceId,
   saveAuthSession,
 } from "@utils/storage";
 
@@ -74,6 +75,7 @@ async function rawRequest(
 ): Promise<{ data: ApiEnvelope; response: Response }> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
+    "x-device-id": await getDeviceId(),
   };
 
   if (auth) {
@@ -101,6 +103,7 @@ async function refreshSession(): Promise<boolean> {
       method: "GET",
       headers: {
         "Content-Type": "application/json",
+        "x-device-id": await getDeviceId(),
         Authorization: `Bearer ${session.refreshToken}`,
       },
     });
@@ -113,8 +116,13 @@ async function refreshSession(): Promise<boolean> {
       refreshToken: data.refreshToken,
     });
     return true;
-  } catch {
-    await clearAuthSession();
+  } catch (error) {
+    // only drop the tokens when the server rejected them. A network error
+    // must keep them, otherwise the app forgets a session the server still
+    // holds and every later login hits "already logged in on another device".
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      await clearAuthSession();
+    }
     return false;
   }
 }
@@ -231,12 +239,17 @@ async function persistTokens(data: ApiEnvelope): Promise<AuthUser> {
   return user;
 }
 
+// null = the server says the session is gone. Network/server errors are
+// rethrown so callers can keep the cached session instead of discarding it.
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
   try {
     const data = await request("/me", { auth: true });
     return data.user ?? null;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      return null;
+    }
+    throw error;
   }
 }
 
