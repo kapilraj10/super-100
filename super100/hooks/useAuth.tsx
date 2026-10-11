@@ -16,6 +16,7 @@ import {
   resendActivationOtp,
   type AuthUser,
 } from "@utils/api";
+import { unregisterPushNotifications } from "@utils/notifications";
 import {
   clearAuthSession,
   getAuthSession,
@@ -111,6 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    await unregisterPushNotifications();
     await logoutUser();
     setUser(null);
     setStatus("unauthenticated");

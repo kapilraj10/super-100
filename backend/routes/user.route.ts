@@ -9,6 +9,8 @@ import {
   loginUser,
   logoutUser,
   refreshTokenUser,
+  registerPushToken,
+  removePushToken,
   registrationUser,
   resendActivationOtp,
   resetPassword,
@@ -37,6 +39,10 @@ userRouter.get("/refreshtoken", refreshTokenUser);
 userRouter.get("/logout", optionalAuth, logoutUser);
 
 userRouter.get("/me", isAutheticated, getUserInfo);
+
+userRouter.post("/push-token", isAutheticated, registerPushToken);
+
+userRouter.delete("/push-token", isAutheticated, removePushToken);
 
 userRouter.put("/update-user-info",isAutheticated, updateUserInfo);
 

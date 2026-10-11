@@ -239,6 +239,20 @@ async function persistTokens(data: ApiEnvelope): Promise<AuthUser> {
   return user;
 }
 
+// Phone notifications — tie this device's Expo push token to the user
+export async function registerPushToken(token: string): Promise<void> {
+  await request("/push-token", { method: "POST", body: { token }, auth: true });
+}
+
+export async function removePushToken(token: string): Promise<void> {
+  await request("/push-token", {
+    method: "DELETE",
+    body: { token },
+    auth: true,
+    allowRefreshRetry: false,
+  });
+}
+
 // Forgot password — backend emails a one-time reset link (web + app deep link)
 export async function requestPasswordReset(email: string): Promise<string> {
   const data = await request("/forgot-password", {

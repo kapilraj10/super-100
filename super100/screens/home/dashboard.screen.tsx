@@ -10,7 +10,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -120,8 +119,7 @@ export default function DashboardScreen() {
       );
     }
 
-    const { stats, subscription, recentAttempts, recommendedQuizzes } =
-      dashboard;
+    const { stats, recentAttempts, recommendedQuizzes } = dashboard;
 
     return (
       <>
@@ -148,33 +146,6 @@ export default function DashboardScreen() {
             label="Points"
           />
         </View>
-
-        {/* subscription banner */}
-        <Pressable
-          style={styles.subCard}
-          onPress={() => router.push("/(routes)/subscription")}
-        >
-          <LinearGradient
-            colors={[...Colors.gradient]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.subGradient}
-          >
-            <View style={{ flex: 1 }}>
-              <Text allowFontScaling={false} style={styles.subTitle}>
-                {subscription.hasActive
-                  ? `${subscription.planName} Active`
-                  : "Upgrade to Premium"}
-              </Text>
-              <Text allowFontScaling={false} style={styles.subMessage}>
-                {subscription.hasActive && subscription.endDate
-                  ? `Valid till ${new Date(subscription.endDate).toDateString()}`
-                  : "Unlock all premium mock tests & features"}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
-          </LinearGradient>
-        </Pressable>
 
         {/* progress snapshot */}
         <Pressable
@@ -471,33 +442,6 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_400Regular",
     fontSize: 11.5,
     color: Colors.textMuted,
-  },
-  subCard: {
-    borderRadius: 18,
-    overflow: "hidden",
-    elevation: 3,
-    shadowColor: Colors.primary,
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-  },
-  subGradient: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 15,
-    gap: 8,
-  },
-  subTitle: {
-    fontFamily: "Raleway_700Bold",
-    fontSize: 15.5,
-    color: "#FFFFFF",
-  },
-  subMessage: {
-    fontFamily: "Nunito_400Regular",
-    fontSize: 12.5,
-    color: "#E3F0FF",
-    marginTop: 2,
   },
   sectionHeader: {
     flexDirection: "row",

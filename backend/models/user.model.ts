@@ -18,6 +18,7 @@ export interface IUser extends Document {
   courses: Array<{ courseId: string }>;
   examType?: string;
   targetYear?: string;
+  pushTokens?: string[];
   comparePassword: (password: string) => Promise<boolean>;
   SignAccessToken: (sessionId: string) => string;
   SignRefreshToken: (sessionId: string) => string;
@@ -69,6 +70,12 @@ const userSchema: Schema<IUser> = new mongoose.Schema(
     targetYear: {
       type: String,
       default: "",
+    },
+    // Expo push tokens of the devices this user is signed in on
+    pushTokens: {
+      type: [String],
+      default: [],
+      select: false,
     },
   },
   { timestamps: true }

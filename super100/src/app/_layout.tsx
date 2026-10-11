@@ -10,6 +10,7 @@ import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
 
 import { ZoomNativeHost } from "@components/liveclass/zoom.native.host";
+import { NotificationsHost } from "@components/notifications/notifications.host";
 import { AuthProvider } from "@hooks/useAuth";
 
 import "../global.css";
@@ -36,10 +37,12 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <ZoomNativeHost>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false }} />
-      </ZoomNativeHost>
+      <NotificationsHost>
+        <ZoomNativeHost>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false }} />
+        </ZoomNativeHost>
+      </NotificationsHost>
     </AuthProvider>
   );
 }

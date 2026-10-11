@@ -1,0 +1,92 @@
+import * as Notifications from "expo-notifications";
+import { useRouter } from "expo-router";
+import React, { useEffect } from "react";
+import { AppState } from "react-native";
+
+import { useAuth } from "@hooks/useAuth";
+import { fetchMyNotifications } from "@utils/api";
+import {
+  registerForPushNotifications,
+  showLocalNotification,
+} from "@utils/notifications";
+
+const POLL_INTERVAL_MS = 30000;
+
+// Wires app notifications to the phone's notification tray (with sound):
+// - registers this device for server push once the user is signed in
+// - if push isn't available, polls while the app is open and raises a local
+//   notification for each new one
+// - tapping a notification opens the notifications screen
+export function NotificationsHost({ children }: { children: React.ReactNode }) {
+  const { status } = useAuth();
+  const router = useRouter();
+  const lastResponse = Notifications.useLastNotificationResponse();
+
+  useEffect(() => {
+    // wait for the session so a cold start doesn't race the index redirect
+    if (!lastResponse || status !== "authenticated") return;
+    router.push("/notifications");
+    void Notifications.clearLastNotificationResponseAsync();
+  }, [lastResponse, status, router]);
+
+  useEffect(() => {
+    if (status !== "authenticated") return;
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let seen: Set<string> | null = null;
+
+    const poll = async () => {
+      try {
+        const { notifications } = await fetchMyNotifications();
+        if (cancelled) return;
+        if (seen === null) {
+          // first load: only notifications that arrive from now on are new
+          seen = new Set(notifications.map((n) => n._id));
+          return;
+        }
+        for (const n of notifications) {
+          if (seen.has(n._id)) continue;
+          seen.add(n._id);
+          if (n.status === "unread") {
+            await showLocalNotification(n.title, n.message, {
+              type: "notification",
+              notificationId: n._id,
+            });
+          }
+        }
+      } catch {
+        // offline — try again on the next tick
+      }
+    };
+
+    const startPolling = () => {
+      if (timer || cancelled) return;
+      void poll();
+      timer = setInterval(() => void poll(), POLL_INTERVAL_MS);
+    };
+    const stopPolling = () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+    };
+
+    let appStateSub: { remove: () => void } | null = null;
+
+    void registerForPushNotifications().then((pushReady) => {
+      if (cancelled || pushReady) return;
+      if (AppState.currentState === "active") startPolling();
+      appStateSub = AppState.addEventListener("change", (state) => {
+        if (state === "active") startPolling();
+        else stopPolling();
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      stopPolling();
+      appStateSub?.remove();
+    };
+  }, [status]);
+
+  return <>{children}</>;
+}
