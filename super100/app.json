@@ -2,7 +2,7 @@
   "expo": {
     "name": "super100",
     "slug": "super100",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "super100",
@@ -21,7 +21,8 @@
     },
     "android": {
       "package": "com.kapil.super100",
-      "versionCode": 3,
+      "allowBackup": false,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/icon-adaptive.png"

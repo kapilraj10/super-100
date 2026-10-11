@@ -239,6 +239,30 @@ async function persistTokens(data: ApiEnvelope): Promise<AuthUser> {
   return user;
 }
 
+// Forgot password — backend emails a one-time reset link (web + app deep link)
+export async function requestPasswordReset(email: string): Promise<string> {
+  const data = await request("/forgot-password", {
+    method: "POST",
+    body: { email, platform: "app" },
+  });
+  return (
+    data.message ??
+    "If an account exists for this email, a password reset link has been sent."
+  );
+}
+
+// Reset password with the token from the emailed link
+export async function resetPassword(payload: {
+  token: string;
+  password: string;
+}): Promise<string> {
+  const data = await request("/reset-password", {
+    method: "POST",
+    body: payload,
+  });
+  return data.message ?? "Password reset successfully.";
+}
+
 // null = the server says the session is gone. Network/server errors are
 // rethrown so callers can keep the cached session instead of discarding it.
 export async function fetchCurrentUser(): Promise<AuthUser | null> {

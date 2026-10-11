@@ -55,8 +55,8 @@ export default function OnboardingSlide({
           illustrationStyle,
         ]}
       >
-        <View style={styles.decorCircleLarge} />
-        <View style={styles.decorCircleSmall} />
+        <View style={[styles.decorCircleLarge, compact && styles.decorCircleLargeCompact]} />
+        <View style={[styles.decorCircleSmall, compact && styles.decorCircleSmallCompact]} />
 
         <LinearGradient
           colors={["#EAF4FF", "#D6EAFF"]}
@@ -195,6 +195,20 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     lineHeight: 20,
     marginTop: 8,
+  },
+  // the decor circles must shrink with the hero or they spill past the
+  // compact box and get clipped under the top bar
+  decorCircleLargeCompact: {
+    width: 144,
+    height: 144,
+    borderRadius: 72,
+  },
+  decorCircleSmallCompact: {
+    top: -2,
+    right: 4,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
   },
   illustrationCompact: {
     width: 150,

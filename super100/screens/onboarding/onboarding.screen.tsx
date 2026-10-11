@@ -115,7 +115,9 @@ export default function OnBoarding() {
           index={index}
           scrollX={scrollX}
           itemWidth={itemWidth}
-          compact={item.kind === "personalize"}
+          // slides with a feature list need the compact hero or the list
+          // runs off the bottom of the screen
+          compact={item.kind === "personalize" || Boolean(item.features?.length)}
         >
           {item.kind === "personalize" ? (
             <ScrollView
@@ -144,7 +146,12 @@ export default function OnBoarding() {
               />
             </ScrollView>
           ) : item.features && item.features.length > 0 ? (
-            <View style={styles.features}>
+            <ScrollView
+              style={styles.featuresScroll}
+              contentContainerStyle={styles.features}
+              showsVerticalScrollIndicator={false}
+              nestedScrollEnabled
+            >
               {item.features.map((feature) => (
                 <FeatureRow
                   key={feature.label}
@@ -152,7 +159,7 @@ export default function OnBoarding() {
                   label={feature.label}
                 />
               ))}
-            </View>
+            </ScrollView>
           ) : null}
         </OnboardingSlide>
       </View>
@@ -202,7 +209,7 @@ export default function OnBoarding() {
         onScrollEndDrag={syncActiveIndex}
       />
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 30 }]}>
         {isLast && !canFinish ? (
           <Text style={styles.hintText}>
             Choose what you're preparing for and your target year to continue
@@ -311,10 +318,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.textMuted,
   },
+  featuresScroll: {
+    width: "100%",
+    flexShrink: 1,
+  },
   features: {
     width: "100%",
-    gap: 12,
-    marginTop: 28,
+    gap: 10,
+    marginTop: 20,
+    paddingBottom: 8,
   },
   featureRow: {
     flexDirection: "row",
@@ -325,18 +337,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 16,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 9,
   },
   featureEmojiWrap: {
-    width: 38,
-    height: 38,
+    width: 34,
+    height: 34,
     borderRadius: 12,
     backgroundColor: "#E3EFFF",
     alignItems: "center",
     justifyContent: "center",
   },
   featureEmoji: {
-    fontSize: 19,
+    fontSize: 17,
   },
   featureLabel: {
     fontFamily: "Nunito_700Bold",
@@ -346,7 +358,8 @@ const styles = StyleSheet.create({
   },
   footer: {
     paddingHorizontal: 24,
-    gap: 20,
+    paddingTop: 12,
+    gap: 16,
   },
   controls: {
     flexDirection: "row",

@@ -36,7 +36,7 @@ export const ONBOARDING_SLIDES: OnboardingSlideData[] = [
     kind: "content",
     heroEmoji: "🩺",
     badgeEmojis: ["📚", "🎓"],
-    title: "Your Journey to MBBS Starts Here 🚀",
+    title: "Your Journey to MBBS Starts Here\u00A0🚀",
     description:
       "Prepare smarter, practice daily, and move one step closer to your medical dream.",
     ctaLabel: "Get Started",
@@ -47,7 +47,7 @@ export const ONBOARDING_SLIDES: OnboardingSlideData[] = [
     kind: "content",
     heroEmoji: "📚",
     badgeEmojis: ["🧠", "📊"],
-    title: "Everything You Need to Crack CEE 📚",
+    title: "Everything You Need to Crack CEE\u00A0📚",
     description:
       "Access chapter-wise notes, practice questions, mock tests, and learning resources in one place.",
     ctaLabel: "Continue",
@@ -63,7 +63,7 @@ export const ONBOARDING_SLIDES: OnboardingSlideData[] = [
     kind: "content",
     heroEmoji: "🎯",
     badgeEmojis: ["📈", "🏆"],
-    title: "Practice. Analyze. Improve. 🎯",
+    title: "Practice. Analyze. Improve.\u00A0🎯",
     description:
       "Take mock tests, discover your weak areas, and improve your performance every day.",
     ctaLabel: "Continue",
@@ -79,7 +79,7 @@ export const ONBOARDING_SLIDES: OnboardingSlideData[] = [
     kind: "personalize",
     heroEmoji: "👋",
     badgeEmojis: ["⚙️", "✨"],
-    title: "Let's Personalize Your Preparation 👋",
+    title: "Let's Personalize Your Preparation\u00A0👋",
     description: "Tell us about your goals so we can tailor your experience.",
     ctaLabel: "Start Learning 🚀",
     features: [],
