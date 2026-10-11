@@ -5,6 +5,7 @@ export interface IStudyActivity extends Document {
   date: string; // "YYYY-MM-DD" (UTC)
   quizSeconds: number;
   videoSeconds: number;
+  selfStudySeconds: number;
 }
 
 const studyActivitySchema = new Schema<IStudyActivity>({
@@ -22,6 +23,11 @@ const studyActivitySchema = new Schema<IStudyActivity>({
     default: 0,
   },
   videoSeconds: {
+    type: Number,
+    default: 0,
+  },
+  // stopwatch ("learn with Super100") + manual ("learn without") sessions
+  selfStudySeconds: {
     type: Number,
     default: 0,
   },

@@ -147,6 +147,30 @@ export default function DashboardScreen() {
           />
         </View>
 
+        {/* study tracker */}
+        <View style={styles.studyCard}>
+          <View style={styles.studyHeader}>
+            <Ionicons name="time" size={18} color={Colors.primaryDark} />
+            <Text style={styles.studyTitle}>Track your study time</Text>
+          </View>
+          <View style={styles.studyButtons}>
+            <Pressable
+              style={({ pressed }) => [styles.studyButton, styles.studyButtonPrimary, pressed && { opacity: 0.85 }]}
+              onPress={() => router.push({ pathname: "/(routes)/study", params: { mode: "app" } })}
+            >
+              <Ionicons name="stopwatch" size={20} color="#FFFFFF" />
+              <Text style={[styles.studyButtonText, { color: "#FFFFFF" }]}>Learn with Super100</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.studyButton, pressed && { opacity: 0.85 }]}
+              onPress={() => router.push({ pathname: "/(routes)/study", params: { mode: "manual" } })}
+            >
+              <Ionicons name="create" size={20} color={Colors.primaryDark} />
+              <Text style={styles.studyButtonText}>Learn without Super100</Text>
+            </Pressable>
+          </View>
+        </View>
+
         {/* progress snapshot */}
         <Pressable
           style={styles.progressCard}
@@ -458,6 +482,35 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_700Bold",
     fontSize: 13,
     color: Colors.primaryDark,
+  },
+  studyCard: {
+    backgroundColor: Colors.background,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 14,
+    gap: 12,
+  },
+  studyHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+  studyTitle: { fontFamily: "Raleway_700Bold", fontSize: 15, color: Colors.textPrimary },
+  studyButtons: { flexDirection: "row", gap: 10 },
+  studyButton: {
+    flex: 1,
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.chipBackground,
+  },
+  studyButtonPrimary: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  studyButtonText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13,
+    color: Colors.primaryDark,
+    textAlign: "center",
   },
   quickGrid: {
     flexDirection: "row",

@@ -1,14 +1,26 @@
-import Constants from "expo-constants";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Device from "expo-device";
-import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
 import { registerPushToken, removePushToken } from "@utils/api";
 
+type NotificationsModule = typeof import("expo-notifications");
+
+// Expo Go (SDK 53+) throws as soon as expo-notifications is imported on
+// Android, so the module is only loaded in development/production builds.
+// In Expo Go notifications are simply disabled.
+export const notificationsSupported =
+  Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+
+const Notifications: NotificationsModule | null = notificationsSupported
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require("expo-notifications") as NotificationsModule)
+  : null;
+
 export const NOTIFICATION_CHANNEL_ID = "default";
 
 // show the banner and play the sound even while the app is open
-Notifications.setNotificationHandler({
+Notifications?.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
     shouldShowList: true,
@@ -22,7 +34,7 @@ let currentPushToken: string | null = null;
 // Android 13+ only shows the permission prompt once a channel exists, and
 // the channel decides sound/vibration for every notification on it
 async function ensureChannel(): Promise<void> {
-  if (Platform.OS !== "android") return;
+  if (!Notifications || Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync(NOTIFICATION_CHANNEL_ID, {
     name: "Notifications",
     importance: Notifications.AndroidImportance.MAX,
@@ -33,6 +45,7 @@ async function ensureChannel(): Promise<void> {
 }
 
 export async function ensureNotificationPermission(): Promise<boolean> {
+  if (!Notifications) return false;
   await ensureChannel();
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
@@ -42,8 +55,9 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 }
 
 // Returns true when the server can push to this device. False means push is
-// unavailable (simulator, permission denied, FCM not configured, offline).
+// unavailable (Expo Go, simulator, permission denied, FCM not configured, offline).
 export async function registerForPushNotifications(): Promise<boolean> {
+  if (!Notifications) return false;
   if (!(await ensureNotificationPermission())) return false;
   if (!Device.isDevice) return false;
 
@@ -80,9 +94,29 @@ export async function showLocalNotification(
   body: string,
   data: Record<string, unknown> = {},
 ): Promise<void> {
+  if (!Notifications) return;
   await Notifications.scheduleNotificationAsync({
     content: { title, body, data, sound: "default" },
     trigger:
       Platform.OS === "android" ? { channelId: NOTIFICATION_CHANNEL_ID } : null,
   });
+}
+
+// Calls onOpen when the user taps a notification — including the one that
+// launched the app from a killed state. Returns an unsubscribe function.
+export function onNotificationOpened(onOpen: () => void): () => void {
+  if (!Notifications) return () => {};
+  const mod = Notifications;
+
+  void mod.getLastNotificationResponseAsync().then((response) => {
+    if (!response) return;
+    onOpen();
+    void mod.clearLastNotificationResponseAsync();
+  });
+
+  const subscription = mod.addNotificationResponseReceivedListener(() => {
+    onOpen();
+    void mod.clearLastNotificationResponseAsync();
+  });
+  return () => subscription.remove();
 }

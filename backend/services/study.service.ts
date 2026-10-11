@@ -6,19 +6,22 @@ import QuizModel from "../models/quiz.model";
 
 export const todayKey = (): string => new Date().toISOString().slice(0, 10);
 
-// increment today's per-(user, day) study bucket. Supports both quiz and video.
+// increment a per-(user, day) study bucket (today unless a date is given).
+// Supports quiz, video and self-study time.
 export const recordStudyActivity = async (
   userId: string,
-  delta: { quizSeconds?: number; videoSeconds?: number }
+  delta: { quizSeconds?: number; videoSeconds?: number; selfStudySeconds?: number },
+  date: string = todayKey()
 ): Promise<void> => {
   const quizSeconds = Math.max(0, Math.round(delta.quizSeconds ?? 0));
   const videoSeconds = Math.max(0, Math.round(delta.videoSeconds ?? 0));
+  const selfStudySeconds = Math.max(0, Math.round(delta.selfStudySeconds ?? 0));
 
-  if (quizSeconds === 0 && videoSeconds === 0) return;
+  if (quizSeconds === 0 && videoSeconds === 0 && selfStudySeconds === 0) return;
 
   await StudyActivityModel.updateOne(
-    { userId, date: todayKey() },
-    { $inc: { quizSeconds, videoSeconds } },
+    { userId, date },
+    { $inc: { quizSeconds, videoSeconds, selfStudySeconds } },
     { upsert: true }
   );
 };
@@ -27,7 +30,15 @@ export const recordStudyActivity = async (
 export const recentDailyStudy = async (
   userId: string,
   days: number
-): Promise<Array<{ date: string; quizSeconds: number; videoSeconds: number }>> => {
+): Promise<
+  Array<{
+    date: string;
+    quizSeconds: number;
+    videoSeconds: number;
+    selfStudySeconds: number;
+    totalSeconds: number;
+  }>
+> => {
   const keys: string[] = [];
   const now = new Date();
   for (let i = days - 1; i >= 0; i--) {
@@ -45,10 +56,15 @@ export const recentDailyStudy = async (
 
   return keys.map((date) => {
     const row = byDate.get(date);
+    const quizSeconds = row?.quizSeconds ?? 0;
+    const videoSeconds = row?.videoSeconds ?? 0;
+    const selfStudySeconds = row?.selfStudySeconds ?? 0;
     return {
       date,
-      quizSeconds: row?.quizSeconds ?? 0,
-      videoSeconds: row?.videoSeconds ?? 0,
+      quizSeconds,
+      videoSeconds,
+      selfStudySeconds,
+      totalSeconds: quizSeconds + videoSeconds + selfStudySeconds,
     };
   });
 };
@@ -57,7 +73,11 @@ export const recentDailyStudy = async (
 export const computeStudyStreak = async (userId: string): Promise<number> => {
   const rows = await StudyActivityModel.find({
     userId,
-    $or: [{ quizSeconds: { $gt: 0 } }, { videoSeconds: { $gt: 0 } }],
+    $or: [
+      { quizSeconds: { $gt: 0 } },
+      { videoSeconds: { $gt: 0 } },
+      { selfStudySeconds: { $gt: 0 } },
+    ],
   })
     .select("date")
     .lean();
@@ -87,6 +107,7 @@ export const computeStudyStreak = async (userId: string): Promise<number> => {
 export const lifetimeStudyTotals = async (userId: string): Promise<{
   quizSeconds: number;
   videoSeconds: number;
+  selfStudySeconds: number;
   totalSeconds: number;
 }> => {
   const rows = await StudyActivityModel.aggregate([
@@ -96,6 +117,7 @@ export const lifetimeStudyTotals = async (userId: string): Promise<{
         _id: null,
         quizSeconds: { $sum: "$quizSeconds" },
         videoSeconds: { $sum: "$videoSeconds" },
+        selfStudySeconds: { $sum: "$selfStudySeconds" },
       },
     },
   ]);
@@ -103,10 +125,12 @@ export const lifetimeStudyTotals = async (userId: string): Promise<{
   const row = rows[0];
   const quizSeconds = row?.quizSeconds ?? 0;
   const videoSeconds = row?.videoSeconds ?? 0;
+  const selfStudySeconds = row?.selfStudySeconds ?? 0;
   return {
     quizSeconds,
     videoSeconds,
-    totalSeconds: quizSeconds + videoSeconds,
+    selfStudySeconds,
+    totalSeconds: quizSeconds + videoSeconds + selfStudySeconds,
   };
 };
 
@@ -255,9 +279,11 @@ export const buildStudyAnalytics = async (userId: string) => {
     totals: {
       quizSeconds: totals.quizSeconds,
       videoSeconds: totals.videoSeconds,
+      selfStudySeconds: totals.selfStudySeconds,
       totalSeconds: totals.totalSeconds,
       quizHours: Math.round((totals.quizSeconds / 3600) * 100) / 100,
       videoHours: Math.round((totals.videoSeconds / 3600) * 100) / 100,
+      selfStudyHours: Math.round((totals.selfStudySeconds / 3600) * 100) / 100,
       totalHours: Math.round((totals.totalSeconds / 3600) * 100) / 100,
     },
     counts,

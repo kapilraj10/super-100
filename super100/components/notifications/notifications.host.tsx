@@ -1,4 +1,3 @@
-import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import React, { useEffect } from "react";
 import { AppState } from "react-native";
@@ -6,6 +5,8 @@ import { AppState } from "react-native";
 import { useAuth } from "@hooks/useAuth";
 import { fetchMyNotifications } from "@utils/api";
 import {
+  notificationsSupported,
+  onNotificationOpened,
   registerForPushNotifications,
   showLocalNotification,
 } from "@utils/notifications";
@@ -20,17 +21,15 @@ const POLL_INTERVAL_MS = 30000;
 export function NotificationsHost({ children }: { children: React.ReactNode }) {
   const { status } = useAuth();
   const router = useRouter();
-  const lastResponse = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
     // wait for the session so a cold start doesn't race the index redirect
-    if (!lastResponse || status !== "authenticated") return;
-    router.push("/notifications");
-    void Notifications.clearLastNotificationResponseAsync();
-  }, [lastResponse, status, router]);
+    if (status !== "authenticated") return;
+    return onNotificationOpened(() => router.push("/notifications"));
+  }, [status, router]);
 
   useEffect(() => {
-    if (status !== "authenticated") return;
+    if (status !== "authenticated" || !notificationsSupported) return;
 
     let cancelled = false;
     let timer: ReturnType<typeof setInterval> | null = null;
