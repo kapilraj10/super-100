@@ -93,30 +93,25 @@ export const authApi = apiSlice.injectEndpoints({
         }
       },
     }),
-    socialAuth: builder.mutation({
-      query: ({ email, name, avatar }) => ({
-        url: "social-auth",
+    forgotPassword: builder.mutation<
+      { success: boolean; message: string },
+      { email: string }
+    >({
+      query: ({ email }) => ({
+        url: "forgot-password",
         method: "POST",
-        body: {
-          email,
-          name,
-          avatar,
-        },
-        credentials: "include" as const,
+        body: { email, platform: "web" },
       }),
-      async onQueryStarted(arg, { queryFulfilled, dispatch }) {
-        try {
-          const result = await queryFulfilled;
-          dispatch(
-            userLoggedIn({
-              accessToken: result.data.accessToken,
-              user: result.data.user,
-            }),
-          );
-        } catch (error: any) {
-          // handled by RTK Query error state in components
-        }
-      },
+    }),
+    resetPassword: builder.mutation<
+      { success: boolean; message: string },
+      { token: string; password: string }
+    >({
+      query: (body) => ({
+        url: "reset-password",
+        method: "POST",
+        body,
+      }),
     }),
     logOut: builder.mutation<{ success: boolean; message: string }, void>({
       query: () => ({
@@ -162,7 +157,8 @@ export const {
   useActivationMutation,
   useResendActivationOtpMutation,
   useLoginMutation,
-  useSocialAuthMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
   useLogOutMutation,
   useDeleteMyAccountMutation,
 } = authApi;

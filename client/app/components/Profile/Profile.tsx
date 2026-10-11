@@ -2,7 +2,6 @@
 import React, { FC, useEffect, useState } from "react";
 import SideBarProfile from "./SideBarProfile";
 import { useLogOutMutation } from "../../../redux/features/auth/authApi";
-import { signOut } from "next-auth/react";
 import ProfileInfo from "./ProfileInfo";
 import ChangePassword from "./ChangePassword";
 import CourseCard from "../Course/CourseCard";
@@ -27,7 +26,7 @@ const Profile: FC<Props> = ({ user }) => {
 
   useEffect(() => {
     if (logoutSuccess) {
-      signOut();
+      window.location.href = "/";
     }
   }, [logoutSuccess]);
 

@@ -8,12 +8,8 @@ import CustomModal from "../utils/CustomModal";
 import Login from "./Auth/Login";
 import SignUp from "./Auth/SignUp";
 import Verification from "./Auth/Verification";
-import { signOut, useSession } from "next-auth/react";
-import {
-  useLogOutMutation,
-  useSocialAuthMutation,
-} from "@/redux/features/auth/authApi";
-import { toast } from "react-hot-toast";
+import ForgotPassword from "./Auth/ForgotPassword";
+import { useLogOutMutation } from "@/redux/features/auth/authApi";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
 import { FiMenu, FiX, FiUser, FiLogOut, FiSettings } from "react-icons/fi";
 import { usePathname } from "next/navigation";
@@ -31,27 +27,9 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
-  const { data: userData, isLoading, refetch } = useLoadUserQuery(undefined, {});
-  const { data } = useSession();
-  const [socialAuth, { isSuccess, error }] = useSocialAuthMutation();
+  const { data: userData, refetch } = useLoadUserQuery(undefined, {});
   const [logOut, { isLoading: logoutLoading }] = useLogOutMutation();
   const pathname = usePathname();
-
-  useEffect(() => {
-    if (!isLoading) {
-      if (!userData && data) {
-        socialAuth({
-          email: data?.user?.email,
-          name: data?.user?.name,
-          avatar: data.user?.image,
-        });
-        refetch();
-      }
-      if (data === null && isSuccess) {
-        toast.success("Login Successfully");
-      }
-    }
-  }, [data, userData, isLoading]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
@@ -72,7 +50,7 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
     } catch {
       // best-effort — still clear the local session below
     }
-    signOut({ callbackUrl: "/" });
+    window.location.href = "/";
   };
 
   return (
@@ -257,6 +235,9 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
       )}
       {route === "Sign-Up" && open && (
         <CustomModal open={open} setOpen={setOpen} setRoute={setRoute} activeItem={activeItem} component={SignUp} />
+      )}
+      {route === "Forgot-Password" && open && (
+        <CustomModal open={open} setOpen={setOpen} setRoute={setRoute} activeItem={activeItem} component={ForgotPassword} />
       )}
       {route === "Verification" && open && (
         <CustomModal open={open} setOpen={setOpen} setRoute={setRoute} activeItem={activeItem} component={Verification} />
