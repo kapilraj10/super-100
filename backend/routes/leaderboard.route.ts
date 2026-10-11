@@ -1,9 +1,16 @@
 import express from "express";
-import { optionalAuth } from "../middleware/auth";
+import { authorizeRoles, isAutheticated, optionalAuth } from "../middleware/auth";
 import {
   getLeaderboard,
   getLeaderboardCategories,
 } from "../controllers/leaderboard.controller";
+import {
+  createCeeRanker,
+  deleteCeeRanker,
+  getAdminCeeRankers,
+  getCeeRankers,
+  updateCeeRanker,
+} from "../controllers/ceeRanker.controller";
 
 const leaderboardRouter = express.Router();
 
@@ -13,5 +20,12 @@ leaderboardRouter.get(
   "/leaderboard-categories",
   getLeaderboardCategories
 );
+
+// CEE toppers ("CEE rankers") — managed by the admin, public to read
+leaderboardRouter.get("/cee-rankers", getCeeRankers);
+leaderboardRouter.get("/admin/cee-rankers", isAutheticated, authorizeRoles("admin"), getAdminCeeRankers);
+leaderboardRouter.post("/admin/cee-ranker", isAutheticated, authorizeRoles("admin"), createCeeRanker);
+leaderboardRouter.put("/admin/cee-ranker/:id", isAutheticated, authorizeRoles("admin"), updateCeeRanker);
+leaderboardRouter.delete("/admin/cee-ranker/:id", isAutheticated, authorizeRoles("admin"), deleteCeeRanker);
 
 export default leaderboardRouter;
