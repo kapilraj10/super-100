@@ -29,6 +29,15 @@ meetingRouter.delete("/meetings/:id", isAutheticated, authorizeRoles("admin"), d
 
 meetingRouter.post("/meetings/:id/join", joinAuth, joinMeeting);
 
+// opening the join URL in a browser tab sends a GET — say so instead of a
+// misleading "route not found"
+meetingRouter.all("/meetings/:id/join", (_req: Request, res: Response) => {
+  res.set("Allow", "POST").status(405).json({
+    success: false,
+    message: "Use POST to join a meeting. Open the class from the website's Live Classes page instead.",
+  });
+});
+
 meetingRouter.post("/meetings/:id/mobile-token", isAutheticated, createMobileMeetingToken);
 
 export default meetingRouter;
