@@ -20,6 +20,7 @@ import {
   FiBookOpen,
   FiTag,
   FiSliders,
+  FiAward,
   FiBarChart2,
   FiCalendar,
   FiClock,
@@ -204,6 +205,8 @@ const Sidebar = () => {
           <Item title="Live Classes" to="/admin/live-classes" icon={<FiTv />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
 
           <Item title="Routines" to="/admin/routines" icon={<FiCalendar />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+
+          <Item title="CEE Rankers" to="/admin/cee-rankers" icon={<FiAward />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Quizzes" to="/admin/quizzes" icon={<FiHelpCircle />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Create Quiz" to="/admin/create-quiz" icon={<FiHelpCircle />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Quiz Import" to="/admin/bulk-import-quiz" icon={<FiLayers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />

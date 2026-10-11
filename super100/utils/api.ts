@@ -458,6 +458,25 @@ export interface LeaderboardData {
   me: LeaderboardEntry | null;
 }
 
+// CEE toppers added by the admin (separate from the automatic test leaderboard)
+export interface CeeRanker {
+  _id: string;
+  name: string;
+  rank: number;
+  year: number;
+  score?: number;
+  college: string;
+  district: string;
+  message: string;
+  photo?: { url?: string };
+}
+
+export async function fetchCeeRankers(): Promise<{ years: number[]; rankers: CeeRanker[] }> {
+  const data = await request("/cee-rankers");
+  const envelope = data as ApiEnvelope & { years?: number[]; rankers?: CeeRanker[] };
+  return { years: envelope.years ?? [], rankers: envelope.rankers ?? [] };
+}
+
 export interface Plan {
   _id: string;
   name: string;
