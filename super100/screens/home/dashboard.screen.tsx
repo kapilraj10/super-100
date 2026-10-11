@@ -33,6 +33,7 @@ const QUICK_ACTIONS: Array<{
   { label: "My Courses", icon: "book", href: "/(routes)/my-courses", tint: "#0B63D0", bg: "#EAF4FF" },
   { label: "Live", icon: "videocam", href: "/(routes)/live-classes", tint: "#D93025", bg: "#FDECEC" },
   { label: "Quizzes", icon: "grid", href: "/(tabs)/quiz", tint: "#7C3AED", bg: "#F1EAFE" },
+  { label: "Routine", icon: "calendar", href: "/(routes)/routine", tint: "#0E7490", bg: "#E0F5F9" },
   { label: "Progress", icon: "analytics", href: "/(routes)/progress", tint: "#1B7F4D", bg: "#E6F6EE" },
   { label: "History", icon: "time", href: "/(routes)/history", tint: "#B45309", bg: "#FFF4E0" },
 ];

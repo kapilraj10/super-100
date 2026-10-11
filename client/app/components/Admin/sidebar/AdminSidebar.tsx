@@ -21,6 +21,7 @@ import {
   FiTag,
   FiSliders,
   FiBarChart2,
+  FiCalendar,
   FiClock,
   FiShoppingBag,
   FiLogOut,
@@ -201,6 +202,8 @@ const Sidebar = () => {
           <Item title="Create Course" to="/admin/create-course" icon={<FiVideo />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Courses" to="/admin/courses" icon={<FiVideo />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Live Classes" to="/admin/live-classes" icon={<FiTv />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+
+          <Item title="Routines" to="/admin/routines" icon={<FiCalendar />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Quizzes" to="/admin/quizzes" icon={<FiHelpCircle />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Create Quiz" to="/admin/create-quiz" icon={<FiHelpCircle />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Quiz Import" to="/admin/bulk-import-quiz" icon={<FiLayers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />

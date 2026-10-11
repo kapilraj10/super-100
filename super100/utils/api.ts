@@ -1121,6 +1121,32 @@ export async function fetchMyAnalytics(): Promise<MyAnalytics> {
   return (data as AnalyticsEnvelope).analytics;
 }
 
+// Routines published by the admin: "class" = teachers' class timetable,
+// "study" = suggested study routine
+export interface RoutineEntry {
+  day: number; // 0 = Sunday … 6 = Saturday
+  startTime: string; // "HH:MM" 24h
+  endTime: string;
+  subject: string;
+  teacher?: string;
+  note?: string;
+}
+
+export interface Routine {
+  _id: string;
+  type: "class" | "study";
+  title: string;
+  description: string;
+  file?: { url?: string; mimeType?: string; name?: string };
+  entries: RoutineEntry[];
+  updatedAt: string;
+}
+
+export async function fetchRoutines(): Promise<Routine[]> {
+  const data = await request("/routines", { auth: true });
+  return (data as ApiEnvelope & { routines?: Routine[] }).routines ?? [];
+}
+
 // Self-study sessions: "learn with Super100" (stopwatch) and
 // "learn without Super100" (entered by hand)
 export interface StudySession {

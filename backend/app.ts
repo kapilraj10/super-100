@@ -20,6 +20,7 @@ import dashboardRouter from "./routes/dashboard.route";
 import leaderboardRouter from "./routes/leaderboard.route";
 import subscriptionRouter from "./routes/subscription.route";
 import chatRouter from "./routes/chat.route";
+import routineRouter from "./routes/routine.route";
 import { rateLimit } from "express-rate-limit";
 import connectDB from "./utils/db";
 import { initSocketServer } from "./socketServer";
@@ -106,6 +107,7 @@ app.use(
   meetingRouter,
   paymentRouter,
   chatRouter,
+  routineRouter,
 );
 
 // testing api
