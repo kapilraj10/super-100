@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only server.ts",
     "build": "tsc && node scripts/copy-mail-templates.mjs",
-    "start": "node build/server.js"
+    "start": "node build/server.js",
+    "migrate:zoom": "tsc && node build/scripts/migrate-jitsi-to-zoom.js"
   },
   "author": "EC & SPM Project",
   "license": "ISC",

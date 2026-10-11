@@ -1,13 +1,16 @@
 import mongoose from "mongoose";
 
+// a scheduled Zoom meeting ("live class"). title/scheduledAt/durationMinutes
+// are the meeting's topic/start time/duration. the Zoom start_url is never
+// stored — the host starts through the Meeting SDK with a fresh ZAK instead.
 export interface ILiveClass extends mongoose.Document {
   title: string;
   description?: string;
   courseId?: string;
   scheduledAt: Date;
   durationMinutes: number;
-  jitsiRoom?: string;
-  joinUrl?: string;
+  zoomMeetingId?: string;
+  zoomPassword?: string;
   status: "scheduled" | "live" | "completed" | "cancelled";
   createdBy: string;
   createdAt: Date;
@@ -20,9 +23,10 @@ const liveClassSchema = new mongoose.Schema<ILiveClass>(
     description: { type: String },
     courseId: { type: String },
     scheduledAt: { type: Date, required: true },
-    durationMinutes: { type: Number, required: true, default: 60, min: 5 },
-    jitsiRoom: { type: String },
-    joinUrl: { type: String },
+    durationMinutes: { type: Number, required: true, default: 40, min: 5 },
+    zoomMeetingId: { type: String, index: true },
+    // select:false — only the join endpoint reads it explicitly
+    zoomPassword: { type: String, select: false },
     status: {
       type: String,
       enum: ["scheduled", "live", "completed", "cancelled"],

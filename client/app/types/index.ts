@@ -245,9 +245,11 @@ export interface LiveClass {
   courseId?: string;
   scheduledAt: string;
   durationMinutes: number;
-  jitsiRoom?: string;
-  joinUrl?: string;
   status: "scheduled" | "live" | "completed" | "cancelled";
+  hasMeeting: boolean;
+  joinOpensAt: string;
+  joinClosesAt: string;
+  zoomMeetingId?: string;
 }
 
 export interface Layout {

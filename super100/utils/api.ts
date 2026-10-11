@@ -874,7 +874,7 @@ export async function fetchCourseContent(
 }
 
 // per-course linked live classes + quizzes, with per-user unlock state.
-// locked items never include join links (live) or questions (quizzes).
+// live classes never carry Zoom credentials; locked quizzes no questions.
 export interface CourseLinkedLiveClass {
   _id: string;
   title: string;
@@ -884,7 +884,7 @@ export interface CourseLinkedLiveClass {
   status: "scheduled" | "live" | "completed" | "cancelled";
   courseId?: string;
   unlocked: boolean;
-  joinUrl?: string;
+  hasMeeting?: boolean;
 }
 
 export interface CourseLinkedQuiz {
@@ -1069,7 +1069,8 @@ export async function fetchMyAnalytics(): Promise<MyAnalytics> {
 }
 
 // ---------------------------------------------------------------------------
-// Live classes (Jitsi Meet)
+// Live classes (Zoom meetings). Zoom credentials only ever come from the join
+// endpoint — the app holds no Zoom secrets.
 // ---------------------------------------------------------------------------
 
 export interface LiveClass {
@@ -1079,18 +1080,84 @@ export interface LiveClass {
   courseId?: string;
   scheduledAt: string;
   durationMinutes: number;
-  joinUrl?: string;
   status: "scheduled" | "live" | "completed" | "cancelled";
+  hasMeeting: boolean;
+  joinOpensAt: string;
+  joinClosesAt: string;
+  // admin only
+  zoomMeetingId?: string;
 }
 
-interface LiveClassesEnvelope {
-  success: boolean;
-  liveClasses?: LiveClass[];
+export interface MeetingJoinPayload {
+  title: string;
+  role: 0 | 1;
+  signature: string;
+  meetingNumber: string;
+  password: string;
+  sdkKey: string;
+  userName: string;
+  userEmail: string;
+  zak?: string;
+}
+
+interface MeetingsEnvelope extends ApiEnvelope {
+  meetings?: LiveClass[];
 }
 
 export async function fetchLiveClasses(): Promise<LiveClass[]> {
-  const data = await request("/get-live-classes", { auth: true });
-  return (data as LiveClassesEnvelope).liveClasses ?? [];
+  const data = await request("/meetings", { auth: true });
+  return (data as MeetingsEnvelope).meetings ?? [];
+}
+
+export async function createLiveClass(payload: {
+  topic: string;
+  description?: string;
+  startTime: string;
+  duration: number;
+}): Promise<LiveClass> {
+  const data = await request("/meetings", {
+    method: "POST",
+    body: payload,
+    auth: true,
+  });
+  return (data as ApiEnvelope & { meeting: LiveClass }).meeting;
+}
+
+export async function deleteLiveClass(id: string): Promise<void> {
+  await request(`/meetings/${id}`, { method: "DELETE", auth: true });
+}
+
+// signature + meeting credentials; the server picks host/participant role
+export async function joinLiveClass(id: string): Promise<MeetingJoinPayload> {
+  const data = await request(`/meetings/${id}/join`, {
+    method: "POST",
+    auth: true,
+  });
+  return data as unknown as MeetingJoinPayload;
+}
+
+// one-time, ~2 minute token for the WebView fallback page
+export async function fetchMobileMeetingToken(id: string): Promise<string> {
+  const data = await request(`/meetings/${id}/mobile-token`, {
+    method: "POST",
+    auth: true,
+  });
+  return (data as ApiEnvelope & { token: string }).token;
+}
+
+// students can join inside the window the server enforces; admins any time
+export function canJoinLiveClass(
+  item: LiveClass,
+  isAdmin: boolean,
+  now: number,
+): boolean {
+  if (!item.hasMeeting || item.status === "cancelled") return false;
+  if (isAdmin) return true;
+  if (item.status === "completed") return false;
+  return (
+    now >= new Date(item.joinOpensAt).getTime() &&
+    now <= new Date(item.joinClosesAt).getTime()
+  );
 }
 
 // ---------------------------------------------------------------------------

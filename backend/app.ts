@@ -12,7 +12,7 @@ import notificationRouter from "./routes/notification.route";
 import myNotificationRouter from "./routes/notificationUser.route";
 import analyticsRouter from "./routes/analytics.route";
 import layoutRouter from "./routes/layout.route";
-import liveClassRouter from "./routes/liveclass.route";
+import meetingRouter from "./routes/meeting.route";
 import paymentRouter from "./routes/payment.route";
 import quizRouter from "./routes/quiz.route";
 import attemptRouter from "./routes/attempt.route";
@@ -23,6 +23,10 @@ import chatRouter from "./routes/chat.route";
 import { rateLimit } from "express-rate-limit";
 import connectDB from "./utils/db";
 import { initSocketServer } from "./socketServer";
+import { assertZoomConfig } from "./services/zoom.service";
+
+// fail fast on boot when the Zoom credentials are missing
+assertZoomConfig();
 
 const allowedOrigins = [
   "https://apilms.kapilrajkc.com.np",
@@ -99,7 +103,7 @@ app.use(
   myNotificationRouter,
   analyticsRouter,
   layoutRouter,
-  liveClassRouter,
+  meetingRouter,
   paymentRouter,
   chatRouter,
 );

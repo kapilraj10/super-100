@@ -1,0 +1,34 @@
+import express, { NextFunction, Request, Response } from "express";
+import {
+  authenticateMobileMeetingToken,
+  createMeeting,
+  createMobileMeetingToken,
+  deleteMeeting,
+  getMeetings,
+  joinMeeting,
+  updateMeeting,
+} from "../controllers/meeting.controller";
+import { authorizeRoles, isAutheticated } from "../middleware/auth";
+
+const meetingRouter = express.Router();
+
+// the mobile WebView page authenticates /join with a one-time token instead
+// of the user's session; everyone else uses the regular auth
+const joinAuth = (req: Request, res: Response, next: NextFunction) =>
+  req.body?.mobileToken
+    ? authenticateMobileMeetingToken(req, res, next)
+    : isAutheticated(req, res, next);
+
+meetingRouter.post("/meetings", isAutheticated, authorizeRoles("admin"), createMeeting);
+
+meetingRouter.get("/meetings", isAutheticated, getMeetings);
+
+meetingRouter.put("/meetings/:id", isAutheticated, authorizeRoles("admin"), updateMeeting);
+
+meetingRouter.delete("/meetings/:id", isAutheticated, authorizeRoles("admin"), deleteMeeting);
+
+meetingRouter.post("/meetings/:id/join", joinAuth, joinMeeting);
+
+meetingRouter.post("/meetings/:id/mobile-token", isAutheticated, createMobileMeetingToken);
+
+export default meetingRouter;

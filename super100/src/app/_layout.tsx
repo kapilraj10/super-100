@@ -9,6 +9,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
 
+import { ZoomNativeHost } from "@components/liveclass/zoom.native.host";
 import { AuthProvider } from "@hooks/useAuth";
 
 import "../global.css";
@@ -35,8 +36,10 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <ZoomNativeHost>
+        <StatusBar style="dark" />
+        <Stack screenOptions={{ headerShown: false }} />
+      </ZoomNativeHost>
     </AuthProvider>
   );
 }

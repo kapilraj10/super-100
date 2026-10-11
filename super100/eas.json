@@ -4,10 +4,12 @@
       "developmentClient": true,
       "distribution": "internal",
       "android": {
-        "buildType": "app-bundle"
+        "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://apilms.kapilrajkc.com.np/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://apilms.kapilrajkc.com.np/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://lms.kapilrajkc.com.np",
+        "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "native"
       }
     },
     "preview": {
@@ -16,7 +18,9 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://apilms.kapilrajkc.com.np/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://apilms.kapilrajkc.com.np/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://lms.kapilrajkc.com.np",
+        "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "native"
       }
     },
     "production": {
@@ -25,7 +29,9 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://apilms.kapilrajkc.com.np/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://apilms.kapilrajkc.com.np/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://lms.kapilrajkc.com.np",
+        "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "native"
       }
     }
   }

@@ -1,9 +1,7 @@
 name: Build and Push Docker Images
 
 on:
-  push:
-    branches:
-      - development
+  workflow_dispatch:
 
 permissions:
   contents: read
