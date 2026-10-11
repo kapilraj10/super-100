@@ -10,6 +10,7 @@ const KEYS = {
   accessToken: "accessToken",
   refreshToken: "refreshToken",
   authUser: "authUser",
+  deviceId: "deviceId",
 } as const;
 
 export async function getOnboardingCompleted(): Promise<boolean> {
@@ -96,6 +97,35 @@ export async function clearAuthSession(): Promise<void> {
     KEYS.refreshToken,
     KEYS.authUser,
   ]);
+}
+
+// Stable per-install id sent as `x-device-id`, so the backend can tell a
+// re-login from this phone apart from a login on a different device. Kept out
+// of clearAuthSession on purpose — it must survive logout.
+let cachedDeviceId: string | null = null;
+
+export async function getDeviceId(): Promise<string> {
+  if (cachedDeviceId) return cachedDeviceId;
+  try {
+    const stored = await AsyncStorage.getItem(KEYS.deviceId);
+    if (stored) {
+      cachedDeviceId = stored;
+      return stored;
+    }
+  } catch {
+    // fall through and generate one
+  }
+  const generated = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+  cachedDeviceId = generated;
+  try {
+    await AsyncStorage.setItem(KEYS.deviceId, generated);
+  } catch {
+    // in-memory id still works for this run
+  }
+  return generated;
 }
 
 export async function resetOnboarding(): Promise<void> {

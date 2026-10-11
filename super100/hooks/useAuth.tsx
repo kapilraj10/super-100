@@ -56,7 +56,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const currentUser = await fetchCurrentUser();
+      let currentUser: AuthUser | null;
+      try {
+        currentUser = await fetchCurrentUser();
+      } catch {
+        // offline / server hiccup — keep the stored session rather than
+        // silently dropping tokens the server still considers active
+        if (!cancelled) {
+          setUser(session.user);
+          setStatus("authenticated");
+        }
+        return;
+      }
       if (cancelled) return;
 
       if (currentUser) {

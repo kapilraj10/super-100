@@ -129,15 +129,28 @@ export const deleteAllUserSessions = async (userId: string): Promise<void> => {
 
 // One active session per account. Stale registry members (session TTL expired)
 // are cleaned up on the way so a dead session can never block a re-login.
-export const userHasActiveSession = async (userId: string): Promise<boolean> => {
+// A live session from the SAME device does not block: it is replaced, so a
+// user whose app lost its tokens (reinstall, cleared storage) can sign back in
+// on that device instead of being locked out until the session expires.
+export const userHasActiveSession = async (
+  userId: string,
+  deviceId?: string
+): Promise<boolean> => {
   const members = await redis.smembers(userSessionsKey(userId));
   if (members.length === 0) return false;
 
+  let blocked = false;
   for (const sessionId of members) {
-    const live = await redis.exists(userSessionKey(userId, sessionId));
-    if (live) return true;
+    const session = await getUserSession(userId, sessionId);
+    if (!session) {
+      await redis.srem(userSessionsKey(userId), sessionId);
+      continue;
+    }
+    if (deviceId && session.deviceId === deviceId) {
+      await deleteUserSession(userId, sessionId);
+      continue;
+    }
+    blocked = true;
   }
-
-  await redis.del(userSessionsKey(userId));
-  return false;
+  return blocked;
 };
