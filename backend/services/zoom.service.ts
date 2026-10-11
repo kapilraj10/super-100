@@ -109,6 +109,11 @@ export async function getAccessToken(forceRefresh = false): Promise<string> {
 // API wrapper — refresh + retry once on 401, clean messages for 404/429
 // ---------------------------------------------------------------------------
 
+const isMissingScope = (error: unknown) =>
+  /does not contain scopes/i.test(
+    (error as AxiosError<{ message?: string }>)?.response?.data?.message ?? ""
+  );
+
 async function zoomRequest<T>(
   config: AxiosRequestConfig,
   notFoundMessage = "Zoom meeting not found"
@@ -126,8 +131,11 @@ async function zoomRequest<T>(
     try {
       response = await send(await getAccessToken());
     } catch (error) {
-      if ((error as AxiosError)?.response?.status !== 401) throw error;
-      // token revoked/rotated early — refresh and retry exactly once
+      if ((error as AxiosError)?.response?.status !== 401 && !isMissingScope(error)) {
+        throw error;
+      }
+      // token revoked/rotated early, or scopes were just added to the app
+      // (a cached token keeps its old scopes) — refresh and retry exactly once
       response = await send(await getAccessToken(true));
     }
     return response.data;
@@ -153,6 +161,12 @@ async function zoomRequest<T>(
     if (status === 401) {
       throw new ErrorHandler(
         "Zoom rejected our credentials. Check the Server-to-Server OAuth app.",
+        502
+      );
+    }
+    if (isMissingScope(error)) {
+      throw new ErrorHandler(
+        `Zoom app is missing a required scope — add it in the Zoom Marketplace (Server-to-Server OAuth app → Scopes). ${zoomMessage}`,
         502
       );
     }
