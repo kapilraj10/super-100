@@ -20,13 +20,17 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useVideoPlayer, VideoView, VideoSource, VideoTrack } from "expo-video";
+import WebLessonPlayer, { type WebLessonSource } from "@components/courses/web.lesson.player";
 
 import {
   CourseLecture,
   CourseMaterial,
   CourseProgressSummary,
   fetchCourseContent,
+  fetchVdoCipherPlayback,
+  lessonVideoKind,
   resolveVideoSource,
+  youTubeVideoId,
   saveLectureProgress,
 } from "@utils/api";
 
@@ -110,6 +114,10 @@ export default function CoursePlayerScreen() {
   const [adaptiveTracks, setAdaptiveTracks] = useState<VideoTrack[]>([]);
   const [slides, setSlides] = useState<CourseMaterial[]>([]);
   const [notes, setNotes] = useState<CourseMaterial[]>([]);
+  // VdoCipher / YouTube lessons play in a WebView instead of expo-video
+  const [webSource, setWebSource] = useState<WebLessonSource | null>(null);
+  const [webStartAt, setWebStartAt] = useState(0);
+  const usingWebRef = useRef(false);
 
   // refs mirroring state for use inside player listeners without re-subscribing
   const activeRef = useRef<{ id: string | null; completed: boolean }>({
@@ -127,25 +135,64 @@ export default function CoursePlayerScreen() {
   const activeLecture =
     content.find((l) => l._id === activeLectureId) ?? null;
 
-  const sections = useMemo(() => {
-    const map = new Map<string, CourseLecture[]>();
+  // lessons grouped as Subject → (Unit · Chapter) sections. Older courses
+  // without a subject fall back to their flat videoSection.
+  const subjects = useMemo(() => {
+    const result: Array<{
+      name: string;
+      sections: Array<{ key: string; unit: string; name: string; lectures: CourseLecture[] }>;
+    }> = [];
     const fallbackByRaw = new Map<string, string>();
     let placeholderCount = 0;
     for (const lecture of content) {
-      const raw = (lecture.videoSection ?? "").trim();
-      let key = raw;
-      if (isUntitledSection(raw)) {
-        if (!fallbackByRaw.has(raw)) {
-          placeholderCount += 1;
-          fallbackByRaw.set(raw, `Section ${placeholderCount}`);
+      const subjectName = (lecture.subject ?? "").trim();
+      const unitName = (lecture.unit ?? "").trim();
+      const chapterName = (lecture.chapter ?? "").trim();
+
+      let sectionName = chapterName;
+      if (!sectionName) {
+        const raw = (lecture.videoSection ?? "").trim();
+        sectionName = raw;
+        if (isUntitledSection(raw)) {
+          if (!fallbackByRaw.has(raw)) {
+            placeholderCount += 1;
+            fallbackByRaw.set(raw, `Section ${placeholderCount}`);
+          }
+          sectionName = fallbackByRaw.get(raw)!;
         }
-        key = fallbackByRaw.get(raw)!;
       }
-      if (!map.has(key)) map.set(key, []);
-      map.get(key)!.push(lecture);
+
+      let subject = result.find((x) => x.name === subjectName);
+      if (!subject) {
+        subject = { name: subjectName, sections: [] };
+        result.push(subject);
+      }
+      const key = `${subjectName}\u0000${unitName}\u0000${sectionName}`;
+      let section = subject.sections.find((x) => x.key === key);
+      if (!section) {
+        section = { key, unit: chapterName ? unitName : "", name: sectionName, lectures: [] };
+        subject.sections.push(section);
+      }
+      section.lectures.push(lecture);
     }
-    return Array.from(map.entries());
+    return result;
   }, [content]);
+
+  // flat (section, lectures) list for the bottom sheet
+  const sections = useMemo(
+    () =>
+      subjects.flatMap((subject) =>
+        subject.sections.map(
+          (section) =>
+            [
+              section.key,
+              [subject.name, section.unit, section.name].filter(Boolean).join(" › "),
+              section.lectures,
+            ] as const,
+        ),
+      ),
+    [subjects],
+  );
 
   const persistProgress = useCallback(
     async (
@@ -199,6 +246,42 @@ export default function CoursePlayerScreen() {
       watchedAccumulatorRef.current = 0;
       setSelectedQualityLabel("Auto");
 
+      const resumeAt = progress?.lastPositionByLecture[lecture._id] ?? 0;
+      const kind = lessonVideoKind(lecture.videoUrl);
+
+      if (kind !== "native") {
+        if (player.playing) player.pause();
+        let source: WebLessonSource;
+        try {
+          if (kind === "youtube") {
+            const videoId = youTubeVideoId(lecture.videoUrl);
+            if (!videoId) throw new Error("Invalid YouTube link.");
+            source = { kind: "youtube", videoId };
+          } else {
+            const playback = await fetchVdoCipherPlayback(lecture.videoUrl);
+            source = { kind: "vdocipher", ...playback };
+          }
+        } catch (err) {
+          setWebSource(null);
+          usingWebRef.current = false;
+          setPlaybackFailed(true);
+          setPlaybackErrorMsg(
+            err instanceof Error
+              ? `Could not load video: ${err.message}`
+              : "Could not load video.",
+          );
+          return;
+        }
+        usingWebRef.current = true;
+        setWebStartAt(Math.max(0, resumeAt - 3));
+        setWebSource(source);
+        void persistProgress(lecture._id, {});
+        return;
+      }
+
+      usingWebRef.current = false;
+      setWebSource(null);
+
       // videoUrl may be an mp4/m3u8 URL, a YouTube link, or — most commonly — a
       // VdoCipher video ID. Only the first is directly playable; the ID must be
       // exchanged for a real stream URL via the backend first.
@@ -236,7 +319,6 @@ export default function CoursePlayerScreen() {
         sourceIsStoredUrl: sourceUrl === lecture.videoUrl,
       });
 
-      const resumeAt = progress?.lastPositionByLecture[lecture._id] ?? 0;
       pendingSeekRef.current = Math.max(0, resumeAt - 3); // small rewind for context
       playOnReadyRef.current = true;
 
@@ -329,14 +411,14 @@ export default function CoursePlayerScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player]);
 
-  // time tracking → periodic saves + watch-time + end-of-video completion
-  useEffect(() => {
-    const timeSub = player.addListener("timeUpdate", (event) => {
+  // time tracking → periodic saves + watch-time + end-of-video completion.
+  // Shared by expo-video and the WebView (VdoCipher/YouTube) player.
+  const onPlaybackTime = useCallback(
+    (currentTime: number) => {
       const lectureId = activeRef.current.id;
       if (!lectureId) return;
 
       const now = Date.now();
-      const currentTime = event.currentTime;
 
       // accumulate monotonic playback (skips seeks/rewinds and jumps)
       const prev = lastWatchPositionRef.current;
@@ -354,9 +436,11 @@ export default function CoursePlayerScreen() {
           watchedSeconds: watched,
         });
       }
-    });
+    },
+    [persistProgress],
+  );
 
-    const endSub = player.addListener("playToEnd", () => {
+  const onPlaybackEnded = useCallback(() => {
       const lectureId = activeRef.current.id;
       if (!lectureId || activeRef.current.completed) return;
       activeRef.current.completed = true;
@@ -369,14 +453,18 @@ export default function CoursePlayerScreen() {
         .slice(currentIndex + 1)
         .find((l) => l.videoUrl);
       if (next) void startLecture(next);
-    });
+  }, [content, persistProgress, startLecture]);
 
+  useEffect(() => {
+    const timeSub = player.addListener("timeUpdate", (event) =>
+      onPlaybackTime(event.currentTime),
+    );
+    const endSub = player.addListener("playToEnd", onPlaybackEnded);
     return () => {
       timeSub.remove();
       endSub.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [player, content, persistProgress, startLecture]);
+  }, [player, onPlaybackTime, onPlaybackEnded]);
 
   // flush final position + watch-time when leaving the screen or switching lectures
   useEffect(() => {
@@ -385,7 +473,11 @@ export default function CoursePlayerScreen() {
       if (lectureId && player) {
         void saveLectureProgress(courseId!, {
           lectureId,
-          positionSeconds: Math.floor(player.currentTime || 0),
+          positionSeconds: Math.floor(
+            (usingWebRef.current
+              ? lastWatchPositionRef.current
+              : player.currentTime) || 0,
+          ),
           watchedSeconds: Math.max(
             1,
             Math.floor(watchedAccumulatorRef.current),
@@ -475,16 +567,34 @@ export default function CoursePlayerScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 90 }}
       >
         <View style={styles.playerWrap}>
-          <VideoView
-            player={player}
-            style={styles.player}
-            fullscreenOptions={{ enable: true }}
-            allowsPictureInPicture
-            contentFit="contain"
-          />
+          {webSource ? (
+            <View style={styles.player}>
+              <WebLessonPlayer
+                key={activeLectureId ?? "web"}
+                source={webSource}
+                startAt={webStartAt}
+                onTime={onPlaybackTime}
+                onEnded={onPlaybackEnded}
+                onError={(message) => {
+                  setPlaybackFailed(true);
+                  setPlaybackErrorMsg(message);
+                }}
+              />
+            </View>
+          ) : (
+            <VideoView
+              player={player}
+              style={styles.player}
+              fullscreenOptions={{ enable: true }}
+              allowsPictureInPicture
+              contentFit="contain"
+            />
+          )}
         </View>
 
-        {/* playback controls bar — speed + quality */}
+        {/* playback controls bar — speed + quality (the embedded VdoCipher /
+            YouTube players have their own controls) */}
+        {webSource ? null : (
         <View style={styles.controlsRow}>
           <View style={styles.controlGroup}>
             <Ionicons name="speedometer-outline" size={15} color={Colors.primaryDark} />
@@ -515,6 +625,7 @@ export default function CoursePlayerScreen() {
             <Ionicons name="chevron-down" size={12} color={Colors.textMuted} />
           </Pressable>
         </View>
+        )}
 
         {playbackFailed ? (
           <View style={styles.playbackErrorWrap}>
@@ -534,7 +645,7 @@ export default function CoursePlayerScreen() {
           </View>
         ) : null}
 
-        {playerStatus === "loading" ? (
+        {!webSource && playerStatus === "loading" ? (
           <Text style={styles.buffering}>Buffering video…</Text>
         ) : null}
 
@@ -559,8 +670,14 @@ export default function CoursePlayerScreen() {
 
         {/* lecture sections */}
         <View style={styles.sectionList}>
-          {sections.map(([sectionName, lectures]) => (
-            <View key={sectionName} style={styles.sectionBlock}>
+          {subjects.map((subject) => (
+          <View key={subject.name || "_"}>
+          {subject.name ? (
+            <Text style={styles.subjectName}>{subject.name}</Text>
+          ) : null}
+          {subject.sections.map(({ key, unit, name: sectionName, lectures }) => (
+            <View key={key} style={styles.sectionBlock}>
+              {unit ? <Text style={styles.unitName}>{unit}</Text> : null}
               <Text style={styles.sectionName}>{sectionName}</Text>
               {lectures.map((lecture) => {
                 const isActive = lecture._id === activeLectureId;
@@ -619,6 +736,8 @@ export default function CoursePlayerScreen() {
                 );
               })}
             </View>
+          ))}
+          </View>
           ))}
         </View>
 
@@ -685,8 +804,8 @@ export default function CoursePlayerScreen() {
           <Pressable style={styles.sheet} onPress={() => undefined}>
             <Text style={styles.sheetTitle}>All lessons</Text>
             <ScrollView style={{ maxHeight: 420 }}>
-              {sections.map(([sectionName, lectures]) => (
-                <View key={sectionName}>
+              {sections.map(([key, sectionName, lectures]) => (
+                <View key={key}>
                   <Text style={styles.sheetSection}>{sectionName}</Text>
                   {lectures.map((lecture) => {
                     const isDone =
@@ -908,6 +1027,21 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 8,
     gap: 2,
+  },
+  subjectName: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 17,
+    color: Colors.primaryDark,
+    paddingHorizontal: 8,
+    paddingTop: 14,
+    paddingBottom: 4,
+  },
+  unitName: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 12,
+    color: Colors.primary,
+    paddingHorizontal: 8,
+    paddingTop: 4,
   },
   sectionName: {
     fontFamily: "Nunito_700Bold",

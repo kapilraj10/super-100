@@ -4,7 +4,7 @@ import CourseInformation from "./CourseInformation";
 import CourseOptions from "./CourseOptions";
 import CourseData from "./CourseData";
 import CourseLinks from "./CourseLinks";
-import CourseContent from "./CourseContent";
+import CourseContent, { emptyVideo } from "./CourseContent";
 import CoursePreview from "./CoursePreview";
 import { useEditCourseMutation, useGetAllCoursesQuery } from "../../../../redux/features/courses/coursesApi";
 import { toast } from "react-hot-toast";
@@ -54,7 +54,17 @@ const EditCourse:FC<Props> = ({id}) => {
       })
       setBenefits(editCourseData.benefits);
       setPrerequisites(editCourseData.prerequisites);
-      setCourseContentData(editCourseData.courseData);
+      // older courses only have flat sections — slot them under a default
+      // subject/unit so the Subject → Unit → Chapter editor can show them
+      setCourseContentData(
+        (editCourseData.courseData ?? []).map((item: any) => ({
+          ...item,
+          subject: item.subject || "General",
+          unit: item.unit || "Unit 1",
+          chapter: item.chapter || item.videoSection || "Chapter 1",
+          links: item.links?.length ? item.links : [{ title: "", url: "" }],
+        }))
+      );
       const prevLive =
         editCourseData.liveClasses?.map((x: any) => String(x._id ?? x)) ?? [];
       const prevQuizzes =
@@ -80,20 +90,8 @@ const EditCourse:FC<Props> = ({id}) => {
   });
   const [benefits, setBenefits] = useState([{ title: "" }]);
   const [prerequisites, setPrerequisites] = useState([{ title: "" }]);
-  const [courseContentData, setCourseContentData] = useState([
-    {
-      videoUrl: "",
-      title: "",
-      description: "",
-      videoSection: "Untitled Section",
-      links: [
-        {
-          title: "",
-          url: "",
-        },
-      ],
-      suggestion: "",
-    },
+  const [courseContentData, setCourseContentData] = useState<any[]>([
+    emptyVideo("Subject 1", "Unit 1", "Chapter 1"),
   ]);
 
   const [courseData, setCourseData] = useState({});
@@ -115,15 +113,24 @@ const EditCourse:FC<Props> = ({id}) => {
 
     // Format course content array
     const formattedCourseContentData = courseContentData.map(
-      (courseContent) => ({
-        videoUrl: courseContent.videoUrl,
+      (courseContent: any) => ({
+        // keep the lecture id so student progress / Q&A survive edits
+        ...(courseContent._id ? { _id: courseContent._id } : {}),
+        ...(courseContent.questions ? { questions: courseContent.questions } : {}),
+        videoUrl: String(courseContent.videoUrl ?? "").trim(),
         title: courseContent.title,
         description: courseContent.description,
-        videoSection: courseContent.videoSection,
-        links: courseContent.links.map((link) => ({
-          title: link.title,
-          url: link.url,
-        })),
+        videoLength: courseContent.videoLength,
+        subject: courseContent.subject,
+        unit: courseContent.unit,
+        chapter: courseContent.chapter,
+        videoSection: courseContent.chapter || courseContent.videoSection,
+        links: (courseContent.links ?? [])
+          .filter((link: any) => link.title || link.url)
+          .map((link: any) => ({
+            title: link.title,
+            url: link.url,
+          })),
         suggestion: courseContent.suggestion,
       })
     );

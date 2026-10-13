@@ -37,11 +37,32 @@ export const buildCourseProgress = async (userId: string, courseId: string, tota
   };
 };
 
+// courseData items carry a subject → unit → chapter hierarchy. Trim the
+// labels and mirror the deepest one into videoSection so clients that only
+// know about flat sections still group lessons sensibly.
+const normalizeCourseData = (items: any[]) =>
+  items.map((item: any) => {
+    const subject = String(item?.subject ?? "").trim();
+    const unit = String(item?.unit ?? "").trim();
+    const chapter = String(item?.chapter ?? "").trim();
+    return {
+      ...item,
+      subject,
+      unit,
+      chapter,
+      videoSection:
+        chapter || unit || subject || String(item?.videoSection ?? "").trim(),
+    };
+  });
+
 // upload course
 export const uploadCourse = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const data = req.body;
+      if (Array.isArray(data.courseData)) {
+        data.courseData = normalizeCourseData(data.courseData);
+      }
       const thumbnail = data.thumbnail;
       if (thumbnail) {
         const myCloud = await uploadMedia(thumbnail, { folder: "courses" });
@@ -115,6 +136,9 @@ export const editCourse = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const data = req.body;
+      if (Array.isArray(data.courseData)) {
+        data.courseData = normalizeCourseData(data.courseData);
+      }
 
       const thumbnail = data.thumbnail;
 
@@ -877,7 +901,9 @@ export const generateVideoUrl = CatchAsyncError(
           },
         }
       );
-      res.json(response.data);
+      // `success` lets the mobile app's API client accept this response; the
+      // web player only reads otp + playbackInfo
+      res.json({ success: true, ...response.data });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));
     }
