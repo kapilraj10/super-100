@@ -2,6 +2,7 @@ import { Colors } from "@constants/Colors";
 import { effectiveZoomMode, WEB_APP_URL } from "@constants/zoom";
 import { useZoomNative } from "@components/liveclass/zoom.native.host";
 import { router } from "expo-router";
+import { usePreventScreenCapture } from "expo-screen-capture";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -72,6 +73,13 @@ export default function MeetingScreen({ id, title }: { id: string; title?: strin
   const launchedRef = useRef(false);
 
   const { launch } = native;
+
+  // students must not screenshot / screen-record a live class. This sets
+  // FLAG_SECURE on Android (and hides content from recordings on iOS) while
+  // this screen is mounted — covers the WebView meeting. The native Zoom SDK
+  // opens its own activities; those are secured by the withSecureZoomActivities
+  // config plugin.
+  usePreventScreenCapture("live-meeting");
 
   // every setStage happens after an await, so this is safe to kick off from
   // an effect; `retry` resets the screen first

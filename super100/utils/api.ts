@@ -826,6 +826,10 @@ export interface CourseLecture {
   title: string;
   description?: string;
   videoSection?: string;
+  // curriculum hierarchy: subject → unit → chapter (empty on older courses)
+  subject?: string;
+  unit?: string;
+  chapter?: string;
   videoLength: number; // minutes
   videoPlayer?: string;
   videoUrl?: string;
@@ -1050,6 +1054,47 @@ const isYouTubeUrl = (value: string): boolean =>
 
 interface VideoSourceEnvelope extends ApiEnvelope {
   video?: { url?: string; sources?: string[] };
+}
+
+// How a lesson's stored `videoUrl` should be played on mobile:
+//  - "native":    direct mp4/m3u8/Cloudinary/drive URL → expo-video
+//  - "youtube":   YouTube embed inside a WebView
+//  - "vdocipher": VdoCipher video ID → VdoCipher's DRM player inside a WebView
+//                 (its streams are Widevine-encrypted, so ExoPlayer can't play
+//                 them directly)
+export type LessonVideoKind = "native" | "youtube" | "vdocipher";
+
+export function lessonVideoKind(videoUrl: string): LessonVideoKind {
+  if (isDirectMediaUrl(videoUrl)) return "native";
+  if (isYouTubeUrl(videoUrl)) return "youtube";
+  return "vdocipher";
+}
+
+export function youTubeVideoId(videoUrl: string): string | null {
+  const match = videoUrl.match(
+    /(?:youtu\.be\/|v\/|u\/\w\/|embed\/|shorts\/|live\/|watch\?v=|&v=)([A-Za-z0-9_-]{11})/,
+  );
+  return match ? match[1] : null;
+}
+
+export interface VdoCipherPlayback {
+  otp: string;
+  playbackInfo: string;
+}
+
+// short-lived OTP + playbackInfo for VdoCipher's embeddable player
+export async function fetchVdoCipherPlayback(
+  videoId: string,
+): Promise<VdoCipherPlayback> {
+  const data = (await request("/getVdoCipherOTP", {
+    method: "POST",
+    body: { videoId: videoId.trim() },
+    auth: true,
+  })) as ApiEnvelope & Partial<VdoCipherPlayback>;
+  if (!data.otp || !data.playbackInfo) {
+    throw new ApiError("Could not get a video access token.", 502);
+  }
+  return { otp: data.otp, playbackInfo: data.playbackInfo };
 }
 
 // Returns a directly playable stream URL for the stored `videoUrl`, or null

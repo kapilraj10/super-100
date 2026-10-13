@@ -22,7 +22,7 @@
     "android": {
       "package": "com.kapil.super100",
       "allowBackup": false,
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/icon-adaptive.png"
@@ -71,6 +71,8 @@
         }
       ],
       "expo-dev-client",
+      "expo-screen-capture",
+      "./plugins/withSecureZoomActivities",
       "@react-native-community/datetimepicker",
       [
         "expo-notifications",

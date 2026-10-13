@@ -4,7 +4,7 @@ import CourseInformation from "./CourseInformation";
 import CourseOptions from "./CourseOptions";
 import CourseData from "./CourseData";
 import CourseLinks from "./CourseLinks";
-import CourseContent from "./CourseContent";
+import CourseContent, { emptyVideo } from "./CourseContent";
 import CoursePreview from "./CoursePreview";
 import { useCreateCourseMutation } from "../../../../redux/features/courses/coursesApi";
 import { toast } from "react-hot-toast";
@@ -43,21 +43,8 @@ const CreateCourse = (props: Props) => {
   });
   const [benefits, setBenefits] = useState([{ title: "" }]);
   const [prerequisites, setPrerequisites] = useState([{ title: "" }]);
-  const [courseContentData, setCourseContentData] = useState([
-    {
-      videoUrl: "",
-      title: "",
-      description: "",
-      videoSection: "Untitled Section",
-      videoLength: "",
-      links: [
-        {
-          title: "",
-          url: "",
-        },
-      ],
-      suggestion: "",
-    },
+  const [courseContentData, setCourseContentData] = useState<any[]>([
+    emptyVideo("Subject 1", "Unit 1", "Chapter 1"),
   ]);
 
 
@@ -80,16 +67,21 @@ const CreateCourse = (props: Props) => {
 
     // Format course content array
     const formattedCourseContentData = courseContentData.map(
-      (courseContent) => ({
-        videoUrl: courseContent.videoUrl,
+      (courseContent: any) => ({
+        videoUrl: String(courseContent.videoUrl ?? "").trim(),
         title: courseContent.title,
         description: courseContent.description,
         videoLength: courseContent.videoLength,
-        videoSection: courseContent.videoSection,
-        links: courseContent.links.map((link) => ({
-          title: link.title,
-          url: link.url,
-        })),
+        subject: courseContent.subject,
+        unit: courseContent.unit,
+        chapter: courseContent.chapter,
+        videoSection: courseContent.chapter || courseContent.videoSection,
+        links: (courseContent.links ?? [])
+          .filter((link: any) => link.title || link.url)
+          .map((link: any) => ({
+            title: link.title,
+            url: link.url,
+          })),
         suggestion: courseContent.suggestion,
       })
     );

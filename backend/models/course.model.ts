@@ -25,6 +25,11 @@ interface ICourseData extends Document {
   videoUrl: string;
   videoThumbnail: object;
   videoSection: string;
+  // curriculum hierarchy: subject (e.g. Biology) → unit → chapter → videos.
+  // videoSection mirrors `chapter` so older clients keep grouping correctly.
+  subject: string;
+  unit: string;
+  chapter: string;
   videoLength: number;
   videoPlayer: string;
   links: ILink[];
@@ -88,6 +93,9 @@ const courseDataSchema = new Schema<ICourseData>({
   videoThumbnail: Object,
   title: String,
   videoSection: String,
+  subject: { type: String, default: "" },
+  unit: { type: String, default: "" },
+  chapter: { type: String, default: "" },
   description: String,
   videoLength: Number,
   videoPlayer: String,
