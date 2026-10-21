@@ -82,6 +82,8 @@ const Messages: FC<Props> = ({ user }) => {
     if (!ENDPOINT || !currentUserId) return;
     const socket = socketIO(ENDPOINT, {
       transports: ["websocket"],
+      // the server authenticates the socket from the login cookie
+      withCredentials: true,
       reconnectionAttempts: 3,
       timeout: 5000,
     });

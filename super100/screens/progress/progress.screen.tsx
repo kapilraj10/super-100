@@ -28,6 +28,8 @@ import {
 } from "@utils/api";
 import { getWeeklyGoalHours, setWeeklyGoalHours } from "@utils/storage";
 
+import MockTestsCard from "./mock.tests.card";
+
 // chart series colors — validated for colour-blind separation (dataviz check)
 const VIDEO_COLOR = "#208AEF";
 const QUIZ_COLOR = "#E8862A";
@@ -412,6 +414,9 @@ export default function ProgressScreen() {
             </View>
           ) : null}
         </View>
+
+        {/* mock tests logged by the student */}
+        <MockTestsCard />
 
         {/* subject strengths */}
         {subjects.length > 0 ? (

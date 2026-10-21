@@ -5,7 +5,8 @@ import ErrorHandler from "../utils/ErrorHandler";
 import ConversationModel from "../models/conversation.Model";
 import MessageModel from "../models/message.Model";
 import userModel from "../models/user.model";
-import { getIO } from "../socketServer";
+import { ADMINS_ROOM, emitToRooms, userRoom } from "../socketServer";
+import { sendPushToUser } from "../utils/push";
 
 // upload a base64 image to media storage (reuses the pattern from payment.controller)
 async function uploadChatImage(image: string): Promise<{
@@ -207,12 +208,24 @@ export const sendMessage = CatchAsyncError(
         newMessage as any
       ).populate({ path: "sender", model: "User", select: "name email avatar role" });
 
-      // push to both participants over socket
-      const io = getIO();
-      if (io && conversation.participants) {
-        for (const pid of conversation.participants) {
-          io.to(`user_${String(pid)}`).emit("chatMessage", populatedMessage);
-        }
+      // realtime to both participants, plus every admin (any admin can
+      // answer from the dashboard)
+      const participantIds = (conversation.participants ?? []).map((p: any) => String(p));
+      emitToRooms(
+        [...participantIds.map(userRoom), ADMINS_ROOM],
+        "chatMessage",
+        populatedMessage.toJSON ? populatedMessage.toJSON() : populatedMessage
+      );
+
+      // phone notification for everyone in the chat except the sender
+      const senderName = user?.role === "admin" ? `${user?.name || "Mentor"} (Mentor)` : user?.name || "New message";
+      const preview = text ? String(text).slice(0, 140) : "📷 Sent a photo";
+      for (const pid of participantIds) {
+        if (pid === userId) continue;
+        void sendPushToUser(pid, senderName, preview, {
+          type: "chat",
+          conversationId: String(conversationId),
+        });
       }
 
       res.status(200).json({ success: true, message: populatedMessage });

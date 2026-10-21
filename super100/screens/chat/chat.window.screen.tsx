@@ -5,6 +5,7 @@ import React, {
   useState,
 } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   Keyboard,
@@ -28,6 +29,7 @@ import {
   fetchConversationMessages,
   sendChatMessage,
 } from "@utils/api";
+import { setActiveConversation, subscribeToChat } from "@utils/socket";
 
 const PLACEHOLDER_AVATAR =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -46,6 +48,7 @@ export default function ChatWindowScreen() {
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [peerName, setPeerName] = useState("Mentor");
   const [peerAvatar, setPeerAvatar] = useState<string | null>(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -83,10 +86,36 @@ export default function ChatWindowScreen() {
     }
   }, [conversationId, currentUserId]);
 
+  // add a message unless we already have it (our own send arrives both in
+  // the HTTP response and over the socket)
+  const appendMessage = useCallback((message: ChatMessage) => {
+    setMessages((prev) =>
+      prev.some((m) => m._id === message._id) ? prev : [...prev, message],
+    );
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       void load();
-    }, [load])
+      setActiveConversation(conversationId ?? null);
+      const unsubscribe = subscribeToChat(
+        (message) => {
+          if (String(message.conversationId) !== conversationId) return;
+          appendMessage(message);
+          const sender = typeof message.sender === "string" ? null : message.sender;
+          if (sender && String(sender._id) !== currentUserId) {
+            setPeerName(sender.name);
+            setPeerAvatar(sender.avatar?.url ?? null);
+          }
+        },
+        // came back online — fetch whatever arrived while disconnected
+        () => void load(),
+      );
+      return () => {
+        unsubscribe();
+        setActiveConversation(null);
+      };
+    }, [load, conversationId, currentUserId, appendMessage])
   );
 
   const onRefresh = useCallback(() => {
@@ -112,17 +141,21 @@ export default function ChatWindowScreen() {
       }
       const result = await picker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        quality: 0.7,
+        // keeps phone photos to a few hundred KB so the upload is quick
+        quality: 0.5,
         base64: true,
       });
       const asset = result.assets?.[0];
       if (!result.canceled && asset?.base64) {
         const base64: string = asset.base64;
+        // mimeType is already "image/jpeg" etc.
+        const mime = asset.mimeType?.startsWith("image/") ? asset.mimeType : "image/jpeg";
         const dataUrl = base64.startsWith("data:")
           ? base64
-          : `data:image/${asset.mimeType ?? "jpeg"};base64,${base64}`;
-        await sendChatMessage({ conversationId, image: dataUrl });
-        await load();
+          : `data:${mime};base64,${base64}`;
+        setError(null);
+        setUploadingPhoto(true);
+        appendMessage(await sendChatMessage({ conversationId, image: dataUrl }));
       }
     } catch (err) {
       setError(
@@ -130,6 +163,8 @@ export default function ChatWindowScreen() {
           ? err.message
           : "Could not send the photo. Please try again."
       );
+    } finally {
+      setUploadingPhoto(false);
     }
   };
 
@@ -139,9 +174,9 @@ export default function ChatWindowScreen() {
     if (!conversationId) return;
     setSending(true);
     try {
-      await sendChatMessage({ conversationId, text: payload });
+      setError(null);
+      appendMessage(await sendChatMessage({ conversationId, text: payload }));
       setText("");
-      await load();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not send the message."
@@ -258,6 +293,21 @@ const mine = (message: ChatMessage) =>
         />
       )}
 
+      {uploadingPhoto ? (
+        <View style={styles.statusBar}>
+          <ActivityIndicator size="small" color={Colors.primary} />
+          <Text style={styles.statusText}>Sending photo…</Text>
+        </View>
+      ) : error && messages.length > 0 ? (
+        <Pressable style={[styles.statusBar, styles.statusError]} onPress={() => setError(null)}>
+          <Ionicons name="alert-circle" size={16} color={Colors.danger} />
+          <Text style={[styles.statusText, styles.statusErrorText]} numberOfLines={2}>
+            {error}
+          </Text>
+          <Ionicons name="close" size={16} color={Colors.danger} />
+        </Pressable>
+      ) : null}
+
       {/* composer */}
       <View
         style={[
@@ -265,7 +315,12 @@ const mine = (message: ChatMessage) =>
           { paddingBottom: (keyboardOpen ? 0 : insets.bottom) + 10 },
         ]}
       >
-        <Pressable style={styles.attachButton} hitSlop={6} onPress={pickImage}>
+        <Pressable
+          style={[styles.attachButton, uploadingPhoto && styles.disabled]}
+          hitSlop={6}
+          onPress={pickImage}
+          disabled={uploadingPhoto}
+        >
           <Ionicons name="image-outline" size={22} color={Colors.primaryDark} />
         </Pressable>
         <TextInput
@@ -374,6 +429,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 10,
   },
+  statusBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: Colors.chipBackground,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  statusText: {
+    flex: 1,
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 12.5,
+    color: Colors.primaryDark,
+  },
+  statusError: { backgroundColor: Colors.dangerSoft },
+  statusErrorText: { color: Colors.danger },
   attachButton: {
     width: 40,
     height: 40,
