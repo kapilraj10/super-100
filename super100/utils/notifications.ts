@@ -104,18 +104,22 @@ export async function showLocalNotification(
 
 // Calls onOpen when the user taps a notification — including the one that
 // launched the app from a killed state. Returns an unsubscribe function.
-export function onNotificationOpened(onOpen: () => void): () => void {
+export function onNotificationOpened(
+  onOpen: (data: Record<string, unknown>) => void,
+): () => void {
   if (!Notifications) return () => {};
   const mod = Notifications;
+  const dataOf = (response: { notification: { request: { content: { data?: unknown } } } }) =>
+    (response.notification.request.content.data ?? {}) as Record<string, unknown>;
 
   void mod.getLastNotificationResponseAsync().then((response) => {
     if (!response) return;
-    onOpen();
+    onOpen(dataOf(response));
     void mod.clearLastNotificationResponseAsync();
   });
 
-  const subscription = mod.addNotificationResponseReceivedListener(() => {
-    onOpen();
+  const subscription = mod.addNotificationResponseReceivedListener((response) => {
+    onOpen(dataOf(response));
     void mod.clearLastNotificationResponseAsync();
   });
   return () => subscription.remove();

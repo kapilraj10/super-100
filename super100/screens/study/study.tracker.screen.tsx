@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   AppState,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -259,7 +260,7 @@ export default function StudyTrackerScreen() {
     .reduce((sum, s) => sum + s.durationSeconds, 0);
 
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView style={styles.screen} behavior="padding">
       <ScreenHeader
         title="Study Tracker"
         subtitle={todaySeconds > 0 ? `Today: ${formatDuration(todaySeconds)} self-study` : "Track how long you study"}
@@ -448,7 +449,7 @@ export default function StudyTrackerScreen() {
           ))
         )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

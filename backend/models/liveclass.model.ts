@@ -7,12 +7,17 @@ export interface ILiveClass extends mongoose.Document {
   title: string;
   description?: string;
   courseId?: string;
+  // who sees it: "free" = every student, "courses" = owners of courseIds
+  audience: "free" | "courses";
+  courseIds: string[];
   scheduledAt: Date;
   durationMinutes: number;
   zoomMeetingId?: string;
   zoomPassword?: string;
   status: "scheduled" | "live" | "completed" | "cancelled";
   createdBy: string;
+  reminderSentAt?: Date;
+  startedNotifiedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,6 +27,8 @@ const liveClassSchema = new mongoose.Schema<ILiveClass>(
     title: { type: String, required: true, trim: true },
     description: { type: String },
     courseId: { type: String },
+    audience: { type: String, enum: ["free", "courses"], default: "free" },
+    courseIds: { type: [String], default: [], index: true },
     scheduledAt: { type: Date, required: true },
     durationMinutes: { type: Number, required: true, default: 40, min: 5 },
     zoomMeetingId: { type: String, index: true },
@@ -33,6 +40,9 @@ const liveClassSchema = new mongoose.Schema<ILiveClass>(
       default: "scheduled",
     },
     createdBy: { type: String, required: true },
+    // set once the "starting soon" / "started" notifications have gone out
+    reminderSentAt: { type: Date, default: null },
+    startedNotifiedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

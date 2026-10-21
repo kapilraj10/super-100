@@ -1247,6 +1247,9 @@ export interface LiveClass {
   title: string;
   description?: string;
   courseId?: string;
+  // "free" = every student; "courses" = only buyers of courseIds
+  audience?: "free" | "courses";
+  courseIds?: string[];
   scheduledAt: string;
   durationMinutes: number;
   status: "scheduled" | "live" | "completed" | "cancelled";
@@ -1281,6 +1284,8 @@ export async function fetchLiveClasses(): Promise<LiveClass[]> {
 export async function createLiveClass(payload: {
   topic: string;
   description?: string;
+  audience: "free" | "courses";
+  courseIds?: string[];
   startTime: string;
   duration: number;
 }): Promise<LiveClass> {

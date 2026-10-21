@@ -22,8 +22,10 @@ import { useAuth } from "@hooks/useAuth";
 
 import {
   canJoinLiveClass,
+  Course,
   createLiveClass,
   deleteLiveClass,
+  fetchCourses,
   fetchLiveClasses,
   LiveClass,
 } from "@utils/api";
@@ -60,6 +62,20 @@ function CreateMeetingForm({ onCreated }: { onCreated: () => void }) {
   const [startAt, setStartAt] = useState<Date>(nextHour);
   const [duration, setDuration] = useState(String(DEFAULT_DURATION));
   const [saving, setSaving] = useState(false);
+  const [audience, setAudience] = useState<"free" | "courses">("free");
+  const [courseIds, setCourseIds] = useState<string[]>([]);
+  const [paidCourses, setPaidCourses] = useState<Course[]>([]);
+
+  useEffect(() => {
+    fetchCourses()
+      .then((list) => setPaidCourses(list.filter((c) => Number(c.price) > 0)))
+      .catch(() => setPaidCourses([]));
+  }, []);
+
+  const toggleCourse = (id: string) =>
+    setCourseIds((ids) =>
+      ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
+    );
 
   const pickAndroid = () => {
     DateTimePickerAndroid.open({
@@ -86,14 +102,22 @@ function CreateMeetingForm({ onCreated }: { onCreated: () => void }) {
       Alert.alert("Invalid duration", "Duration must be 5–1440 minutes.");
       return;
     }
+    if (audience === "courses" && courseIds.length === 0) {
+      Alert.alert("Pick a course", "Select at least one course, or make the class free.");
+      return;
+    }
     setSaving(true);
     try {
       await createLiveClass({
         topic: topic.trim(),
         startTime: startAt.toISOString(),
         duration: Math.round(minutes),
+        audience,
+        courseIds: audience === "courses" ? courseIds : [],
       });
       setTopic("");
+      setAudience("free");
+      setCourseIds([]);
       setStartAt(nextHour());
       setDuration(String(DEFAULT_DURATION));
       onCreated();
@@ -142,6 +166,43 @@ function CreateMeetingForm({ onCreated }: { onCreated: () => void }) {
           placeholderTextColor={Colors.textMuted}
         />
       </View>
+      <Text style={styles.formLabel}>Who can see this class?</Text>
+      <View style={styles.optionRow}>
+        {(["free", "courses"] as const).map((value) => (
+          <Pressable
+            key={value}
+            style={[styles.option, audience === value && styles.optionActive]}
+            onPress={() => setAudience(value)}
+          >
+            <Text style={[styles.optionText, audience === value && styles.optionTextActive]}>
+              {value === "free" ? "Free · all students" : "Paid courses"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {audience === "courses" ? (
+        paidCourses.length === 0 ? (
+          <Text style={styles.meta}>No paid courses yet.</Text>
+        ) : (
+          <View style={styles.optionRow}>
+            {paidCourses.map((course) => {
+              const selected = courseIds.includes(course._id);
+              return (
+                <Pressable
+                  key={course._id}
+                  style={[styles.option, selected && styles.optionActive]}
+                  onPress={() => toggleCourse(course._id)}
+                >
+                  <Text style={[styles.optionText, selected && styles.optionTextActive]}>
+                    {selected ? "✓ " : ""}
+                    {course.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )
+      ) : null}
       <Pressable
         style={({ pressed }) => [styles.joinButton, pressed && styles.joinPressed]}
         onPress={() => void submit()}
@@ -293,6 +354,7 @@ export default function LiveClassesScreen() {
               ) : null}
               <Text style={styles.meta}>
                 🗓 {formatWhen(item.scheduledAt)} · ⏱ {item.durationMinutes} min
+                {item.courseIds?.length ? " · 🎓 Course class" : " · Free"}
                 {isAdmin && !item.hasMeeting ? " · no Zoom meeting" : ""}
               </Text>
               <View style={styles.buttonRow}>
@@ -356,6 +418,36 @@ const styles = StyleSheet.create({
     fontFamily: "Raleway_700Bold",
     fontSize: 15,
     color: Colors.textPrimary,
+  },
+  formLabel: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13,
+    color: Colors.textPrimary,
+  },
+  optionRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  option: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: Colors.chipBackground,
+  },
+  optionActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary,
+  },
+  optionText: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 13,
+    color: Colors.textPrimary,
+  },
+  optionTextActive: {
+    color: "#FFFFFF",
   },
   formRow: {
     flexDirection: "row",

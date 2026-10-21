@@ -71,7 +71,6 @@
         }
       ],
       "expo-dev-client",
-      "expo-screen-capture",
       "./plugins/withSecureZoomActivities",
       "@react-native-community/datetimepicker",
       [
