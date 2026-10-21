@@ -1,4 +1,6 @@
 import express from "express";
+import multer from "multer";
+import os from "os";
 import {
   addAnwser,
   addQuestion,
@@ -17,15 +19,32 @@ import {
   resolveDirectVideo,
   updateCourseProgress,
   uploadCourse,
+  uploadCourseVideo,
 } from "../controllers/course.controller";
 import { authorizeRoles, isAutheticated, optionalAuth } from "../middleware/auth";
 const courseRouter = express.Router();
+
+// lesson videos are streamed to a temp file on disk (not memory) before being
+// forwarded to media storage
+const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+const videoUpload = multer({
+  dest: os.tmpdir(),
+  limits: { fileSize: MAX_VIDEO_BYTES, files: 1 },
+});
 
 courseRouter.post(
   "/create-course",
   isAutheticated,
   authorizeRoles("admin"),
   uploadCourse
+);
+
+courseRouter.post(
+  "/upload-course-video",
+  isAutheticated,
+  authorizeRoles("admin"),
+  videoUpload.single("video"),
+  uploadCourseVideo
 );
 
 courseRouter.put(

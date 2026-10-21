@@ -24,7 +24,9 @@ const CoursePlayer: FC<Props> = ({ videoUrl }) => {
       if (match && match[2].length === 11) {
         setYoutubeId(match[2]);
       }
-    } else if (videoUrl.startsWith("http") && (videoUrl.includes(".mp4") || videoUrl.includes("m3u8") || videoUrl.includes("webm"))) {
+    } else if (/^https?:\/\//i.test(videoUrl)) {
+      // any non-YouTube link is a direct file (uploaded videos, mp4/m3u8);
+      // VdoCipher values are bare ids
       setPlayerType("html5");
     } else {
       setPlayerType("vdocipher");

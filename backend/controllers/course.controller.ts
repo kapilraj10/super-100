@@ -1,7 +1,8 @@
 import { NextFunction, Request, Response } from "express";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
-import { uploadMedia, deleteMedia } from "../utils/media";
+import { uploadMedia, uploadMediaFile, deleteMedia } from "../utils/media";
+import fs from "fs";
 import { createCourse, getAllCoursesService, canAccessCourse, syncCourseResources } from "../services/course.service";
 import CourseModel, { IComment } from "../models/course.model";
 import LiveClassModel from "../models/liveclass.model";
@@ -881,6 +882,40 @@ export const deleteCourse = CatchAsyncError(
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));
+    }
+  }
+);
+
+// upload a lesson video file (admin). multer has already written it to a temp
+// file; it is pushed to media storage and the hosted url is returned for the
+// wizard to store as the lesson's videoUrl.
+export const uploadCourseVideo = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const file = req.file;
+    if (!file) {
+      return next(new ErrorHandler("Please choose a video file to upload", 400));
+    }
+    try {
+      if (!file.mimetype.startsWith("video/")) {
+        return next(new ErrorHandler("Only video files can be uploaded", 400));
+      }
+      const ext = path.extname(file.originalname) || ".mp4";
+      const media = await uploadMediaFile(file.path, {
+        fileName: `courses-video-${Date.now()}${ext}`,
+        mimeType: file.mimetype,
+      });
+      res.status(201).json({
+        success: true,
+        video: {
+          public_id: media.public_id,
+          url: media.secure_url,
+          thumbnail_url: media.thumbnail_url,
+        },
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    } finally {
+      fs.promises.unlink(file.path).catch(() => {});
     }
   }
 );

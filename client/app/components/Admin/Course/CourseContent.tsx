@@ -1,9 +1,13 @@
 import { styles } from "@/app/styles/style";
-import React, { FC, useMemo, useState } from "react";
+import React, { FC, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { AiOutlineDelete, AiOutlinePlusCircle } from "react-icons/ai";
 import { BsLink45Deg } from "react-icons/bs";
 import { MdOutlineKeyboardArrowDown } from "react-icons/md";
+import VideoUploadField, {
+  uploadVideoFile,
+  type VideoUpload,
+} from "./VideoUploadField";
 
 // Course content is organised as Subject → Unit → Chapter → Videos
 // (e.g. CEE MBBS → Biology → Unit 1: Cell Biology → Chapter 1: Cell → videos).
@@ -15,7 +19,7 @@ type Props = {
   active: number;
   setActive: (active: number) => void;
   courseContentData: any;
-  setCourseContentData: (courseContentData: any) => void;
+  setCourseContentData: React.Dispatch<React.SetStateAction<any[]>>;
   handleSubmit: any;
   slides: any[];
   setSlides: (slides: any[]) => void;
@@ -80,6 +84,12 @@ const CourseContent: FC<Props> = ({
     [courseContentData]
   );
   const tree = useMemo(() => buildTree(items), [items]);
+
+  // in-flight video uploads by video key; kept here (not in VideoFields) so an
+  // upload survives its card being collapsed
+  const [uploads, setUploads] = useState<Record<string, VideoUpload>>({});
+  const uploadsRef = useRef(uploads);
+  uploadsRef.current = uploads;
 
   // collapsed subjects/units/chapters and expanded videos, by key
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -186,6 +196,41 @@ const CourseContent: FC<Props> = ({
     setCourseContentData(items.filter((_, i) => i !== index));
   };
 
+  const startVideoUpload = (vKey: string, file: File) => {
+    if (!file.type.startsWith("video/")) {
+      toast.error("Please choose a video file");
+      return;
+    }
+    uploadsRef.current[vKey]?.xhr.abort();
+    const setProgress = (progress: number) =>
+      setUploads((u) => (u[vKey] ? { ...u, [vKey]: { ...u[vKey], progress } } : u));
+    const { xhr, done } = uploadVideoFile(file, setProgress);
+    setUploads((u) => ({ ...u, [vKey]: { fileName: file.name, progress: 0, xhr } }));
+    done
+      .then((url) => {
+        // the list may have changed during a long upload — patch the latest
+        // state by key rather than a stale index
+        setCourseContentData((prev) =>
+          (prev ?? []).map((it, i) =>
+            keyOf(it, i) === vKey ? { ...it, videoUrl: url } : it
+          )
+        );
+        toast.success(`${file.name} uploaded`);
+      })
+      .catch((err: Error) => {
+        if (err.message !== "Upload cancelled") toast.error(err.message);
+      })
+      .finally(() =>
+        setUploads((u) => {
+          if (u[vKey]?.xhr !== xhr) return u;
+          const { [vKey]: _, ...rest } = u;
+          return rest;
+        })
+      );
+  };
+
+  const cancelVideoUpload = (vKey: string) => uploadsRef.current[vKey]?.xhr.abort();
+
   const updateLink = (index: number, linkIndex: number, patch: any) => {
     const links = (items[index].links ?? []).map((l: any, i: number) =>
       i === linkIndex ? { ...l, ...patch } : l
@@ -194,6 +239,8 @@ const CourseContent: FC<Props> = ({
   };
 
   const validate = (): string | null => {
+    if (Object.keys(uploads).length > 0)
+      return "Please wait for the video uploads to finish";
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       const where = `video ${i + 1}${it.title ? ` (“${it.title}”)` : ""}`;
@@ -201,7 +248,7 @@ const CourseContent: FC<Props> = ({
       if (!String(it.unit ?? "").trim()) return `Unit name is missing for ${where}`;
       if (!String(it.chapter ?? "").trim()) return `Chapter name is missing for ${where}`;
       if (!String(it.title ?? "").trim()) return `Title is missing for ${where}`;
-      if (!String(it.videoUrl ?? "").trim()) return `Video URL / ID is missing for ${where}`;
+      if (!String(it.videoUrl ?? "").trim()) return `Upload a video for ${where}`;
     }
     return null;
   };
@@ -231,8 +278,8 @@ const CourseContent: FC<Props> = ({
     <div className="w-[80%] m-auto mt-24 p-3">
       <p className="text-[14px] font-Poppins dark:text-white/70 text-black/60 mb-6">
         Organise videos as <b>Subject → Unit → Chapter → Videos</b> — e.g.
-        Biology → Unit 1: Cell Biology → Chapter 1: The Cell. Video URL can be
-        a VdoCipher video ID, a YouTube link, or a direct mp4/m3u8 link.
+        Biology → Unit 1: Cell Biology → Chapter 1: The Cell. Upload a video
+        file for every lesson.
       </p>
 
       {tree.map((subject, sIdx) => {
@@ -388,6 +435,13 @@ const CourseContent: FC<Props> = ({
                                           {open && (
                                             <VideoFields
                                               item={item}
+                                              upload={uploads[vKey]}
+                                              onUploadFile={(file) =>
+                                                startVideoUpload(vKey, file)
+                                              }
+                                              onCancelUpload={() =>
+                                                cancelVideoUpload(vKey)
+                                              }
                                               onChange={(patch) => updateAt(index, patch)}
                                               onLinkChange={(li, patch) =>
                                                 updateLink(index, li, patch)
@@ -487,12 +541,18 @@ const CourseContent: FC<Props> = ({
 
 const VideoFields = ({
   item,
+  upload,
+  onUploadFile,
+  onCancelUpload,
   onChange,
   onLinkChange,
   onAddLink,
   onRemoveLink,
 }: {
   item: any;
+  upload?: VideoUpload;
+  onUploadFile: (file: File) => void;
+  onCancelUpload: () => void;
   onChange: (patch: any) => void;
   onLinkChange: (linkIndex: number, patch: any) => void;
   onAddLink: () => void;
@@ -509,16 +569,15 @@ const VideoFields = ({
         onChange={(e) => onChange({ title: e.target.value })}
       />
     </div>
-    <div className="mb-3">
-      <label className={styles.label}>Video URL / VdoCipher ID</label>
-      <input
-        type="text"
-        placeholder="VdoCipher video ID, YouTube link or mp4/m3u8 URL"
-        className={styles.input}
-        value={item.videoUrl ?? ""}
-        onChange={(e) => onChange({ videoUrl: e.target.value })}
-      />
-    </div>
+    <VideoUploadField
+      videoUrl={item.videoUrl ?? ""}
+      upload={upload}
+      onUploadFile={onUploadFile}
+      onCancelUpload={onCancelUpload}
+      onDurationDetected={(minutes) =>
+        !item.videoLength && onChange({ videoLength: String(minutes) })
+      }
+    />
     <div className="mb-3">
       <label className={styles.label}>Video Length (in minutes)</label>
       <input

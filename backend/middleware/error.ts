@@ -35,6 +35,13 @@ export const ErrorMiddleware = (
     err = new ErrorHandler(message, 401);
   }
 
+  // multer upload errors (e.g. video file over the size limit)
+  if (err.name === "MulterError") {
+    const message =
+      err.code === "LIMIT_FILE_SIZE" ? "File is too large" : err.message;
+    err = new ErrorHandler(message, err.code === "LIMIT_FILE_SIZE" ? 413 : 400);
+  }
+
   // Mongoose validation error
   if (err.name === "ValidationError") {
     const message = Object.values(err.errors).map((value: any) => value.message).join(', ');

@@ -1028,7 +1028,7 @@ export async function saveLectureProgress(
 // Video source resolution
 // ---------------------------------------------------------------------------
 // `courseData[].videoUrl` can be one of:
-//   1. a direct media URL (.mp4 / .m3u8 / .webm / any Cloudinary video link)
+//   1. a direct media URL (uploaded file, .mp4 / .m3u8 / .webm, Cloudinary)
 //                                                                     → play as-is
 //   2. a YouTube link                                      → not natively playable
 //   3. a VdoCipher video ID (what admins usually paste)    → exchange for a
@@ -1037,20 +1037,13 @@ export async function saveLectureProgress(
 const RESOLVED_SOURCE_TTL_MS = 10 * 60 * 1000;
 const resolvedSourceCache = new Map<string, { url: string; at: number }>();
 
-const isCloudinaryVideoUrl = (value: string): boolean =>
-  /^https?:\/\/res\.cloudinary\.com\//i.test(value) &&
-  value.includes("/video/upload/");
-
-// videos uploaded through the drive media API
-const isDriveVideoUrl = (value: string): boolean =>
-  /^https?:\/\/drive-api\.kapilrajkc\.com\.np\/files\/videos\//i.test(value);
-
-const isDirectMediaUrl = (value: string): boolean =>
-  /^https?:\/\//i.test(value) &&
-  (isCloudinaryVideoUrl(value) || isDriveVideoUrl(value) || /\.(mp4|m3u8|webm)(\?|#|$)/i.test(value));
-
 const isYouTubeUrl = (value: string): boolean =>
   /youtu\.?be/i.test(value);
+
+// VdoCipher values are bare ids, so any non-YouTube link is a direct file —
+// uploaded videos aren't guaranteed a recognisable extension or path
+const isDirectMediaUrl = (value: string): boolean =>
+  /^https?:\/\//i.test(value.trim()) && !isYouTubeUrl(value);
 
 interface VideoSourceEnvelope extends ApiEnvelope {
   video?: { url?: string; sources?: string[] };
