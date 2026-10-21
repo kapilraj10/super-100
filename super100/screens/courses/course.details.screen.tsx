@@ -15,6 +15,7 @@ import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useVideoPlayer, VideoView, VideoSource } from "expo-video";
+import WebLessonPlayer, { type WebLessonSource } from "@components/courses/web.lesson.player";
 
 import {
   Course,
@@ -24,7 +25,10 @@ import {
   fetchCourseDetail,
   fetchCoursePaymentStatus,
   fetchCourseResources,
+  fetchVdoCipherPlayback,
+  lessonVideoKind,
   resolveVideoSource,
+  youTubeVideoId,
 } from "@utils/api";
 import { useAuth } from "@hooks/useAuth";
 
@@ -63,6 +67,8 @@ export default function CourseDetailsScreen() {
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
   const [resources, setResources] = useState<CourseResources | null>(null);
   const [demoSource, setDemoSource] = useState<string | null>(null);
+  // VdoCipher (DRM) / YouTube demos can't play in expo-video — WebView instead
+  const [demoWebSource, setDemoWebSource] = useState<WebLessonSource | null>(null);
   const { user } = useAuth();
 
   // standalone player for the pre-purchase demo preview
@@ -100,17 +106,30 @@ export default function CourseDetailsScreen() {
     void loadResources();
   }, [load, loadResources]);
 
-  // resolve a playable stream for the demo video so it can be previewed before
-  // buying. direct mp4/m3u8 urls play immediately; VdoCipher ids are exchanged
-  // server-side and resolve-video-url is optional-auth so logged-out visitors
-  // can watch the demo too.
+  // resolve a playable source for the demo video so it can be previewed before
+  // buying, the same way the lesson player does: uploaded/direct files play in
+  // expo-video; VdoCipher ids (Widevine DRM) and YouTube links play in the
+  // WebView player. getVdoCipherOTP needs no login, so visitors can watch too.
   useEffect(() => {
-    if (!course?.demoUrl) return;
+    const demoUrl = course?.demoUrl?.trim();
+    if (!demoUrl) return;
     let cancelled = false;
     void (async () => {
       try {
-        const url = await resolveVideoSource(course.demoUrl);
-        if (!cancelled && url) setDemoSource(url);
+        const kind = lessonVideoKind(demoUrl);
+        let web: WebLessonSource | null = null;
+        let direct: string | null = null;
+        if (kind === "youtube") {
+          const videoId = youTubeVideoId(demoUrl);
+          if (videoId) web = { kind: "youtube", videoId };
+        } else if (kind === "vdocipher") {
+          web = { kind: "vdocipher", ...(await fetchVdoCipherPlayback(demoUrl)) };
+        } else {
+          direct = await resolveVideoSource(demoUrl);
+        }
+        if (cancelled) return;
+        setDemoWebSource(web);
+        setDemoSource(direct);
       } catch {
         // fall back to the static thumbnail
       }
@@ -213,7 +232,20 @@ export default function CourseDetailsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {demoSource ? (
+        {demoWebSource ? (
+          <View style={styles.previewWrap}>
+            <View style={styles.previewVideo}>
+              <WebLessonPlayer
+                source={demoWebSource}
+                onError={() => setDemoWebSource(null)}
+              />
+            </View>
+            <View style={styles.previewChip} pointerEvents="none">
+              <Ionicons name="play" size={10} color="#FFFFFF" />
+              <Text style={styles.previewChipText}>Demo Preview</Text>
+            </View>
+          </View>
+        ) : demoSource ? (
           <View style={styles.previewWrap}>
             <VideoView
               player={demoPlayer}
@@ -451,6 +483,7 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 190,
     borderRadius: 18,
+    overflow: "hidden",
     backgroundColor: "#000000",
   },
   previewChip: {

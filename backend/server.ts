@@ -37,6 +37,8 @@ if (cluster.isPrimary) {
 } else {
     // Worker process
     const server = http.createServer(app);
+    // admin video uploads can take longer than node's 5 minute default
+    server.requestTimeout = 60 * 60 * 1000;
 
     // Wrap server initialization in try-catch
     try {

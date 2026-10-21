@@ -1,11 +1,15 @@
 import { styles } from "@/app/styles/style";
 import { useGetHeroDataQuery } from "@/redux/features/layout/layoutApi";
-import React, { FC, useEffect, useState } from "react";
+import React, { FC, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import VideoUploadField, {
+  uploadVideoFile,
+  type VideoUpload,
+} from "./VideoUploadField";
 
 type Props = {
   courseInfo: any;
-  setCourseInfo: (courseInfo: any) => void;
+  setCourseInfo: React.Dispatch<React.SetStateAction<any>>;
   active: number;
   setActive: (active: number) => void;
 };
@@ -55,6 +59,33 @@ const CourseInformation: FC<Props> = ({
     refetchOnMountOrArgChange: true,
   });
   const [categories, setCategories] = useState([]);
+  const [demoUpload, setDemoUpload] = useState<VideoUpload | undefined>();
+  const demoUploadRef = useRef(demoUpload);
+  demoUploadRef.current = demoUpload;
+
+  // leaving this step mid-upload would drop the result, so cancel it
+  useEffect(() => () => demoUploadRef.current?.xhr.abort(), []);
+
+  const startDemoUpload = (file: File) => {
+    if (!file.type.startsWith("video/")) {
+      toast.error("Please choose a video file");
+      return;
+    }
+    demoUploadRef.current?.xhr.abort();
+    const { xhr, done } = uploadVideoFile(file, (progress) =>
+      setDemoUpload((u) => (u?.xhr === xhr ? { ...u, progress } : u))
+    );
+    setDemoUpload({ fileName: file.name, progress: 0, xhr });
+    done
+      .then((url) => {
+        setCourseInfo((info: any) => ({ ...info, demoUrl: url }));
+        toast.success("Demo video uploaded");
+      })
+      .catch((err: Error) => {
+        if (err.message !== "Upload cancelled") toast.error(err.message);
+      })
+      .finally(() => setDemoUpload((u) => (u?.xhr === xhr ? undefined : u)));
+  };
 
   useEffect(() => {
     if (data) {
@@ -64,6 +95,14 @@ const CourseInformation: FC<Props> = ({
 
   const handleSubmit = (e: any) => {
     e.preventDefault();
+    if (demoUpload) {
+      toast.error("Please wait for the demo video upload to finish");
+      return;
+    }
+    if (!courseInfo.demoUrl) {
+      toast.error("Please upload a demo video");
+      return;
+    }
     setActive(active + 1);
   };
 
@@ -223,8 +262,8 @@ const CourseInformation: FC<Props> = ({
           </div>
         </div>
         <br />
-        <div className="w-full flex justify-between">
-          <div className="w-[45%]">
+        <div className="w-full">
+          <div className="w-full">
             <label className={`${styles.label}`}>Course Level</label>
             <input
               type="text"
@@ -240,23 +279,15 @@ const CourseInformation: FC<Props> = ({
             ${styles.input}`}
             />
           </div>
-          <div className="w-[50%]">
-            <label className={`${styles.label} w-[50%]`}>Demo Url</label>
-            <input
-              type="text"
-              name=""
-              required
-              value={courseInfo.demoUrl}
-              onChange={(e: any) =>
-                setCourseInfo({ ...courseInfo, demoUrl: e.target.value })
-              }
-              id="demoUrl"
-              placeholder="Enter Demo Url"
-              className={`
-            ${styles.input}`}
-            />
-          </div>
         </div>
+        <br />
+        <VideoUploadField
+          label="Demo Video"
+          videoUrl={courseInfo.demoUrl ?? ""}
+          upload={demoUpload}
+          onUploadFile={startDemoUpload}
+          onCancelUpload={() => demoUploadRef.current?.xhr.abort()}
+        />
         <br />
         <div className="w-full">
           <input
