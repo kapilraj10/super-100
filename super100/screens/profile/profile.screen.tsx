@@ -3,6 +3,7 @@ import { useAuth } from "@hooks/useAuth";
 import React, { useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -251,98 +252,103 @@ export default function ProfileScreen() {
 
       {/* edit name modal */}
       <Modal visible={editVisible} transparent animationType="fade">
-        <Pressable style={styles.modalBackdrop} onPress={() => setEditVisible(false)}>
-          <Pressable style={styles.modalCard} onPress={() => undefined}>
-            <Text style={styles.modalTitle}>Edit Name</Text>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={setName}
-              placeholder="Your full name"
-              placeholderTextColor="#9AABC2"
-              autoCapitalize="words"
-            />
-            <View style={styles.modalActions}>
-              <Pressable
-                style={[styles.modalButton, styles.modalButtonGhost]}
-                onPress={() => setEditVisible(false)}
-              >
-                <Text style={styles.modalButtonGhostText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.modalButton, savingName && styles.modalButtonDisabled]}
-                onPress={() => void handleSaveName()}
-                disabled={savingName}
-              >
-                <Text style={styles.modalButtonText}>
-                  {savingName ? "Saving..." : "Save"}
-                </Text>
-              </Pressable>
-            </View>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
+          <Pressable style={styles.modalBackdrop} onPress={() => setEditVisible(false)}>
+            <Pressable style={styles.modalCard} onPress={() => undefined}>
+              <Text style={styles.modalTitle}>Edit Name</Text>
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                placeholder="Your full name"
+                placeholderTextColor="#9AABC2"
+                autoCapitalize="words"
+              />
+              <View style={styles.modalActions}>
+                <Pressable
+                  style={[styles.modalButton, styles.modalButtonGhost]}
+                  onPress={() => setEditVisible(false)}
+                >
+                  <Text style={styles.modalButtonGhostText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.modalButton, savingName && styles.modalButtonDisabled]}
+                  onPress={() => void handleSaveName()}
+                  disabled={savingName}
+                >
+                  <Text style={styles.modalButtonText}>
+                    {savingName ? "Saving..." : "Save"}
+                  </Text>
+                </Pressable>
+              </View>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* change password modal */}
       <Modal visible={passwordVisible} transparent animationType="fade">
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setPasswordVisible(false)}
-        >
-          <Pressable style={styles.modalCard} onPress={() => undefined}>
-            <Text style={styles.modalTitle}>Change Password</Text>
-            <TextInput
-              style={styles.input}
-              value={oldPassword}
-              onChangeText={setOldPassword}
-              placeholder="Current password"
-              placeholderTextColor="#9AABC2"
-              secureTextEntry
-            />
-            <TextInput
-              style={styles.input}
-              value={newPassword}
-              onChangeText={setNewPassword}
-              placeholder="New password (min 6 chars)"
-              placeholderTextColor="#9AABC2"
-              secureTextEntry
-            />
-            <TextInput
-              style={styles.input}
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              placeholder="Confirm new password"
-              placeholderTextColor="#9AABC2"
-              secureTextEntry
-            />
-            <View style={styles.modalActions}>
-              <Pressable
-                style={[styles.modalButton, styles.modalButtonGhost]}
-                onPress={() => setPasswordVisible(false)}
-              >
-                <Text style={styles.modalButtonGhostText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.modalButton,
-                  savingPassword && styles.modalButtonDisabled,
-                ]}
-                onPress={() => void handleChangePassword()}
-                disabled={savingPassword}
-              >
-                <Text style={styles.modalButtonText}>
-                  {savingPassword ? "Updating..." : "Update"}
-                </Text>
-              </Pressable>
-            </View>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setPasswordVisible(false)}
+          >
+            <Pressable style={styles.modalCard} onPress={() => undefined}>
+              <Text style={styles.modalTitle}>Change Password</Text>
+              <TextInput
+                style={styles.input}
+                value={oldPassword}
+                onChangeText={setOldPassword}
+                placeholder="Current password"
+                placeholderTextColor="#9AABC2"
+                secureTextEntry
+              />
+              <TextInput
+                style={styles.input}
+                value={newPassword}
+                onChangeText={setNewPassword}
+                placeholder="New password (min 6 chars)"
+                placeholderTextColor="#9AABC2"
+                secureTextEntry
+              />
+              <TextInput
+                style={styles.input}
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                placeholder="Confirm new password"
+                placeholderTextColor="#9AABC2"
+                secureTextEntry
+              />
+              <View style={styles.modalActions}>
+                <Pressable
+                  style={[styles.modalButton, styles.modalButtonGhost]}
+                  onPress={() => setPasswordVisible(false)}
+                >
+                  <Text style={styles.modalButtonGhostText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.modalButton,
+                    savingPassword && styles.modalButtonDisabled,
+                  ]}
+                  onPress={() => void handleChangePassword()}
+                  disabled={savingPassword}
+                >
+                  <Text style={styles.modalButtonText}>
+                    {savingPassword ? "Updating..." : "Update"}
+                  </Text>
+                </Pressable>
+              </View>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   progressLink: {
     flexDirection: "row",
     alignItems: "center",

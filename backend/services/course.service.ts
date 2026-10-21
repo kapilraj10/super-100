@@ -44,11 +44,15 @@ export const syncCourseResources = async (
     ops.push(
       LiveClassModel.updateMany(
         { _id: { $in: liveClassIds } },
-        { $set: { courseId } }
+        { $set: { courseId, audience: "courses" }, $addToSet: { courseIds: courseId } }
       ),
       LiveClassModel.updateMany(
         { courseId, _id: { $nin: liveClassIds } },
         { $set: { courseId: null } }
+      ),
+      LiveClassModel.updateMany(
+        { courseIds: courseId, _id: { $nin: liveClassIds } },
+        { $pull: { courseIds: courseId } }
       )
     );
   }

@@ -17,7 +17,8 @@ const POLL_INTERVAL_MS = 30000;
 // - registers this device for server push once the user is signed in
 // - if push isn't available, polls while the app is open and raises a local
 //   notification for each new one
-// - tapping a notification opens the notifications screen
+// - tapping a notification opens the notifications screen (live class
+//   notices open the Live Classes screen)
 export function NotificationsHost({ children }: { children: React.ReactNode }) {
   const { status } = useAuth();
   const router = useRouter();
@@ -25,7 +26,9 @@ export function NotificationsHost({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // wait for the session so a cold start doesn't race the index redirect
     if (status !== "authenticated") return;
-    return onNotificationOpened(() => router.push("/notifications"));
+    return onNotificationOpened((data) =>
+      router.push(data.type === "liveclass" ? "/(routes)/live-classes" : "/notifications"),
+    );
   }, [status, router]);
 
   useEffect(() => {

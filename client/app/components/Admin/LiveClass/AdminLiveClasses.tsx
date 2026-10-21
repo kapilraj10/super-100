@@ -10,6 +10,7 @@ import {
   useGetMeetingsQuery,
   useUpdateMeetingMutation,
 } from "@/redux/features/liveclass/meetingApi";
+import { useGetAllCoursesQuery } from "@/redux/features/courses/coursesApi";
 
 type Props = {};
 
@@ -28,11 +29,29 @@ const AdminLiveClasses: FC<Props> = () => {
   const [description, setDescription] = useState("");
   const [startLocal, setStartLocal] = useState("");
   const [duration, setDuration] = useState(DEFAULT_DURATION);
+  const [audience, setAudience] = useState<"free" | "courses">("free");
+  const [courseIds, setCourseIds] = useState<string[]>([]);
+
+  const { data: coursesData } = useGetAllCoursesQuery({});
+  const allCourses: { _id: string; name: string; price: number }[] =
+    coursesData?.courses ?? [];
+  const paidCourses = allCourses.filter((c) => Number(c.price) > 0);
+  const courseName = (id: string) =>
+    allCourses.find((c) => c._id === id)?.name ?? "Unknown course";
+
+  const toggleCourse = (id: string) =>
+    setCourseIds((ids) =>
+      ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
+    );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!topic.trim() || !startLocal) {
       toast.error("Topic and start time are required");
+      return;
+    }
+    if (audience === "courses" && courseIds.length === 0) {
+      toast.error("Pick at least one course, or make the class free");
       return;
     }
     try {
@@ -41,12 +60,16 @@ const AdminLiveClasses: FC<Props> = () => {
         description: description.trim() || undefined,
         startTime: new Date(startLocal).toISOString(),
         duration,
+        audience,
+        courseIds: audience === "courses" ? courseIds : [],
       }).unwrap();
       toast.success("Zoom meeting created!");
       setTopic("");
       setDescription("");
       setStartLocal("");
       setDuration(DEFAULT_DURATION);
+      setAudience("free");
+      setCourseIds([]);
       refetch();
     } catch (error) {
       toast.error(apiErrorMessage(error, "Could not create the meeting"));
@@ -135,6 +158,55 @@ const AdminLiveClasses: FC<Props> = () => {
             />
           </div>
         </div>
+        <div>
+          <label className={`${styles.label}`}>Who can see this class? *</label>
+          <div className="flex gap-6 pt-1 text-black dark:text-white">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="audience"
+                checked={audience === "free"}
+                onChange={() => setAudience("free")}
+              />
+              Free — all students
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="audience"
+                checked={audience === "courses"}
+                onChange={() => setAudience("courses")}
+              />
+              Paid courses only
+            </label>
+          </div>
+          {audience === "courses" && (
+            <div className="mt-3 border border-slate-200 dark:border-slate-700 rounded-lg p-3 max-h-[220px] overflow-y-auto space-y-2">
+              {paidCourses.length === 0 ? (
+                <p className="text-[14px] text-slate-500">No paid courses yet.</p>
+              ) : (
+                paidCourses.map((c) => (
+                  <label
+                    key={c._id}
+                    className="flex items-center gap-2 cursor-pointer text-black dark:text-white text-[14px]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={courseIds.includes(c._id)}
+                      onChange={() => toggleCourse(c._id)}
+                    />
+                    <span className="flex-1">{c.name}</span>
+                    <span className="text-slate-500">Rs. {c.price}</span>
+                  </label>
+                ))
+              )}
+            </div>
+          )}
+          <p className="text-[13px] text-slate-500 pt-2">
+            Students get a notification when the class is created, 10 minutes
+            before it starts, and when it starts.
+          </p>
+        </div>
         <input
           type="submit"
           disabled={creating}
@@ -174,6 +246,11 @@ const AdminLiveClasses: FC<Props> = () => {
                     {m.status}
                   </span>
                   {m.zoomMeetingId ? ` · Zoom ${m.zoomMeetingId}` : " · no Zoom meeting"}
+                </p>
+                <p className="text-[13px] text-slate-500">
+                  {m.courseIds?.length
+                    ? `For: ${m.courseIds.map(courseName).join(", ")}`
+                    : "Free — all students"}
                 </p>
               </div>
               <select

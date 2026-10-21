@@ -6,6 +6,7 @@ import ErrorHandler from "../utils/ErrorHandler";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import LiveClassModel, { ILiveClass } from "../models/liveclass.model";
 import userModel from "../models/user.model";
+import CourseModel from "../models/course.model";
 import { redis } from "../utils/redis";
 import { ownedCourseIds } from "../services/course.service";
 import {
@@ -16,6 +17,12 @@ import {
   getZakToken,
   ZOOM_DEFAULT_DURATION,
 } from "../services/zoom.service";
+import {
+  liveClassCourseIds,
+  notifyLiveClassAudience,
+  REMINDER_MINUTES,
+  sendStartedNotice,
+} from "../services/liveclass.service";
 
 // students may join from shortly before the start until a while after the
 // scheduled end (classes overrun). admins can start any time.
@@ -37,12 +44,14 @@ const joinWindow = (lc: ILiveClass) => {
   };
 };
 
-// course-linked meetings are only visible to owners of that course;
-// standalone meetings are visible to every signed-in user
+// course-restricted meetings are only visible to owners of any of their
+// courses; free meetings are visible to every signed-in user
 const canSeeMeeting = (user: any, lc: ILiveClass) => {
   if (user?.role === "admin") return true;
-  if (!lc.courseId) return true;
-  return ownedCourseIds(user).has(String(lc.courseId));
+  const courseIds = liveClassCourseIds(lc);
+  if (courseIds.length === 0) return true;
+  const owned = ownedCourseIds(user);
+  return courseIds.some((id) => owned.has(id));
 };
 
 // never leaks the passcode; Zoom ids only go to admins
@@ -53,6 +62,8 @@ const serializeMeeting = (lc: ILiveClass, admin: boolean) => {
     title: lc.title,
     description: lc.description,
     courseId: lc.courseId,
+    audience: liveClassCourseIds(lc).length > 0 ? "courses" : "free",
+    courseIds: liveClassCourseIds(lc),
     scheduledAt: lc.scheduledAt,
     durationMinutes: lc.durationMinutes,
     status: lc.status,
@@ -111,12 +122,14 @@ const assertCanJoin = (user: any, lc: ILiveClass) => {
 // POST /meetings — admin creates the Zoom meeting, then stores it
 export const createMeeting = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { title, topic, description, courseId, startTime, scheduledAt, duration, durationMinutes } =
+    const { title, topic, description, courseId, audience, courseIds, startTime, scheduledAt, duration, durationMinutes } =
       req.body as {
         title?: string;
         topic?: string;
         description?: string;
         courseId?: string;
+        audience?: "free" | "courses";
+        courseIds?: string[];
         startTime?: string;
         scheduledAt?: string;
         duration?: number;
@@ -135,6 +148,23 @@ export const createMeeting = CatchAsyncError(
       return next(new ErrorHandler("Duration must be between 5 and 1440 minutes", 400));
     }
 
+    // "free" = every student; "courses" = only buyers of the picked courses.
+    // a bare legacy courseId still means that one course.
+    const requested = [
+      ...(Array.isArray(courseIds) ? courseIds : []),
+      ...(courseId ? [courseId] : []),
+    ].map(String);
+    const restricted = audience === "courses" || (audience === undefined && requested.length > 0);
+    let targetCourseIds: string[] = [];
+    if (restricted) {
+      const unique = [...new Set(requested)].filter((id) => mongoose.Types.ObjectId.isValid(id));
+      const found = await CourseModel.find({ _id: { $in: unique } }).select("_id");
+      targetCourseIds = found.map((c) => String(c._id));
+      if (targetCourseIds.length === 0) {
+        return next(new ErrorHandler("Pick at least one course, or make the class free", 400));
+      }
+    }
+
     const zoom = await createZoomMeeting({
       topic: name,
       startTime: when,
@@ -146,7 +176,8 @@ export const createMeeting = CatchAsyncError(
       meeting = await LiveClassModel.create({
         title: name,
         description: description?.trim() || undefined,
-        courseId: courseId || undefined,
+        audience: restricted ? "courses" : "free",
+        courseIds: targetCourseIds,
         scheduledAt: when,
         durationMinutes: minutes,
         zoomMeetingId: zoom.id,
@@ -158,6 +189,35 @@ export const createMeeting = CatchAsyncError(
       deleteZoomMeeting(zoom.id).catch(() => undefined);
       throw error;
     }
+
+    // show it on each course's page too
+    if (targetCourseIds.length > 0) {
+      await CourseModel.updateMany(
+        { _id: { $in: targetCourseIds } },
+        { $addToSet: { liveClasses: meeting._id } }
+      );
+    }
+
+    // announce it. a class starting within the reminder window gets a single
+    // "starts in N minutes" notice instead of an announcement + a reminder.
+    const startsInMinutes = Math.round((when.getTime() - Date.now()) / 60000);
+    const startsSoon = startsInMinutes <= REMINDER_MINUTES;
+    if (startsSoon) {
+      meeting.reminderSentAt = new Date();
+      await meeting.save();
+    }
+    const whenText = when.toLocaleString("en-US", {
+      timeZone: "Asia/Kathmandu",
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    void notifyLiveClassAudience(
+      meeting,
+      "New live class scheduled",
+      startsSoon && startsInMinutes > 0
+        ? `"${name}" starts in ${startsInMinutes} minute${startsInMinutes === 1 ? "" : "s"}.`
+        : `"${name}" is scheduled for ${whenText}.`
+    );
 
     res.status(201).json({
       success: true,
@@ -195,6 +255,7 @@ export const updateMeeting = CatchAsyncError(
       description?: string;
     };
 
+    const previousStatus = meeting.status;
     if (status !== undefined) {
       if (!["scheduled", "live", "completed", "cancelled"].includes(status)) {
         return next(new ErrorHandler("Invalid status", 400));
@@ -204,6 +265,15 @@ export const updateMeeting = CatchAsyncError(
     if (description !== undefined) meeting.description = description;
 
     await meeting.save();
+    const changed = status !== undefined && status !== previousStatus;
+    if (changed && status === "live") void sendStartedNotice(meeting);
+    if (changed && status === "cancelled") {
+      void notifyLiveClassAudience(
+        meeting,
+        "Live class cancelled",
+        `"${meeting.title}" has been cancelled.`
+      );
+    }
     res.status(200).json({ success: true, meeting: serializeMeeting(meeting, true) });
   }
 );
@@ -224,6 +294,10 @@ export const deleteMeeting = CatchAsyncError(
       }
     }
 
+    await CourseModel.updateMany(
+      { liveClasses: meeting._id },
+      { $pull: { liveClasses: meeting._id } }
+    );
     await meeting.deleteOne();
     res.status(200).json({ success: true, message: "Meeting deleted" });
   }
@@ -243,6 +317,8 @@ export const joinMeeting = CatchAsyncError(
     if (admin && meeting.status === "scheduled") {
       meeting.status = "live";
       await meeting.save();
+      // host started (possibly early) — tell students right away
+      void sendStartedNotice(meeting);
     }
 
     res.status(200).json({

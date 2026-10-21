@@ -1,13 +1,14 @@
 import React, {
   useCallback,
+  useEffect,
   useRef,
   useState,
 } from "react";
 import {
   FlatList,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -47,6 +48,17 @@ export default function ChatWindowScreen() {
   const [sending, setSending] = useState(false);
   const [peerName, setPeerName] = useState("Mentor");
   const [peerAvatar, setPeerAvatar] = useState<string | null>(null);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  // drop the bottom safe-area gap while the keyboard sits under the composer
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
   const load = useCallback(async () => {
@@ -194,7 +206,7 @@ const mine = (message: ChatMessage) =>
   return (
     <KeyboardAvoidingView
       style={styles.screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
       keyboardVerticalOffset={0}
     >
       <ScreenHeader
@@ -247,7 +259,12 @@ const mine = (message: ChatMessage) =>
       )}
 
       {/* composer */}
-      <View style={[styles.composer, { paddingBottom: insets.bottom + 10 }]}>
+      <View
+        style={[
+          styles.composer,
+          { paddingBottom: (keyboardOpen ? 0 : insets.bottom) + 10 },
+        ]}
+      >
         <Pressable style={styles.attachButton} hitSlop={6} onPress={pickImage}>
           <Ionicons name="image-outline" size={22} color={Colors.primaryDark} />
         </Pressable>
