@@ -18,7 +18,7 @@ const POLL_INTERVAL_MS = 30000;
 // - if push isn't available, polls while the app is open and raises a local
 //   notification for each new one
 // - tapping a notification opens the notifications screen (live class
-//   notices open the Live Classes screen)
+//   notices open Live Classes, chat messages open that conversation)
 export function NotificationsHost({ children }: { children: React.ReactNode }) {
   const { status } = useAuth();
   const router = useRouter();
@@ -26,9 +26,15 @@ export function NotificationsHost({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // wait for the session so a cold start doesn't race the index redirect
     if (status !== "authenticated") return;
-    return onNotificationOpened((data) =>
-      router.push(data.type === "liveclass" ? "/(routes)/live-classes" : "/notifications"),
-    );
+    return onNotificationOpened((data) => {
+      if (data.type === "chat" && typeof data.conversationId === "string") {
+        router.push(`/(routes)/chat/${data.conversationId}`);
+      } else if (data.type === "liveclass") {
+        router.push("/(routes)/live-classes");
+      } else {
+        router.push("/notifications");
+      }
+    });
   }, [status, router]);
 
   useEffect(() => {

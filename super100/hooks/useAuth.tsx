@@ -17,6 +17,7 @@ import {
   type AuthUser,
 } from "@utils/api";
 import { unregisterPushNotifications } from "@utils/notifications";
+import { disconnectSocket } from "@utils/socket";
 import {
   clearAuthSession,
   getAuthSession,
@@ -113,6 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     await unregisterPushNotifications();
+    disconnectSocket();
     await logoutUser();
     setUser(null);
     setStatus("unauthenticated");

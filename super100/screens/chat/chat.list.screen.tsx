@@ -22,6 +22,7 @@ import {
   fetchConversations,
   startConversation,
 } from "@utils/api";
+import { subscribeToChat } from "@utils/socket";
 
 const PLACEHOLDER_AVATAR =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -71,10 +72,15 @@ export default function ChatListScreen() {
     }
   }, []);
 
+  // live: any new message (incoming or our own) refreshes the list order and
+  // previews while this screen is open
   useFocusEffect(
     useCallback(() => {
       void load();
-      return undefined;
+      return subscribeToChat(
+        () => void load(),
+        () => void load(),
+      );
     }, [load])
   );
 

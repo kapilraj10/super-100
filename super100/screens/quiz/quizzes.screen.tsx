@@ -72,47 +72,48 @@ export default function QuizzesScreen() {
       </View>
 
       {/* categories */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipScroller}
-        contentContainerStyle={styles.chipRow}
-      >
-        <Pressable
-          onPress={() => setActiveCategory(null)}
-          style={[styles.chip, activeCategory === null && styles.chipActive]}
+      <View style={styles.chipBar}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
         >
-          <Text
-            style={[
-              styles.chipText,
-              activeCategory === null && styles.chipTextActive,
-            ]}
-          >
-            All
-          </Text>
-        </Pressable>
-        {categories.map((category) => (
           <Pressable
-            key={category}
-            onPress={() =>
-              setActiveCategory(category === activeCategory ? null : category)
-            }
-            style={[
-              styles.chip,
-              category === activeCategory && styles.chipActive,
-            ]}
+            onPress={() => setActiveCategory(null)}
+            style={[styles.chip, activeCategory === null && styles.chipActive]}
           >
             <Text
               style={[
                 styles.chipText,
-                category === activeCategory && styles.chipTextActive,
+                activeCategory === null && styles.chipTextActive,
               ]}
             >
-              {category}
+              All
             </Text>
           </Pressable>
-        ))}
-      </ScrollView>
+          {categories.map((category) => (
+            <Pressable
+              key={category}
+              onPress={() =>
+                setActiveCategory(category === activeCategory ? null : category)
+              }
+              style={[
+                styles.chip,
+                category === activeCategory && styles.chipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  category === activeCategory && styles.chipTextActive,
+                ]}
+              >
+                {category}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
 
       <ScrollView
         contentContainerStyle={[
@@ -217,19 +218,24 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
     marginTop: 2,
   },
-  chipScroller: {
+  chipBar: {
     backgroundColor: Colors.background,
-    flexGrow: 0,
-    paddingBottom: 10,
+    paddingTop: 4,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
   chipRow: {
     paddingHorizontal: 16,
     gap: 8,
+    alignItems: "center",
   },
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
+    height: 34,
+    paddingHorizontal: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 17,
     backgroundColor: Colors.chipBackground,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -240,8 +246,11 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontFamily: "Nunito_700Bold",
-    fontSize: 12.5,
+    fontSize: 13,
+    lineHeight: 17,
     color: Colors.primaryDark,
+    textTransform: "capitalize",
+    includeFontPadding: false,
   },
   chipTextActive: {
     color: Colors.textOnPrimary,

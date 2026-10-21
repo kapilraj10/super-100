@@ -3,6 +3,7 @@ import * as Device from "expo-device";
 import { Platform } from "react-native";
 
 import { registerPushToken, removePushToken } from "@utils/api";
+import { getActiveConversation } from "@utils/socket";
 
 type NotificationsModule = typeof import("expo-notifications");
 
@@ -19,14 +20,22 @@ const Notifications: NotificationsModule | null = notificationsSupported
 
 export const NOTIFICATION_CHANNEL_ID = "default";
 
-// show the banner and play the sound even while the app is open
+// show the banner and play the sound even while the app is open — except for
+// chat messages in the conversation that's already on screen
 Notifications?.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
+  handleNotification: async (notification) => {
+    const data = (notification.request.content.data ?? {}) as Record<string, unknown>;
+    const visible =
+      data.type === "chat" &&
+      !!data.conversationId &&
+      data.conversationId === getActiveConversation();
+    return {
+      shouldShowBanner: !visible,
+      shouldShowList: !visible,
+      shouldPlaySound: !visible,
+      shouldSetBadge: !visible,
+    };
+  },
 });
 
 let currentPushToken: string | null = null;

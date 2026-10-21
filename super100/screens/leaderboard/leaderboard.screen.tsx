@@ -92,24 +92,21 @@ function Chips<T extends string | number>({
   onSelect: (item: T) => void;
 }) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.chipScroller}
-      contentContainerStyle={styles.chipRow}
-    >
-      {items.map((item) => (
-        <Pressable
-          key={String(item)}
-          onPress={() => onSelect(item)}
-          style={[styles.chip, item === active && styles.chipActive]}
-        >
-          <Text style={[styles.chipText, item === active && styles.chipTextActive]}>
-            {label(item)}
-          </Text>
-        </Pressable>
-      ))}
-    </ScrollView>
+    <View style={styles.chipBar}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+        {items.map((item) => (
+          <Pressable
+            key={String(item)}
+            onPress={() => onSelect(item)}
+            style={[styles.chip, item === active && styles.chipActive]}
+          >
+            <Text style={[styles.chipText, item === active && styles.chipTextActive]}>
+              {label(item)}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -117,36 +114,58 @@ function Chips<T extends string | number>({
 // Test rank — calculated automatically from quiz results
 // ---------------------------------------------------------------------------
 
-function Podium({ top3 }: { top3: LeaderboardEntry[] }) {
+function Podium({ top3, myUserId }: { top3: LeaderboardEntry[]; myUserId?: string }) {
   // classic podium order: 2nd · 1st · 3rd
   const order = [top3[1], top3[0], top3[2]].filter(Boolean) as LeaderboardEntry[];
   return (
-    <View style={styles.podium}>
-      {order.map((entry) => {
-        const place = entry.rank;
-        const first = place === 1;
-        const medal = MEDAL[place - 1] ?? MEDAL[2];
-        return (
-          <View key={entry.userId} style={styles.podiumItem}>
-            {first ? <Ionicons name="trophy" size={22} color={MEDAL[0].ring} style={{ marginBottom: 2 }} /> : null}
-            <Avatar name={entry.name} url={entry.avatar?.url} size={first ? 68 : 54} ring={medal.ring} />
-            <Text style={styles.podiumName} numberOfLines={1}>
-              {entry.name}
-            </Text>
-            <Text style={styles.podiumPoints}>{entry.points} pts</Text>
-            <View
-              style={[
-                styles.podiumBase,
-                { height: first ? 64 : place === 2 ? 46 : 34, backgroundColor: medal.bg, borderColor: medal.ring },
-              ]}
-            >
-              <Text allowFontScaling={false} style={[styles.podiumPlace, { color: medal.text }]}>
-                {place}
+    <LinearGradient colors={["#FFFFFF", "#EAF3FF"]} style={styles.stage}>
+      <Text style={styles.stageTitle}>Top performers</Text>
+      <View style={styles.podium}>
+        {order.map((entry) => {
+          const place = entry.rank;
+          const first = place === 1;
+          const medal = MEDAL[place - 1] ?? MEDAL[2];
+          const size = first ? 74 : 58;
+          const isMe = entry.userId === myUserId;
+          return (
+            <View key={entry.userId} style={styles.podiumItem}>
+              {first ? (
+                <Ionicons name="trophy" size={24} color={medal.ring} style={styles.crown} />
+              ) : null}
+              <View>
+                <Avatar name={entry.name} url={entry.avatar?.url} size={size} ring={medal.ring} />
+                <View style={[styles.medal, { backgroundColor: medal.ring }]}>
+                  <Text allowFontScaling={false} style={styles.medalText}>{place}</Text>
+                </View>
+              </View>
+              <Text style={[styles.podiumName, isMe && { color: Colors.primaryDark }]} numberOfLines={1}>
+                {isMe ? "You" : entry.name}
               </Text>
+              <View style={[styles.podiumPoints, { backgroundColor: medal.bg }]}>
+                <Text style={[styles.podiumPointsText, { color: medal.text }]}>{entry.points} pts</Text>
+              </View>
+              <LinearGradient
+                colors={[medal.ring, medal.bg]}
+                style={[styles.podiumBase, { height: first ? 70 : place === 2 ? 50 : 38 }]}
+              >
+                <Text allowFontScaling={false} style={styles.podiumPlace}>
+                  {place === 1 ? "1st" : place === 2 ? "2nd" : "3rd"}
+                </Text>
+              </LinearGradient>
             </View>
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
+    </LinearGradient>
+  );
+}
+
+function AccuracyBar({ value }: { value: number }) {
+  const pct = Math.max(0, Math.min(100, value));
+  const color = pct >= 75 ? Colors.success : pct >= 50 ? Colors.warning : Colors.danger;
+  return (
+    <View style={styles.barTrack}>
+      <View style={[styles.barFill, { width: `${pct}%`, backgroundColor: color }]} />
     </View>
   );
 }
@@ -191,6 +210,8 @@ function TestRank({ myUserId }: { myUserId?: string }) {
   };
 
   const top3 = data?.leaderboard.slice(0, 3) ?? [];
+  // the student right above me, to show how many points I need to pass them
+  const nextUp = data?.me ? data.leaderboard.find((e) => e.rank === data.me!.rank - 1) : undefined;
   const rest = data?.leaderboard.slice(3) ?? [];
 
   return (
@@ -219,24 +240,45 @@ function TestRank({ myUserId }: { myUserId?: string }) {
               end={{ x: 1, y: 1 }}
               style={styles.myCard}
             >
+              <View style={styles.myBubble} />
               {data.me ? (
                 <>
-                  <View style={styles.myRankCircle}>
-                    <Text allowFontScaling={false} style={styles.myRankHash}>#</Text>
-                    <Text allowFontScaling={false} style={styles.myRankValue}>{data.me.rank}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.myTitle}>Your rank</Text>
-                    <Text style={styles.mySub}>out of {data.total} students</Text>
-                    <View style={styles.myStats}>
-                      <MyStat icon="star" value={`${data.me.points}`} label="points" />
-                      <MyStat icon="checkmark-circle" value={`${data.me.accuracy}%`} label="accuracy" />
-                      <MyStat icon="document-text" value={`${data.me.quizzesAttempted}`} label="quizzes" />
+                  <View style={styles.myTop}>
+                    <View style={styles.myRankCircle}>
+                      <Text allowFontScaling={false} style={styles.myRankHash}>#</Text>
+                      <Text allowFontScaling={false} style={styles.myRankValue}>{data.me.rank}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.myTitle}>Your rank</Text>
+                      <Text style={styles.mySub}>out of {data.total} students</Text>
+                    </View>
+                    <View style={styles.topPill}>
+                      <Text style={styles.topPillText}>
+                        Top {Math.max(1, Math.ceil((data.me.rank / Math.max(data.total, 1)) * 100))}%
+                      </Text>
                     </View>
                   </View>
+                  <View style={styles.myStats}>
+                    <MyStat icon="star" value={`${data.me.points}`} label="Points" />
+                    <MyStat icon="checkmark-circle" value={`${data.me.accuracy}%`} label="Accuracy" />
+                    <MyStat icon="document-text" value={`${data.me.quizzesAttempted}`} label="Quizzes" />
+                  </View>
+                  {nextUp ? (
+                    <View style={styles.chase}>
+                      <Ionicons name="trending-up" size={15} color="#FFFFFF" />
+                      <Text style={styles.chaseText}>
+                        {Math.max(1, nextUp.points - data.me.points + 1)} pts more to reach #{nextUp.rank}
+                      </Text>
+                    </View>
+                  ) : data.me.rank === 1 ? (
+                    <View style={styles.chase}>
+                      <Ionicons name="trophy" size={15} color="#FFE08A" />
+                      <Text style={styles.chaseText}>You are #1 — keep it up!</Text>
+                    </View>
+                  ) : null}
                 </>
               ) : (
-                <>
+                <View style={styles.myTop}>
                   <View style={styles.myRankCircle}>
                     <Ionicons name="ribbon-outline" size={26} color="#FFFFFF" />
                   </View>
@@ -244,27 +286,39 @@ function TestRank({ myUserId }: { myUserId?: string }) {
                     <Text style={styles.myTitle}>Not ranked yet</Text>
                     <Text style={styles.mySub}>Complete a quiz to enter the leaderboard.</Text>
                   </View>
-                </>
+                </View>
               )}
             </LinearGradient>
 
-            {top3.length > 0 ? <Podium top3={top3} /> : null}
+            {top3.length > 0 ? <Podium top3={top3} myUserId={myUserId} /> : null}
 
-            {rest.length > 0 ? <Text style={styles.sectionTitle}>All rankings</Text> : null}
+            {rest.length > 0 ? (
+              <View style={styles.sectionRow}>
+                <Text style={styles.sectionTitle}>All rankings</Text>
+                <Text style={styles.sectionMeta}>{data.total} students</Text>
+              </View>
+            ) : null}
             {rest.map((entry) => {
               const isMe = entry.userId === myUserId;
               return (
                 <View key={entry.userId} style={[styles.row, isMe && styles.rowMe]}>
                   <RankBadge rank={entry.rank} />
                   <Avatar name={entry.name} url={entry.avatar?.url} size={38} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rowName} numberOfLines={1}>
-                      {entry.name}
-                      {isMe ? <Text style={styles.youTag}>  (You)</Text> : null}
-                    </Text>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <View style={styles.nameRow}>
+                      <Text style={[styles.rowName, { flexShrink: 1 }]} numberOfLines={1}>
+                        {entry.name}
+                      </Text>
+                      {isMe ? (
+                        <View style={styles.youBadge}>
+                          <Text style={styles.youBadgeText}>YOU</Text>
+                        </View>
+                      ) : null}
+                    </View>
                     <Text style={styles.rowMeta}>
                       {entry.quizzesAttempted} quizzes · {entry.accuracy}% accuracy
                     </Text>
+                    <AccuracyBar value={entry.accuracy} />
                   </View>
                   <View style={styles.pointsPill}>
                     <Text style={styles.pointsText}>{entry.points}</Text>
@@ -284,8 +338,10 @@ function TestRank({ myUserId }: { myUserId?: string }) {
 function MyStat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; value: string; label: string }) {
   return (
     <View style={styles.myStat}>
-      <Ionicons name={icon} size={12} color="#CFE6FF" />
-      <Text style={styles.myStatValue}>{value}</Text>
+      <View style={styles.myStatTop}>
+        <Ionicons name={icon} size={13} color="#CFE6FF" />
+        <Text style={styles.myStatValue}>{value}</Text>
+      </View>
       <Text style={styles.myStatLabel}>{label}</Text>
     </View>
   );
@@ -477,28 +533,66 @@ const styles = StyleSheet.create({
   segmentText: { fontFamily: "Nunito_700Bold", fontSize: 14, color: "#FFFFFF" },
   segmentTextActive: { color: Colors.primaryDark },
 
-  chipScroller: { flexGrow: 0, paddingTop: 12 },
-  chipRow: { paddingHorizontal: 16, gap: 8 },
+  chipBar: { paddingTop: 12 },
+  chipRow: { paddingHorizontal: 16, gap: 8, alignItems: "center" },
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
+    height: 34,
+    paddingHorizontal: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 17,
     backgroundColor: Colors.background,
     borderWidth: 1,
     borderColor: Colors.border,
   },
   chipActive: { backgroundColor: Colors.primaryDeep, borderColor: Colors.primaryDeep },
-  chipText: { fontFamily: "Nunito_700Bold", fontSize: 12.5, color: Colors.primaryDark },
+  chipText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13,
+    lineHeight: 17,
+    color: Colors.primaryDark,
+    textTransform: "capitalize",
+    includeFontPadding: false,
+  },
   chipTextActive: { color: Colors.textOnPrimary },
 
   content: { padding: 16, gap: 10 },
+  sectionRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginTop: 6 },
   sectionTitle: { fontFamily: "Raleway_700Bold", fontSize: 15, color: Colors.textPrimary, marginTop: 6 },
+  sectionMeta: { fontFamily: "Nunito_600SemiBold", fontSize: 12, color: Colors.textMuted },
   footnote: { fontFamily: "Nunito_400Regular", fontSize: 11.5, color: Colors.textMuted, textAlign: "center", marginTop: 6 },
 
   avatarFallback: { backgroundColor: Colors.primaryDark, alignItems: "center", justifyContent: "center" },
   avatarText: { fontFamily: "Nunito_700Bold", color: "#FFFFFF" },
 
-  myCard: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 18, padding: 16 },
+  myCard: { gap: 12, borderRadius: 20, padding: 16, overflow: "hidden" },
+  myBubble: {
+    position: "absolute",
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    top: -60,
+    right: -50,
+  },
+  myTop: { flexDirection: "row", alignItems: "center", gap: 14 },
+  topPill: {
+    backgroundColor: "rgba(255,255,255,0.2)",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  topPillText: { fontFamily: "Nunito_700Bold", fontSize: 12, color: "#FFFFFF" },
+  chase: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(0,0,0,0.12)",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  chaseText: { fontFamily: "Nunito_700Bold", fontSize: 12.5, color: "#FFFFFF" },
   myRankCircle: {
     width: 66,
     height: 66,
@@ -514,26 +608,56 @@ const styles = StyleSheet.create({
   myRankValue: { fontFamily: "Raleway_700Bold", fontSize: 24, color: "#FFFFFF" },
   myTitle: { fontFamily: "Raleway_700Bold", fontSize: 16, color: "#FFFFFF" },
   mySub: { fontFamily: "Nunito_400Regular", fontSize: 12.5, color: "#DCEBFF" },
-  myStats: { flexDirection: "row", gap: 12, marginTop: 8, flexWrap: "wrap" },
-  myStat: { flexDirection: "row", alignItems: "center", gap: 3 },
-  myStatValue: { fontFamily: "Nunito_700Bold", fontSize: 12.5, color: "#FFFFFF" },
-  myStatLabel: { fontFamily: "Nunito_400Regular", fontSize: 11.5, color: "#CFE6FF" },
+  myStats: { flexDirection: "row", gap: 8 },
+  myStat: {
+    flex: 1,
+    gap: 2,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.14)",
+  },
+  myStatTop: { flexDirection: "row", alignItems: "center", gap: 4 },
+  myStatValue: { fontFamily: "Raleway_700Bold", fontSize: 15, color: "#FFFFFF" },
+  myStatLabel: { fontFamily: "Nunito_600SemiBold", fontSize: 11, color: "#CFE6FF" },
 
-  podium: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 10, marginTop: 10 },
-  podiumItem: { flex: 1, maxWidth: 118, alignItems: "center", gap: 4 },
-  podiumName: { fontFamily: "Nunito_700Bold", fontSize: 12.5, color: Colors.textPrimary, marginTop: 2 },
-  podiumPoints: { fontFamily: "Nunito_600SemiBold", fontSize: 11.5, color: Colors.textMuted },
-  podiumBase: {
-    width: "100%",
-    marginTop: 4,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
+  stage: {
+    borderRadius: 20,
     borderWidth: 1,
-    borderBottomWidth: 0,
+    borderColor: Colors.border,
+    paddingTop: 14,
+    paddingHorizontal: 12,
+    overflow: "hidden",
+  },
+  stageTitle: { fontFamily: "Raleway_700Bold", fontSize: 15, color: Colors.textPrimary, textAlign: "center" },
+  podium: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 8, marginTop: 8 },
+  podiumItem: { flex: 1, maxWidth: 120, alignItems: "center", gap: 5 },
+  crown: { marginBottom: -2 },
+  medal: {
+    position: "absolute",
+    bottom: -6,
+    alignSelf: "center",
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
-  podiumPlace: { fontFamily: "Raleway_700Bold", fontSize: 20 },
+  medalText: { fontFamily: "Nunito_700Bold", fontSize: 11, color: "#FFFFFF" },
+  podiumName: { fontFamily: "Nunito_700Bold", fontSize: 13, color: Colors.textPrimary, marginTop: 6 },
+  podiumPoints: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2 },
+  podiumPointsText: { fontFamily: "Nunito_700Bold", fontSize: 11.5 },
+  podiumBase: {
+    width: "100%",
+    marginTop: 4,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+    alignItems: "center",
+    paddingTop: 8,
+  },
+  podiumPlace: { fontFamily: "Raleway_700Bold", fontSize: 16, color: "#FFFFFF" },
 
   row: {
     flexDirection: "row",
@@ -560,7 +684,11 @@ const styles = StyleSheet.create({
   },
   rankBadgeText: { fontFamily: "Raleway_700Bold", fontSize: 13.5, color: Colors.primaryDeep },
   rowName: { fontFamily: "Nunito_700Bold", fontSize: 14.5, color: Colors.textPrimary },
-  youTag: { fontFamily: "Nunito_600SemiBold", fontSize: 12, color: Colors.primaryDark },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  youBadge: { backgroundColor: Colors.primary, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  youBadgeText: { fontFamily: "Nunito_700Bold", fontSize: 9.5, color: "#FFFFFF" },
+  barTrack: { height: 4, borderRadius: 2, backgroundColor: "#E7EFFA", overflow: "hidden", marginTop: 2 },
+  barFill: { height: 4, borderRadius: 2 },
   rowMeta: { fontFamily: "Nunito_400Regular", fontSize: 12, color: Colors.textMuted },
   pointsPill: {
     alignItems: "center",

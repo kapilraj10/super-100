@@ -626,6 +626,37 @@ export type AttemptHistoryItem = NonNullable<
   AttemptsEnvelope["attempts"]
 >[number];
 
+// Mock tests the student took outside the app, logged by hand (date + marks)
+export interface MockTest {
+  _id: string;
+  title: string;
+  date: string; // "YYYY-MM-DD"
+  marks: number;
+  totalMarks: number;
+  createdAt: string;
+}
+
+export async function fetchMockTests(): Promise<MockTest[]> {
+  const data = await request("/mock-tests", { auth: true });
+  return (data as ApiEnvelope & { tests?: MockTest[] }).tests ?? [];
+}
+
+export async function addMockTest(payload: {
+  date: string;
+  marks: number;
+  totalMarks: number;
+  title?: string;
+}): Promise<MockTest> {
+  const data = await request("/mock-tests", { method: "POST", body: payload, auth: true });
+  const test = (data as ApiEnvelope & { test?: MockTest }).test;
+  if (!test) throw new ApiError("Could not save the mock test.", 500);
+  return test;
+}
+
+export async function deleteMockTest(id: string): Promise<void> {
+  await request(`/mock-tests/${id}`, { method: "DELETE", auth: true });
+}
+
 export async function fetchMyAttempts(): Promise<AttemptHistoryItem[]> {
   const data = await request("/my-attempts?limit=50", { auth: true });
   return (data as AttemptsEnvelope).attempts ?? [];

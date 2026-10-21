@@ -11,6 +11,11 @@ import {
   getStudyOverview,
   logStudySession,
 } from "../controllers/study.controller";
+import {
+  addMockTest,
+  deleteMockTest,
+  getMyMockTests,
+} from "../controllers/mockTest.controller";
 
 const dashboardRouter = express.Router();
 
@@ -18,6 +23,9 @@ dashboardRouter.get("/my-dashboard", isAutheticated, getUserDashboard);
 dashboardRouter.get("/my-analytics", isAutheticated, getMyAnalytics);
 dashboardRouter.post("/study-session", isAutheticated, logStudySession);
 dashboardRouter.get("/study-sessions", isAutheticated, getMyStudySessions);
+dashboardRouter.get("/mock-tests", isAutheticated, getMyMockTests);
+dashboardRouter.post("/mock-tests", isAutheticated, addMockTest);
+dashboardRouter.delete("/mock-tests/:id", isAutheticated, deleteMockTest);
 dashboardRouter.get(
   "/user-study/:userId",
   isAutheticated,
