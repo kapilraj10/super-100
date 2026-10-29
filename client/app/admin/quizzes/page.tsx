@@ -13,8 +13,8 @@ const page = (props: Props) => {
     <div>
       <AdminProtected>
         <Heading
-          title="Quiz Management - Admin"
-          description="Manage quizzes, mark them free or paid, and control visibility"
+          title="Quizzes · Admin"
+          description="Manage quizzes, set them as free or paid, and control visibility."
           keywords="quiz,admin,premium"
         />
         <div className="flex min-h-screen">

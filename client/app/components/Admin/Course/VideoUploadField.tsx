@@ -108,12 +108,12 @@ const VideoUploadField = ({
           </div>
           <div className="w-full h-[6px] rounded bg-black/10 dark:bg-white/10 mt-2 overflow-hidden">
             <div
-              className="h-full bg-[#37a39a] transition-all"
+              className="h-full bg-brand-600 transition-all"
               style={{ width: `${upload.progress}%` }}
             />
           </div>
           <span
-            className="inline-block mt-2 text-[13px] text-[#e05555] cursor-pointer"
+            className="inline-block mt-2 text-[13px] text-accent-600 cursor-pointer"
             onClick={onCancelUpload}
           >
             Cancel upload
@@ -133,7 +133,7 @@ const VideoUploadField = ({
               Current video: {videoUrl}
             </p>
           )}
-          <label className="inline-block mt-2 text-[14px] text-[#37a39a] cursor-pointer">
+          <label className="inline-block mt-2 text-[14px] text-brand-600 cursor-pointer">
             Replace video
             {fileInput}
           </label>
@@ -147,7 +147,7 @@ const VideoUploadField = ({
             pick(e.dataTransfer.files?.[0]);
           }}
         >
-          <MdOutlineCloudUpload className="text-[30px] text-[#37a39a]" />
+          <MdOutlineCloudUpload className="text-[30px] text-brand-600" />
           <span className="text-[14px] mt-1">
             Click or drag a video file here to upload
           </span>

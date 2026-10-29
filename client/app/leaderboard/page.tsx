@@ -35,8 +35,8 @@ const LeaderboardPage: FC<Props> = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Heading
-        title="Leaderboard - Super100"
-        description="See how you rank against other students"
+        title="Leaderboard"
+        description="See how your quiz scores rank against other Super 100 students."
         keywords="Leaderboard,Ranking"
       />
       <Header open={open} setOpen={setOpen} activeItem={6} setRoute={setRoute} route={route} />
@@ -47,8 +47,8 @@ const LeaderboardPage: FC<Props> = () => {
             <FiAward size={14} />
             Rankings
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white">
-            Leader<span className="text-gradient">board</span>
+          <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-navy dark:text-white">
+            <span className="text-gradient">Leaderboard</span>
           </h1>
           <p className="mt-3 text-surface-500 dark:text-surface-400 font-Poppins">
             Points are the sum of your best score in each quiz.
@@ -104,7 +104,7 @@ const LeaderboardPage: FC<Props> = () => {
                       <span className={`text-2xl ${medalColor(entry.rank)}`}>
                         {medal(entry.rank)}
                       </span>
-                      <span className="font-Poppins font-semibold text-surface-900 dark:text-white text-sm text-center truncate w-full">
+                      <span className="font-Poppins font-semibold text-navy dark:text-white text-sm text-center truncate w-full">
                         {entry.name}
                       </span>
                       <span className="font-Poppins text-xs font-bold text-brand-600 dark:text-brand-400">
@@ -131,7 +131,7 @@ const LeaderboardPage: FC<Props> = () => {
                 <EmptyState
                   icon={<FiAward size={28} />}
                   title="No rankings yet"
-                  description="Take a quiz to appear on the leaderboard!"
+                  description="Complete a quiz to appear on the leaderboard."
                 />
               ) : (
                 leaderboard.map((entry) => {
@@ -156,11 +156,11 @@ const LeaderboardPage: FC<Props> = () => {
                         className="w-9 h-9 rounded-full object-cover"
                       />
                       <div className="flex-1 min-w-0">
-                        <span className="font-Poppins text-sm font-semibold text-surface-900 dark:text-white truncate block">
+                        <span className="font-Poppins text-sm font-semibold text-navy dark:text-white truncate block">
                           {entry.name}
                           {isMe && (
                             <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-brand-100 dark:bg-brand-900 text-brand-600 dark:text-brand-400 font-bold">
-                              YOU
+                              You
                             </span>
                           )}
                         </span>
@@ -184,7 +184,7 @@ const LeaderboardPage: FC<Props> = () => {
             {myRank && myRank.rank > (leaderboard.length || 0) && (
               <div className="rounded-2xl bg-brand-50 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-900 px-5 py-4 flex items-center justify-between font-Poppins">
                 <div className="flex items-center gap-3">
-                  <span className="text-sm text-surface-600 dark:text-surface-400">Your Rank:</span>
+                  <span className="text-sm text-surface-600 dark:text-surface-400">Your rank</span>
                   <span className="font-bold text-brand-600 text-lg">#{myRank.rank}</span>
                 </div>
                 <span className="font-bold text-brand-600">{myRank.points} pts</span>

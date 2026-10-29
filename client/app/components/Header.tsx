@@ -133,7 +133,7 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                         className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-surface-900 rounded-xl shadow-soft-xl border border-surface-100 dark:border-surface-800 py-2 z-50 animate-slide-down"
                       >
                         <div className="px-4 py-3 border-b border-surface-100 dark:border-surface-800">
-                          <p className="text-sm font-semibold text-surface-900 dark:text-white font-Poppins truncate">
+                          <p className="text-sm font-semibold text-navy dark:text-white font-Poppins truncate">
                             {userData?.user?.name}
                           </p>
                           <p className="text-xs text-surface-500 font-Poppins truncate">
@@ -167,7 +167,7 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                             className="flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 w-full font-Poppins disabled:opacity-60"
                           >
                             <FiLogOut size={16} />
-                            {logoutLoading ? "Signing out..." : "Sign Out"}
+                            {logoutLoading ? "Signing out…" : "Sign Out"}
                           </button>
                         </div>
                       </div>
@@ -275,7 +275,7 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                   className="flex items-center gap-3 h-12 px-4 w-full text-sm text-red-600 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/30 font-Poppins disabled:opacity-60 focus-ring"
               >
                 <FiLogOut size={16} />
-                {logoutLoading ? "Signing out..." : "Sign Out"}
+                {logoutLoading ? "Signing out…" : "Sign Out"}
               </button>
             )}
           </div>

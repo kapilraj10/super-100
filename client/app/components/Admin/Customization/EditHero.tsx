@@ -25,7 +25,7 @@ const EditHero: FC<Props> = (props: Props) => {
       setImage(data?.layout?.banner?.image?.url);
     }
     if (isSuccess) {
-      toast.success("Hero updated successfully!");
+      toast.success("Hero banner saved.");
       refetch();
     }
     if (error) {
@@ -60,14 +60,14 @@ const EditHero: FC<Props> = (props: Props) => {
 
   return (
     <>
-      <div className="w-full 1000px:flex items-center">
-        <div className="absolute top-[100px] 1000px:top-[unset] 1500px:h-[700px] 1500px:w-[700px] 1100px:h-[500px] 1100px:w-[500px] h-[50vh] w-[50vh] hero_animation rounded-[50%] 1100px:left-[18rem] 1500px:left-[21rem]"></div>
-        <div className="1000px:w-[40%] flex 1000px:min-h-screen items-center justify-end pt-[70px] 1000px:pt-[0] z-10">
+      <div className="w-full lg:flex items-center">
+        <div className="absolute top-[100px] lg:top-[unset] xl:h-[700px] xl:w-[700px] lg:h-[500px] lg:w-[500px] h-[50vh] w-[50vh] hero_animation rounded-[50%] lg:left-[18rem] xl:left-[21rem]"></div>
+        <div className="lg:w-[40%] flex lg:min-h-screen items-center justify-end pt-[70px] lg:pt-[0] z-10">
           <div className="relative flex items-center justify-end">
             <img
               src={image}
               alt=""
-              className="object-contain 1100px:max-w-[90%] w-[90%] 1500px:max-w-[85%] h-[auto] z-[10]"
+              className="object-contain lg:max-w-[90%] w-[90%] xl:max-w-[85%] h-[auto] z-[10]"
             />
             <input
               type="file"
@@ -82,10 +82,10 @@ const EditHero: FC<Props> = (props: Props) => {
             </label>
           </div>
         </div>
-        <div className="1000px:w-[60%] flex flex-col items-center 1000px:mt-[0px] text-center 1000px:text-left mt-[150px]">
+        <div className="lg:w-[60%] flex flex-col items-center lg:mt-[0px] text-center lg:text-left mt-[150px]">
           <textarea
-            className="dark:text-white resize-none text-[#000000c7] text-[30px] px-3 w-full 1000px:text-[60px] 1500px:text-[70px] font-[600] font-Josefin py-2 1000px:leading-[75px] 1500px:w-[60%] 1100px:w-[78%] outline-none bg-transparent block"
-            placeholder="Improve Your Online Learning Experience Better Instantly"
+            className="dark:text-white resize-none text-[#000000c7] text-[30px] px-3 w-full lg:text-[60px] xl:text-[70px] font-[600] font-Josefin py-2 lg:leading-[75px] xl:w-[60%] lg:w-[78%] outline-none bg-transparent block"
+            placeholder="Banner headline"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             rows={4}
@@ -94,8 +94,8 @@ const EditHero: FC<Props> = (props: Props) => {
           <textarea
             value={subTitle}
             onChange={(e) => setSubTitle(e.target.value)}
-            placeholder="We have 40k+ Online courses & 500K+ Online registered student. Find your desired Courses from them."
-            className="dark:text-[#edfff4] text-[#000000ac] font-Josefin font-[600] text-[18px] 1500px:!w-[55%] 1100px:!w-[74%] bg-transparent outline-none resize-none"
+            placeholder="Supporting text shown under the headline"
+            className="dark:text-brand-50 text-[#000000ac] font-Josefin font-[600] text-[18px] xl:!w-[55%] lg:!w-[74%] bg-transparent outline-none resize-none"
           ></textarea>
           <br />
           <br />
@@ -108,7 +108,7 @@ const EditHero: FC<Props> = (props: Props) => {
             data?.layout?.banner?.title !== title ||
             data?.layout?.banner?.subTitle !== subTitle ||
             data?.layout?.banner?.image?.url !== image
-              ? "!cursor-pointer !bg-[#42d383]"
+              ? "!cursor-pointer !bg-brand-600"
               : "!cursor-not-allowed"
           }
           !rounded absolute bottom-12 right-12`}

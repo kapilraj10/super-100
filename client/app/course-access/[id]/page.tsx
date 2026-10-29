@@ -44,11 +44,11 @@ const Page = ({ params }: Props) => {
           <FiLock size={26} className="text-red-500" />
         </div>
         <div className="text-center">
-          <p className="text-surface-900 dark:text-white text-lg font-Poppins font-semibold">
-            This course has not been purchased yet.
+          <p className="text-navy dark:text-white text-lg font-Poppins font-semibold">
+            You haven&apos;t enrolled in this course yet.
           </p>
           <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins mt-1">
-            Enroll now to unlock the full course content.
+            Enroll to unlock every lesson, note and quiz in this course.
           </p>
         </div>
         <Link
@@ -56,7 +56,7 @@ const Page = ({ params }: Props) => {
           className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-7 py-3 rounded-xl font-Poppins font-semibold text-sm transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98]"
         >
           <FiBookOpen size={16} />
-          Buy this course
+          View Course
         </Link>
       </div>
     );

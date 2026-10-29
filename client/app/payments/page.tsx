@@ -30,8 +30,8 @@ const PaymentsPage: FC<Props> = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Heading
-        title="My Payments | Super100"
-        description="Your payment history"
+        title="My payments"
+        description="Your payment history and verification status."
         keywords="Payments,History"
       />
       <Header open={open} setOpen={setOpen} activeItem={9} setRoute={setRoute} route={route} />
@@ -41,8 +41,8 @@ const PaymentsPage: FC<Props> = () => {
           <div className="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
             <FiCreditCard size={20} className="text-brand-600 dark:text-brand-400" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-surface-900 dark:text-white">
-            My Payments
+          <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-navy dark:text-white">
+            My payments
           </h1>
         </div>
 
@@ -63,7 +63,7 @@ const PaymentsPage: FC<Props> = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-surface-900 dark:text-white font-semibold text-[15px] font-Poppins">
+                    <p className="text-navy dark:text-white font-semibold text-[15px] font-Poppins">
                       {p.courseName}
                     </p>
                     <p className="text-surface-500 dark:text-surface-400 text-[13px] mt-0.5 font-Poppins">
@@ -74,7 +74,7 @@ const PaymentsPage: FC<Props> = () => {
                     </p>
                   </div>
                   <Badge variant={statusVariant[p.status] ?? "default"}>
-                    {p.status}
+                    {p.status.charAt(0) + p.status.slice(1).toLowerCase()}
                   </Badge>
                 </div>
                 {p.status === "REJECTED" && p.rejectionReason && (

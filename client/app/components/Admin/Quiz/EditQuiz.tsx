@@ -181,7 +181,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
 
   useEffect(() => {
     if (isSuccess) {
-      toast.success("Quiz updated successfully");
+      toast.success("Quiz updated.");
       router.push("/admin/quizzes");
     }
     if (error) {
@@ -200,7 +200,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
 
   return (
     <div className="w-full max-w-4xl mx-auto p-6">
-      <h1 className={`${styles.heading3}`}>Edit Quiz</h1>
+      <h1 className={`${styles.heading3}`}>Edit quiz</h1>
       <p className="pb-5 text-[15px] text-black dark:text-white">
         Update quiz details. Toggle <b>Paid</b> to make it premium (requires
         subscription) or <b>Active</b> to show/hide from students.
@@ -236,7 +236,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
             />
           </div>
           <div>
-            <label className={`${styles.label}`}>Quiz Type</label>
+            <label className={`${styles.label}`}>Quiz type</label>
             <select
               name="type"
               className={`${styles.input}`}
@@ -249,7 +249,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
             </select>
           </div>
           <div>
-            <label className={`${styles.label}`}>Exam Type</label>
+            <label className={`${styles.label}`}>Exam type</label>
             <input
               name="examType"
               className={`${styles.input}`}
@@ -298,7 +298,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
                 checked={quizMeta.negativeMarking}
                 onChange={handleMetaChange}
               />
-              Negative Marking
+              Negative marking
             </label>
             <label className="flex items-center gap-2 text-black dark:text-white">
               <input
@@ -322,7 +322,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
           {questions.map((q, index) => (
             <div
               key={index}
-              className="border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-4"
+              className="border border-surface-200 dark:border-surface-700 rounded-lg p-4 mb-4"
             >
               <div className="flex items-center justify-between mb-2">
                 <p className="font-semibold text-black dark:text-white">
@@ -336,7 +336,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
                   Remove
                 </button>
               </div>
-              <label className={`${styles.label}`}>Question Text *</label>
+              <label className={`${styles.label}`}>Question text *</label>
               <input
                 className={`${styles.input}`}
                 value={q.questionText}
@@ -427,7 +427,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
           <button
             type="button"
             onClick={addQuestion}
-            className="bg-[#2190ff] text-white px-4 py-2 rounded text-[14px] font-Poppins"
+            className="bg-brand-600 text-white px-4 py-2 rounded text-[14px] font-Poppins"
           >
             + Add Question
           </button>
@@ -435,7 +435,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
 
         <input
           type="submit"
-          value={isSaving ? "Saving..." : "Save Changes"}
+          value={isSaving ? "Saving…" : "Save Changes"}
           className={`${styles.button} cursor-pointer mt-4`}
         />
       </form>

@@ -9,12 +9,13 @@ import Footer from "../components/Footer";
 import CourseCard from "../components/Course/CourseCard";
 import { CourseCardSkeleton } from "../components/ui/Skeleton";
 import EmptyState from "../components/ui/EmptyState";
+import ErrorState from "../components/ui/ErrorState";
 import { FiSearch, FiBookOpen } from "react-icons/fi";
 
 const Page = () => {
   const searchParams = useSearchParams();
   const search = searchParams?.get("title");
-  const { data, isLoading } = useGetUsersAllCoursesQuery(undefined, {});
+  const { data, isLoading, isError, refetch } = useGetUsersAllCoursesQuery(undefined, {});
   const { data: categoriesData } = useGetHeroDataQuery("Categories", {});
   const [route, setRoute] = useState("Login");
   const [open, setOpen] = useState(false);
@@ -48,8 +49,8 @@ const Page = () => {
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Header route={route} setRoute={setRoute} open={open} setOpen={setOpen} activeItem={1} />
       <Heading
-        title="All Courses - Super100"
-        description="Medical entrance preparation courses"
+        title="Courses"
+        description="Browse Super 100 courses for CEE medical entrance preparation."
         keywords="medical entrance, MBBS, BDS, CEE, NEET"
       />
 
@@ -58,20 +59,20 @@ const Page = () => {
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-400 text-xs font-semibold font-Poppins mb-4">
             <FiBookOpen size={14} />
-            Course Catalog
+            Course catalog
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white">
-            Explore Our <span className="text-gradient">Courses</span>
+          <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-navy dark:text-white">
+            Explore our <span className="text-gradient">courses</span>
           </h1>
           <div className="mt-6 max-w-xl mx-auto">
             <form onSubmit={handleSearch} className="relative">
               <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-surface-400" size={18} />
               <input
                 type="search"
-                placeholder="Search courses..."
+                placeholder="Search courses…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="w-full h-12 pl-12 pr-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-2xl outline-none transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 text-surface-900 dark:text-white placeholder:text-surface-400"
+                className="w-full h-12 pl-12 pr-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-2xl outline-none transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 text-navy dark:text-white placeholder:text-surface-400"
               />
             </form>
           </div>
@@ -113,6 +114,12 @@ const Page = () => {
               <CourseCardSkeleton key={i} />
             ))}
           </div>
+        ) : isError ? (
+          <ErrorState
+            title="Couldn't load courses"
+            description="Please check your connection and try again."
+            onRetry={refetch}
+          />
         ) : courses && courses.length === 0 ? (
           <EmptyState
             icon={<FiSearch size={28} />}
@@ -120,7 +127,7 @@ const Page = () => {
             description={
               search
                 ? "No courses match your search. Try a different keyword."
-                : "No courses found in this category. Please try another one!"
+                : "There are no courses in this category yet. Try another category."
             }
           />
         ) : (

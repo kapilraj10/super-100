@@ -13,8 +13,8 @@ type Props = {
 };
 
 const schema = Yup.object().shape({
-  email: Yup.string().email("Invalid email!").required("Please enter your email!"),
-  password: Yup.string().required("Please enter your password!").min(6),
+  email: Yup.string().email("Enter a valid email address.").required("Enter your email address."),
+  password: Yup.string().required("Enter your password.").min(6, "Password must be at least 6 characters."),
 });
 
 const Login: FC<Props> = ({ setRoute, setOpen, refetch }) => {
@@ -31,12 +31,12 @@ const Login: FC<Props> = ({ setRoute, setOpen, refetch }) => {
 
   useEffect(() => {
     if (isSuccess) {
-      toast.success("Welcome back to Super100!");
+      toast.success("Welcome back!");
       setOpen(false);
       refetch();
     }
     if (error && "data" in error) {
-      toast.error((error as any).data?.message || "Login failed");
+      toast.error((error as any).data?.message || "Sign-in failed. Please try again.");
     }
   }, [isSuccess, error]);
 
@@ -45,7 +45,7 @@ const Login: FC<Props> = ({ setRoute, setOpen, refetch }) => {
   return (
     <div className="w-full">
       <div className="text-center mb-6">
-        <h2 className="text-2xl font-bold text-surface-900 dark:text-white font-Poppins">
+        <h2 className="text-2xl font-bold text-navy dark:text-white font-Poppins">
           Welcome back
         </h2>
         <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins mt-1">
@@ -67,7 +67,7 @@ const Login: FC<Props> = ({ setRoute, setOpen, refetch }) => {
               errors.email && touched.email
                 ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
                 : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-            } text-surface-900 dark:text-white placeholder:text-surface-400`}
+            } text-navy dark:text-white placeholder:text-surface-400`}
           />
           {errors.email && touched.email && (
             <p className="mt-1 text-xs text-red-500 font-Poppins">{errors.email}</p>
@@ -88,7 +88,7 @@ const Login: FC<Props> = ({ setRoute, setOpen, refetch }) => {
                 errors.password && touched.password
                   ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
                   : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-              } text-surface-900 dark:text-white placeholder:text-surface-400`}
+              } text-navy dark:text-white placeholder:text-surface-400`}
             />
             <button
               type="button"

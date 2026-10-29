@@ -31,8 +31,8 @@ const HistoryPage: FC<Props> = () => {
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Protected>
         <Heading
-          title="My History - Super100"
-          description="All your past quiz attempts"
+          title="Quiz history"
+          description="All your past quiz attempts and scores."
           keywords="History,Attempts"
         />
         <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
@@ -42,8 +42,8 @@ const HistoryPage: FC<Props> = () => {
             <div className="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
               <FiList size={20} className="text-brand-600 dark:text-brand-400" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-surface-900 dark:text-white">
-              My Quiz History
+            <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-navy dark:text-white">
+              Quiz history
             </h1>
           </div>
 
@@ -56,7 +56,7 @@ const HistoryPage: FC<Props> = () => {
               description={
                 <>You haven&apos;t taken any quizzes yet.{" "}
                   <a href="/quizzes" className="text-brand-600 font-semibold hover:underline">
-                    Start one now
+                    Browse Quizzes
                   </a>
                 </>
               }
@@ -79,7 +79,7 @@ const HistoryPage: FC<Props> = () => {
                       } ${idx % 2 !== 0 ? "bg-surface-50/50 dark:bg-surface-800/20" : ""}`}
                     >
                       <div className="min-w-0">
-                        <h3 className="font-Poppins font-semibold text-surface-900 dark:text-white text-[15.5px] mb-0.5 truncate">
+                        <h3 className="font-Poppins font-semibold text-navy dark:text-white text-[15.5px] mb-0.5 truncate">
                           {attempt.quiz?.title ?? "Quiz"}
                         </h3>
                         <p className="font-Poppins text-[12.5px] text-surface-400 flex items-center gap-1.5">

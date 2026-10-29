@@ -11,8 +11,8 @@ const page = (props: Props) => {
   return (
     <div>
         <Heading
-         title="Super100 - Admin"
-         description="Super100 admin panel for medical entrance preparation."
+         title="User analytics · Admin"
+         description="User sign-up trends over time."
          keywords="Prograaming,MERN,Redux,Machine Learning"
         />
         <div className="flex">

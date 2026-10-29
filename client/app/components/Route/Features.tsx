@@ -22,7 +22,7 @@ const features = [
   },
   {
     icon: FiClock,
-    title: "Timed mock tests",
+    title: "Timed quizzes",
     description:
       "Category-wise quizzes that run against the clock and are scored the moment you submit.",
     tone: "red",

@@ -181,7 +181,7 @@ const Sidebar = () => {
                 className="w-10 h-10 rounded-full object-cover ring-2 ring-brand-200 dark:ring-brand-800"
               />
               <div className="min-w-0">
-                <p className="font-Poppins text-sm font-semibold text-surface-900 dark:text-white truncate">
+                <p className="font-Poppins text-sm font-semibold text-navy dark:text-white truncate">
                   {user?.name}
                 </p>
                 <p className="font-Poppins text-[11px] capitalize text-brand-600 dark:text-brand-400">
@@ -209,22 +209,22 @@ const Sidebar = () => {
           <Item title="CEE Rankers" to="/admin/cee-rankers" icon={<FiAward />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Quizzes" to="/admin/quizzes" icon={<FiHelpCircle />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Create Quiz" to="/admin/create-quiz" icon={<FiHelpCircle />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
-          <Item title="Quiz Import" to="/admin/bulk-import-quiz" icon={<FiLayers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
-          <Item title="Payment QR" to="/admin/payment-qr" icon={<FiGrid />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Bulk Quiz Import" to="/admin/bulk-import-quiz" icon={<FiLayers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Payment Methods" to="/admin/payment-qr" icon={<FiGrid />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Payments" to="/admin/payments" icon={<FiCreditCard />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
 
           <SectionLabel expanded={!isCollapsed || mobileOpen}>Customization</SectionLabel>
-          <Item title="Hero" to="/admin/hero" icon={<FiGlobe />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Hero Banner" to="/admin/hero" icon={<FiGlobe />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="FAQ" to="/admin/faq" icon={<FiBookOpen />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Categories" to="/admin/categories" icon={<FiTag />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
 
-          <SectionLabel expanded={!isCollapsed || mobileOpen}>Controllers</SectionLabel>
-          <Item title="Manage Team" to="/admin/team" icon={<FiSliders />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <SectionLabel expanded={!isCollapsed || mobileOpen}>Management</SectionLabel>
+          <Item title="Team" to="/admin/team" icon={<FiSliders />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
 
           <SectionLabel expanded={!isCollapsed || mobileOpen}>Analytics</SectionLabel>
-          <Item title="Courses Analytics" to="/admin/courses-analytics" icon={<FiBarChart2 />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
-          <Item title="Orders Analytics" to="/admin/orders-analytics" icon={<FiShoppingBag />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
-          <Item title="Users Analytics" to="/admin/users-analytics" icon={<FiUsers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Course Analytics" to="/admin/courses-analytics" icon={<FiBarChart2 />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Order Analytics" to="/admin/orders-analytics" icon={<FiShoppingBag />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="User Analytics" to="/admin/users-analytics" icon={<FiUsers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Study Monitoring" to="/admin/study-monitoring" icon={<FiClock />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
         </nav>
 
@@ -239,7 +239,7 @@ const Sidebar = () => {
           >
             <FiLogOut size={17} className="shrink-0" />
             {(!isCollapsed || mobileOpen) &&
-              (logoutLoading ? "Logging out..." : "Logout")}
+              (logoutLoading ? "Signing out…" : "Sign Out")}
           </button>
         </div>
       </aside>

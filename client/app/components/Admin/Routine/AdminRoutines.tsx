@@ -25,7 +25,7 @@ const TYPE_LABEL: Record<RoutineType, string> = {
 };
 
 const input =
-  "w-full px-3 py-2 rounded-xl text-[13.5px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 focus:border-brand-500 outline-none transition-colors";
+  "w-full px-3 py-2 rounded-xl text-[13.5px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-navy focus:border-brand-500 outline-none transition-colors";
 const label = "block text-[13px] font-Poppins font-medium text-surface-700 dark:text-surface-300 mb-1.5";
 const card =
   "rounded-2xl bg-white dark:bg-surface-900 ring-1 ring-surface-100 dark:ring-surface-800 shadow-soft dark:shadow-none";
@@ -119,9 +119,9 @@ const AdminRoutines = () => {
   const handleFile = (file: File | undefined) => {
     if (!file) return;
     if (!/^image\/(png|jpe?g|webp)$/.test(file.type) && file.type !== "application/pdf") {
-      return toast.error("Upload a PNG, JPG, WEBP image or a PDF");
+      return toast.error("Upload a PNG, JPG or WEBP image, or a PDF.");
     }
-    if (file.size > MAX_FILE_BYTES) return toast.error("File must be under 10MB");
+    if (file.size > MAX_FILE_BYTES) return toast.error("The file must be smaller than 10 MB.");
     const reader = new FileReader();
     reader.onloadend = () =>
       patch({
@@ -133,11 +133,11 @@ const AdminRoutines = () => {
 
   const save = async () => {
     if (!form) return;
-    if (!form.title.trim()) return toast.error("Title is required");
+    if (!form.title.trim()) return toast.error("Enter a title.");
     const entries = form.entries.filter((e) => e.subject.trim() || e.teacher?.trim() || e.note?.trim());
     const hasFile = form.newFile || (form.existingFile && !form.removeFile);
     if (entries.length === 0 && !hasFile) {
-      return toast.error("Add at least one timetable row or upload a routine file");
+      return toast.error("Add at least one timetable row or upload a routine file.");
     }
 
     const payload: RoutinePayload = {
@@ -178,7 +178,7 @@ const AdminRoutines = () => {
     if (!deleteId) return;
     try {
       await deleteRoutine(deleteId).unwrap();
-      toast.success("Routine deleted");
+      toast.success("Routine deleted.");
       setDeleteId(null);
       refetch();
     } catch (error: any) {
@@ -201,7 +201,7 @@ const AdminRoutines = () => {
       <div className="mt-[120px]">
         <div className="mx-auto max-w-[1100px] p-6 space-y-5">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="text-[22px] font-Poppins font-semibold text-surface-900 dark:text-white">
+            <h1 className="text-[22px] font-Poppins font-semibold text-navy dark:text-white">
               {form.id ? "Edit routine" : "New routine"}
             </h1>
             <button
@@ -265,7 +265,7 @@ const AdminRoutines = () => {
 
           {/* upload */}
           <div className={`${card} p-5 space-y-3`}>
-            <p className="text-[15px] font-Poppins font-semibold text-surface-900 dark:text-white">
+            <p className="text-[15px] font-Poppins font-semibold text-navy dark:text-white">
               Upload routine (image or PDF)
             </p>
             <p className="text-[12.5px] font-Poppins text-surface-400">
@@ -280,7 +280,7 @@ const AdminRoutines = () => {
                   <FiFileText size={28} className="text-brand-600" />
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="text-[13.5px] font-Poppins text-surface-900 dark:text-white truncate">{fileName}</p>
+                  <p className="text-[13.5px] font-Poppins text-navy dark:text-white truncate">{fileName}</p>
                   {fileUrl ? (
                     <a href={fileUrl} target="_blank" rel="noreferrer" className="text-[12.5px] text-brand-600">
                       Open
@@ -313,7 +313,7 @@ const AdminRoutines = () => {
           {/* timetable rows */}
           <div className={`${card} p-5 space-y-3`}>
             <div className="flex items-center justify-between">
-              <p className="text-[15px] font-Poppins font-semibold text-surface-900 dark:text-white">
+              <p className="text-[15px] font-Poppins font-semibold text-navy dark:text-white">
                 Timetable
               </p>
               <span className="text-[12.5px] font-Poppins text-surface-400">
@@ -392,7 +392,7 @@ const AdminRoutines = () => {
               disabled={saving}
               className="px-6 py-2.5 rounded-xl text-[14px] font-Poppins font-medium text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-50"
             >
-              {saving ? "Saving..." : form.id ? "Save changes" : "Publish routine"}
+              {saving ? "Saving…" : form.id ? "Save changes" : "Publish routine"}
             </button>
           </div>
         </div>
@@ -406,7 +406,7 @@ const AdminRoutines = () => {
       <div className="mx-auto max-w-[1100px] p-6 space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-[22px] font-Poppins font-semibold text-surface-900 dark:text-white">Routines</h1>
+            <h1 className="text-[22px] font-Poppins font-semibold text-navy dark:text-white">Routines</h1>
             <p className="text-[13.5px] font-Poppins text-surface-500 dark:text-surface-400">
               Class routines (teachers&apos; class times) and study routines shown in the app under Quick Start → Routine.
             </p>
@@ -460,7 +460,7 @@ const AdminRoutines = () => {
                     >
                       {TYPE_LABEL[r.type]}
                     </span>
-                    <p className="text-[15.5px] font-Poppins font-semibold text-surface-900 dark:text-white mt-1.5">
+                    <p className="text-[15.5px] font-Poppins font-semibold text-navy dark:text-white mt-1.5">
                       {r.title}
                     </p>
                     {r.description ? (

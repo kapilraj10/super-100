@@ -12,7 +12,7 @@ export default function Select({
   label,
   error,
   options,
-  placeholder = "Select...",
+  placeholder = "Select…",
   className = "",
   id,
   ...props
@@ -35,7 +35,7 @@ export default function Select({
           error
             ? "border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/10"
             : "border-surface-200 dark:border-surface-700 focus:border-brand-500 dark:focus:border-brand-400 focus:ring-2 focus:ring-brand-500/10"
-        } text-surface-900 dark:text-white ${className}`}
+        } text-navy dark:text-white ${className}`}
         {...props}
       >
         <option value="">{placeholder}</option>

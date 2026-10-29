@@ -15,8 +15,8 @@ const page = ({ params }: any) => {
     <div>
       <AdminProtected>
         <Heading
-          title="Edit Quiz - Admin"
-          description="Edit a quiz, toggle free/paid and visibility"
+          title="Edit quiz · Admin"
+          description="Edit a quiz and change its access and visibility."
           keywords="quiz,edit,admin"
         />
         <div className="flex min-h-screen">

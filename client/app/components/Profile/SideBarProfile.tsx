@@ -83,7 +83,7 @@ const SideBarProfile: FC<Props> = ({
         <span className="shrink-0">
           <AiOutlineLogout size={20} />
         </span>
-        <span className="hidden lg:inline">Log Out</span>
+        <span className="hidden lg:inline">Sign Out</span>
       </button>
     </div>
   );

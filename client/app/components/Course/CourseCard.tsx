@@ -33,7 +33,7 @@ const CourseCard: FC<Props> = ({ item, isProfile }) => {
               {item.level}
             </span>
           </div>
-          <h3 className="text-lg font-semibold text-surface-900 dark:text-white font-Poppins leading-snug mb-2">
+          <h3 className="text-lg font-semibold text-navy dark:text-white font-Poppins leading-snug mb-2">
             {item.name}
           </h3>
           <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins line-clamp-2 mb-4">
@@ -58,7 +58,7 @@ const CourseCard: FC<Props> = ({ item, isProfile }) => {
             </div>
           </div>
           <div className="mt-3 flex items-center gap-2">
-            <span className="text-lg font-bold text-surface-900 dark:text-white font-Poppins">
+            <span className="text-lg font-bold text-navy dark:text-white font-Poppins">
               {item.price === 0 ? "Free" : `Rs. ${item.price}`}
             </span>
             {item.estimatedPrice > item.price && (

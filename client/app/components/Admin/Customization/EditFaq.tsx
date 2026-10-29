@@ -25,7 +25,7 @@ const EditFaq = (props: Props) => {
       setQuestions(data.layout?.faq);
     }
     if(layoutSuccess){
-        toast.success("FAQ updated successfully");
+        toast.success("FAQ saved.");
     }
 
     if(error){
@@ -94,7 +94,7 @@ const EditFaq = (props: Props) => {
     isLoading ? (
         <Loader />
     ) : (
-        <div className="w-[90%] 800px:w-[80%] m-auto mt-[120px]">
+        <div className="w-[90%] md:w-[80%] m-auto mt-[120px]">
         <div className="mt-12">
           <dl className="space-y-8">
             {questions?.map((q: any) => (
@@ -115,7 +115,7 @@ const EditFaq = (props: Props) => {
                       onChange={(e: any) =>
                         handleQuestionChange(q._id, e.target.value)
                       }
-                      placeholder={"Add your question..."}
+                      placeholder={"Add your question…"}
                     />
   
                     <span className="ml-6 flex-shrink-0">
@@ -135,7 +135,7 @@ const EditFaq = (props: Props) => {
                       onChange={(e: any) =>
                         handleAnswerChange(q._id, e.target.value)
                       }
-                      placeholder={"Add your answer..."}
+                      placeholder={"Add your answer…"}
                     />
                     <span className="ml-6 flex-shrink-0">
                       <AiOutlineDelete
@@ -168,7 +168,7 @@ const EditFaq = (props: Props) => {
                 areQuestionsUnchanged(data.layout?.faq, questions) ||
                 isAnyQuestionEmpty(questions)
                   ? "!cursor-not-allowed"
-                  : "!cursor-pointer !bg-[#42d383]"
+                  : "!cursor-pointer !bg-brand-600"
               }
               !rounded fixed bottom-12 right-12`}
           onClick={

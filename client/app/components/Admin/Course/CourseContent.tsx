@@ -198,7 +198,7 @@ const CourseContent: FC<Props> = ({
 
   const startVideoUpload = (vKey: string, file: File) => {
     if (!file.type.startsWith("video/")) {
-      toast.error("Please choose a video file");
+      toast.error("Please choose a video file.");
       return;
     }
     uploadsRef.current[vKey]?.xhr.abort();
@@ -266,7 +266,7 @@ const CourseContent: FC<Props> = ({
   const headerInput =
     "bg-transparent outline-none font-Poppins dark:text-white text-black w-full min-w-0";
   const addBtn =
-    "flex items-center text-[15px] text-[#37a39a] cursor-pointer select-none";
+    "flex items-center text-[15px] text-brand-600 cursor-pointer select-none";
   const caret = (isCollapsed: boolean) => (
     <MdOutlineKeyboardArrowDown
       className="dark:text-white text-black text-[22px] shrink-0 cursor-pointer"
@@ -292,14 +292,14 @@ const CourseContent: FC<Props> = ({
         return (
           <div
             key={`subject-${sIdx}`}
-            className="w-full rounded-xl border border-[#37a39a]/40 p-4 mb-6 bg-[#cdc8c817]"
+            className="w-full rounded-xl border border-brand-600/40 p-4 mb-6 bg-[#cdc8c817]"
           >
             {/* subject header */}
             <div className="flex items-center gap-3">
               <span onClick={() => toggle(collapsed, setCollapsed, sKey)}>
                 {caret(sCollapsed)}
               </span>
-              <span className="text-[12px] uppercase tracking-wider text-[#37a39a] shrink-0">
+              <span className="text-[12px] uppercase tracking-wider text-brand-600 shrink-0">
                 Subject
               </span>
               <input
@@ -321,7 +321,7 @@ const CourseContent: FC<Props> = ({
             </div>
 
             {!sCollapsed && (
-              <div className="mt-4 pl-4 border-l-2 border-[#37a39a]/30">
+              <div className="mt-4 pl-4 border-l-2 border-brand-600/30">
                 {subject.units.map((unit, uIdx) => {
                   const uKey = `${sKey}|u:${unit.name}`;
                   const uCollapsed = collapsed.has(uKey);
@@ -520,13 +520,13 @@ const CourseContent: FC<Props> = ({
       <br />
       <div className="w-full flex items-center justify-between">
         <div
-          className="w-full 800px:w-[180px] flex items-center justify-center h-[40px] bg-[#37a39a] text-center text-[#fff] rounded mt-8 cursor-pointer"
+          className="w-full md:w-[180px] flex items-center justify-center h-[40px] bg-brand-600 text-center text-[#fff] rounded mt-8 cursor-pointer"
           onClick={() => setActive(active - 1)}
         >
-          Prev
+          Previous
         </div>
         <div
-          className="w-full 800px:w-[180px] flex items-center justify-center h-[40px] bg-[#37a39a] text-center text-[#fff] rounded mt-8 cursor-pointer"
+          className="w-full md:w-[180px] flex items-center justify-center h-[40px] bg-brand-600 text-center text-[#fff] rounded mt-8 cursor-pointer"
           onClick={() => handleOptions()}
         >
           Next
@@ -560,7 +560,7 @@ const VideoFields = ({
 }) => (
   <div className="mt-3">
     <div className="mb-3">
-      <label className={styles.label}>Video Title</label>
+      <label className={styles.label}>Video title</label>
       <input
         type="text"
         placeholder="e.g. Structure of the cell membrane"
@@ -579,7 +579,7 @@ const VideoFields = ({
       }
     />
     <div className="mb-3">
-      <label className={styles.label}>Video Length (in minutes)</label>
+      <label className={styles.label}>Video length (minutes)</label>
       <input
         type="number"
         placeholder="20"
@@ -589,7 +589,7 @@ const VideoFields = ({
       />
     </div>
     <div className="mb-3">
-      <label className={styles.label}>Video Description</label>
+      <label className={styles.label}>Video description</label>
       <textarea
         rows={4}
         placeholder="Optional description"
@@ -728,7 +728,7 @@ const CourseMaterialList = ({
                     {item.fileName}
                   </span>
                   <span
-                    className="text-[#37a39a] cursor-pointer"
+                    className="text-brand-600 cursor-pointer"
                     onClick={() =>
                       updateItem(index, { url: "", fileName: undefined })
                     }
@@ -744,7 +744,7 @@ const CourseMaterialList = ({
                   <span className="text-black dark:text-white truncate">
                     {item.url}
                   </span>
-                  <label className="text-[#37a39a] cursor-pointer shrink-0">
+                  <label className="text-brand-600 cursor-pointer shrink-0">
                     Replace
                     <input
                       type="file"

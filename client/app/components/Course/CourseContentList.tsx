@@ -116,7 +116,7 @@ const CourseContentList: FC<Props> = (props) => {
                         {sectionData.unit}
                       </p>
                     )}
-                    <h2 className="text-[15px] font-Poppins font-semibold text-surface-900 dark:text-white truncate">
+                    <h2 className="text-[15px] font-Poppins font-semibold text-navy dark:text-white truncate">
                       {sectionDisplayName(sectionData.label, sectionIndex)}
                     </h2>
                     <p className="text-[12px] font-Poppins text-surface-400">

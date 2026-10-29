@@ -13,9 +13,9 @@ const page = (props: Props) => {
     <div>
       <AdminProtected>
         <Heading
-          title="Super100 - Admin | Payment QR"
-          description="Manage payment methods and QR codes"
-          keywords="Payments,Super100"
+          title="Payment methods · Admin"
+          description="Manage payment methods and QR codes."
+          keywords="Payments,Super 100"
         />
         <div className="flex min-h-screen">
           <div className="flex-shrink-0">

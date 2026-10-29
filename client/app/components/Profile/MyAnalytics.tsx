@@ -40,18 +40,18 @@ const MyAnalytics: FC<Props> = ({ user }) => {
   const dailyData: any[] = (analytics?.daily ?? []).map((d: any) => ({
     name: weekLabel(d.date),
     Video: Math.round((d.videoSeconds ?? 0) / 60),
-    MCQ: Math.round((d.quizSeconds ?? 0) / 60),
+    Quizzes: Math.round((d.quizSeconds ?? 0) / 60),
   }));
 
   const totals = analytics?.totals;
 
   return (
     <div className="w-full">
-      <h1 className="text-2xl font-bold font-Poppins text-surface-900 dark:text-white mb-1">
-        My Study Analytics
+      <h1 className="text-2xl font-bold font-Poppins text-navy dark:text-white mb-1">
+        My study analytics
       </h1>
       <p className="font-Poppins text-sm text-surface-400 mb-8">
-        Track your video lessons and MCQ practice — week by week.
+        Track your time on video lessons and quizzes, week by week.
       </p>
 
       {isLoading || !analytics ? (
@@ -74,7 +74,7 @@ const MyAnalytics: FC<Props> = ({ user }) => {
             <StatCard
               icon={<FiEdit3 size={18} />}
               value={`${Number(totals.quizHours ?? 0).toFixed(1)}h`}
-              label="MCQ practice"
+              label="Quiz practice"
               color="orange"
             />
             <StatCard
@@ -86,7 +86,7 @@ const MyAnalytics: FC<Props> = ({ user }) => {
           </div>
 
           <div className="rounded-3xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-5 sm:p-6 mb-6">
-            <h2 className="font-Poppins font-semibold text-surface-900 dark:text-white mb-4">
+            <h2 className="font-Poppins font-semibold text-navy dark:text-white mb-4">
               Last 7 days (minutes)
             </h2>
             <div className="h-[260px]">
@@ -108,8 +108,8 @@ const MyAnalytics: FC<Props> = ({ user }) => {
                   />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontFamily: "Poppins" }} />
-                  <Bar dataKey="Video" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="MCQ" fill="#F59E0B" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Video" fill="#1597d4" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Quizzes" fill="#f21d2f" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -119,7 +119,7 @@ const MyAnalytics: FC<Props> = ({ user }) => {
             <StatCard
               icon={<FiCheckCircle size={18} />}
               value={`${analytics.counts?.lecturesCompleted ?? 0}`}
-              label="Lectures completed"
+              label="Lessons completed"
               color="blue"
             />
             <StatCard

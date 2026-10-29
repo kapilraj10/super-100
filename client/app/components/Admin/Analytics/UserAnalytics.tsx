@@ -47,10 +47,10 @@ const UserAnalytics = ({isDashboard}:Props) => {
         isLoading ? (
             <Loader />
         ) : (
-            <div className={`${!isDashboard ? "mt-[50px]" : "mt-[50px] dark:bg-[#111C43] shadow-sm pb-5 rounded-sm"}`}>
+            <div className={`${!isDashboard ? "mt-[50px]" : "mt-[50px] dark:bg-surface-900 shadow-sm pb-5 rounded-sm"}`}>
             <div className={`${isDashboard ? "!ml-8 mb-5" : ''}`}>
             <h1 className={`${styles.heading3} ${isDashboard && '!text-[20px]'} px-5 !text-start`}>
-               Users Analytics
+               User analytics
              </h1>
              {
                !isDashboard && (
@@ -78,8 +78,8 @@ const UserAnalytics = ({isDashboard}:Props) => {
                <Area
                  type="monotone"
                  dataKey="count"
-                 stroke="#4d62d9"
-                 fill="#4d62d9"
+                 stroke="#1597d4"
+                 fill="#1597d4"
                />
              </AreaChart>
            </ResponsiveContainer>

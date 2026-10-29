@@ -41,6 +41,14 @@
   html {
     scroll-behavior: smooth;
   }
+  /* visible keyboard focus everywhere, without showing rings on mouse click */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid rgb(var(--ring));
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: rgb(21 151 212 / 0.2);
+  }
 }
 
 @layer components {

@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect } from "react";
+import React, { useEffect, useId, useRef } from "react";
 
 interface ModalProps {
   open: boolean;
@@ -23,6 +23,17 @@ export default function Modal({
   title,
   maxWidth = "md",
 }: ModalProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+
+  // move focus into the dialog when it opens, and back where it was on close
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+    return () => previous?.focus?.();
+  }, [open]);
+
   useEffect(() => {
     if (open) {
       document.body.style.overflow = "hidden";
@@ -51,18 +62,38 @@ export default function Modal({
         onClick={onClose}
       />
       <div
-        className={`relative w-[95%] ${maxWidths[maxWidth]} bg-white dark:bg-surface-900 rounded-2xl shadow-xl animate-scale-in max-h-[90vh] overflow-y-auto`}
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        tabIndex={-1}
+        className={`relative w-[95%] ${maxWidths[maxWidth]} bg-white dark:bg-surface-900 rounded-2xl shadow-xl animate-scale-in max-h-[90vh] overflow-y-auto outline-none`}
       >
-        {title && (
+        {title ? (
           <div className="flex items-center justify-between px-6 py-4 border-b border-surface-100 dark:border-surface-800">
-            <h3 className="text-lg font-semibold text-surface-900 dark:text-white font-Poppins">
+            <h3 id={titleId} className="text-lg font-semibold text-navy dark:text-white font-Poppins">
               {title}
             </h3>
             <button
+              type="button"
               onClick={onClose}
-              className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
+              aria-label="Close"
+              className="w-9 h-9 flex items-center justify-center rounded-lg text-surface-400 hover:text-surface-700 hover:bg-surface-100 dark:hover:text-surface-200 dark:hover:bg-surface-800 transition-colors"
             >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg aria-hidden className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        ) : (
+          <div className="absolute top-3 right-3 z-10">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="w-9 h-9 flex items-center justify-center rounded-lg text-surface-400 hover:text-surface-700 hover:bg-surface-100 dark:hover:text-surface-200 dark:hover:bg-surface-800 transition-colors"
+            >
+              <svg aria-hidden className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>

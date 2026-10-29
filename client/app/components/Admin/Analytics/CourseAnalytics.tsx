@@ -44,7 +44,7 @@ const CourseAnalytics = (props: Props) => {
         <div className="h-screen">
           <div className="mt-[50px]">
             <h1 className={`${styles.heading3} px-5 !text-start`}>
-              Courses Analytics
+              Course analytics
             </h1>
             <p className={`${styles.label} px-5`}>
               Last 12 months analytics data{" "}
@@ -58,7 +58,7 @@ const CourseAnalytics = (props: Props) => {
                   <Label offset={0} position="insideBottom" />
                 </XAxis>
                 <YAxis domain={[minValue, "auto"]} />
-                <Bar dataKey="uv" fill="#3faf82">
+                <Bar dataKey="uv" fill="#1597d4">
                   <LabelList dataKey="uv" position="top" />
                 </Bar>
               </BarChart>

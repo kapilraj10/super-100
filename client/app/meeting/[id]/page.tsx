@@ -31,9 +31,9 @@ const MeetingPage = ({ params }: { params: { id: string } }) => {
   return (
     <div className="min-h-[100dvh] h-[100dvh] bg-black flex flex-col">
       <Heading
-        title={`${data?.title ?? "Live class"} | Super100`}
-        description="Live class on Zoom"
-        keywords="Live class,Zoom,Super100"
+        title={data?.title ?? "Live class"}
+        description="Join your Super 100 live class."
+        keywords="Live class,Zoom,Super 100"
       />
       <div className="flex items-center justify-between gap-3 px-4 py-3 bg-black/80 border-b border-white/10">
         <p className="text-white font-Poppins font-semibold text-[15px] truncate">
@@ -54,8 +54,8 @@ const MeetingPage = ({ params }: { params: { id: string } }) => {
           <div className="h-full flex flex-col items-center justify-center gap-4 text-white text-center px-6">
             <p className="text-[15px] font-Poppins max-w-md">
               {status === 401
-                ? "Please log in to join this class."
-                : apiErrorMessage(error, "Could not open this meeting.")}
+                ? "Sign in to join this class."
+                : apiErrorMessage(error, "Couldn't open this meeting.")}
             </p>
             <div className="flex gap-3">
               {status === 425 && (
@@ -63,14 +63,14 @@ const MeetingPage = ({ params }: { params: { id: string } }) => {
                   onClick={() => joinMeeting(params.id)}
                   className="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-xl text-[14px] font-semibold"
                 >
-                  Try again
+                  Try Again
                 </button>
               )}
               <Link
                 href={backHref}
                 className="bg-white/10 hover:bg-white/20 text-white px-5 py-2.5 rounded-xl text-[14px] font-semibold"
               >
-                Back to classes
+                Back to Live Classes
               </Link>
             </div>
           </div>

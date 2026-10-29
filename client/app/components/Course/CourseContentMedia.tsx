@@ -129,7 +129,7 @@ const CourseContentMedia = ({
 
   const handleQuestion = () => {
     if (question.length === 0) {
-      toast.error("Question can't be empty");
+      toast.error("Write your question before submitting.");
     } else {
       addNewQuestion({
         question,
@@ -220,7 +220,7 @@ const CourseContentMedia = ({
 
   const handleReviewSubmit = async () => {
     if (review.length === 0) {
-      toast.error("Review can't be empty");
+      toast.error("Write your review before submitting.");
     } else {
       addReviewInCourse({ review, rating, courseId: id });
     }
@@ -229,7 +229,7 @@ const CourseContentMedia = ({
   const handleReviewReplySubmit = () => {
     if (!replyCreationLoading) {
       if (reply === "") {
-        toast.error("Reply can't be empty");
+        toast.error("Write your reply before submitting.");
       } else {
         addReplyInReview({ comment: reply, courseId: id, reviewId });
       }
@@ -259,7 +259,7 @@ const CourseContentMedia = ({
           }
         >
           <AiOutlineArrowLeft />
-          Prev
+          Previous Lesson
         </button>
         <button
           className={`flex items-center gap-2 text-[13.5px] font-Poppins font-medium px-5 py-2.5 rounded-xl transition-colors ${
@@ -275,12 +275,12 @@ const CourseContentMedia = ({
             )
           }
         >
-          Next
+          Next Lesson
           <AiOutlineArrowRight />
         </button>
       </div>
 
-      <h1 className="pt-4 text-[22px] font-[600] font-Poppins dark:text-white text-surface-900">
+      <h1 className="pt-4 text-[22px] font-[600] font-Poppins dark:text-white text-navy">
         {data[activeVideo].title}
       </h1>
 
@@ -316,7 +316,7 @@ const CourseContentMedia = ({
               <div className="flex items-center gap-2 min-w-0">
                 <FiLink className="text-brand-600 dark:text-brand-400 shrink-0" />
                 {item.title && (
-                  <h2 className="text-[14px] font-Poppins font-medium dark:text-white text-surface-900 whitespace-nowrap">
+                  <h2 className="text-[14px] font-Poppins font-medium dark:text-white text-navy whitespace-nowrap">
                     {item.title} :
                   </h2>
                 )}
@@ -347,8 +347,8 @@ const CourseContentMedia = ({
               onChange={(e) => setQuestion(e.target.value)}
               cols={40}
               rows={4}
-              placeholder="Write your question..."
-              className="outline-none bg-transparent border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 dark:placeholder:text-surface-500 w-full p-3 rounded-xl text-[14px] font-Poppins resize-none focus:border-brand-500 dark:focus:border-brand-500 transition-colors"
+              placeholder="Ask a question about this lesson…"
+              className="outline-none bg-transparent border border-surface-200 dark:border-surface-700 dark:text-white text-navy dark:placeholder:text-surface-500 w-full p-3 rounded-xl text-[14px] font-Poppins resize-none focus:border-brand-500 dark:focus:border-brand-500 transition-colors"
             ></textarea>
           </div>
           <div className="w-full flex justify-end mt-3">
@@ -359,7 +359,7 @@ const CourseContentMedia = ({
               onClick={questionCreationLoading ? () => {} : handleQuestion}
             >
               <FiSend />
-              Submit
+              Post Question
             </button>
           </div>
           <CommentReply
@@ -387,7 +387,7 @@ const CourseContentMedia = ({
                   className="w-[50px] h-[50px]"
                 />
                 <div className="w-full">
-                  <h5 className="text-[16px] font-[500] font-Poppins dark:text-white text-surface-900">
+                  <h5 className="text-[16px] font-[500] font-Poppins dark:text-white text-navy">
                     Give a Rating <span className="text-red-500">*</span>
                   </h5>
                   <div className="flex w-full pb-3 pt-1">
@@ -416,8 +416,8 @@ const CourseContentMedia = ({
                     onChange={(e) => setReview(e.target.value)}
                     cols={40}
                     rows={4}
-                    placeholder="Write your comment..."
-                    className="outline-none bg-transparent border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 dark:placeholder:text-surface-500 w-full p-3 rounded-xl text-[14px] font-Poppins resize-none focus:border-brand-500 dark:focus:border-brand-500 transition-colors"
+                    placeholder="Share your thoughts on this course…"
+                    className="outline-none bg-transparent border border-surface-200 dark:border-surface-700 dark:text-white text-navy dark:placeholder:text-surface-500 w-full p-3 rounded-xl text-[14px] font-Poppins resize-none focus:border-brand-500 dark:focus:border-brand-500 transition-colors"
                   ></textarea>
                 </div>
               </div>
@@ -431,7 +431,7 @@ const CourseContentMedia = ({
                   }
                 >
                   <FiSend />
-                  Submit
+                  Post Review
                 </button>
               </div>
             </>
@@ -440,7 +440,7 @@ const CourseContentMedia = ({
             {(course?.reviews && [...course.reviews].reverse())?.map(
               (item: any, index: number) => (
                 <div
-                  className="w-full p-4 rounded-2xl bg-surface-50 dark:bg-surface-800/40 ring-1 ring-surface-100 dark:ring-surface-800 dark:text-white text-surface-900 font-Poppins"
+                  className="w-full p-4 rounded-2xl bg-surface-50 dark:bg-surface-800/40 ring-1 ring-surface-100 dark:ring-surface-800 dark:text-white text-navy font-Poppins"
                   key={index}
                 >
                   <div className="w-full flex items-start gap-3">
@@ -484,10 +484,10 @@ const CourseContentMedia = ({
                     <div className="w-full flex relative ml-[58px] mt-2">
                       <input
                         type="text"
-                        placeholder="Enter your reply..."
+                        placeholder="Write a reply…"
                         value={reply}
                         onChange={(e: any) => setReply(e.target.value)}
-                        className="block outline-none bg-transparent border-b border-surface-300 dark:border-surface-600 dark:text-white text-surface-900 p-[5px] w-full font-Poppins text-[14px] focus:border-brand-500"
+                        className="block outline-none bg-transparent border-b border-surface-300 dark:border-surface-600 dark:text-white text-navy p-[5px] w-full font-Poppins text-[14px] focus:border-brand-500"
                       />
                       <button
                         type="submit"
@@ -495,7 +495,7 @@ const CourseContentMedia = ({
                         onClick={handleReviewReplySubmit}
                         disabled={replyCreationLoading}
                       >
-                        Submit
+                        Post Reply
                       </button>
                     </div>
                   )}
@@ -536,7 +536,7 @@ const CourseContentMedia = ({
         <div className="mt-8">
           {notes.length > 0 && (
             <div className="mb-6">
-              <h3 className="text-[16px] font-[600] font-Poppins dark:text-white text-surface-900 mb-3 flex items-center gap-2">
+              <h3 className="text-[16px] font-[600] font-Poppins dark:text-white text-navy mb-3 flex items-center gap-2">
                 <FiFileText className="text-emerald-600" /> Course Notes
               </h3>
               <div className="space-y-2">
@@ -552,7 +552,7 @@ const CourseContentMedia = ({
                       <FiFileText className="text-emerald-600 dark:text-emerald-400" />
                     </span>
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[14px] font-Poppins font-medium dark:text-white text-surface-900 truncate">
+                      <span className="block text-[14px] font-Poppins font-medium dark:text-white text-navy truncate">
                         {note.title || `Note ${index + 1}`}
                       </span>
                       <span className="block text-[12px] font-Poppins text-surface-400 truncate">
@@ -570,8 +570,8 @@ const CourseContentMedia = ({
 
           {slides.length > 0 && (
             <div>
-              <h3 className="text-[16px] font-[600] font-Poppins dark:text-white text-surface-900 mb-3 flex items-center gap-2">
-                Slide Deck
+              <h3 className="text-[16px] font-[600] font-Poppins dark:text-white text-navy mb-3 flex items-center gap-2">
+                Slides
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {slides.map((slide, index) =>
@@ -672,7 +672,7 @@ const CommentItem = ({
           initial={(item?.user.name || "U")[0]?.toUpperCase()}
           className="w-[46px] h-[46px]"
         />
-        <div className="pl-1 dark:text-white text-surface-900 font-Poppins min-w-0">
+        <div className="pl-1 dark:text-white text-navy font-Poppins min-w-0">
           <div className="flex items-center gap-2">
             <h5 className="text-[15px] font-medium">{item?.user.name}</h5>
             {item?.user.role === "admin" && (
@@ -736,13 +736,13 @@ const CommentItem = ({
               </div>
             </div>
           ))}
-          <div className="w-full flex relative pl-[58px] dark:text-white text-surface-900">
+          <div className="w-full flex relative pl-[58px] dark:text-white text-navy">
             <input
               type="text"
-              placeholder="Enter your answer..."
+              placeholder="Write your answer…"
               value={answer}
               onChange={(e: any) => setAnswer(e.target.value)}
-              className={`block outline-none bg-transparent border-b border-surface-300 dark:border-surface-600 dark:text-white text-surface-900 p-[5px] w-full font-Poppins text-[14px] focus:border-brand-500 ${
+              className={`block outline-none bg-transparent border-b border-surface-300 dark:border-surface-600 dark:text-white text-navy p-[5px] w-full font-Poppins text-[14px] focus:border-brand-500 ${
                 answer === "" ||
                 (answerCreationLoading && "cursor-not-allowed")
               }`}
@@ -753,7 +753,7 @@ const CommentItem = ({
               onClick={handleAnswerSubmit}
               disabled={answer === "" || answerCreationLoading}
             >
-              Submit
+              Post Answer
             </button>
           </div>
         </>

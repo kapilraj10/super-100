@@ -36,7 +36,7 @@ const QuizCard: React.FC<QuizCardProps> = ({ quiz }) => {
             </Badge>
           </div>
         </div>
-        <h3 className="text-lg font-semibold text-surface-900 dark:text-white font-Poppins mb-1">
+        <h3 className="text-lg font-semibold text-navy dark:text-white font-Poppins mb-1">
           {quiz.title}
         </h3>
         <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins line-clamp-2 mb-4 leading-relaxed">
@@ -58,7 +58,7 @@ const QuizCard: React.FC<QuizCardProps> = ({ quiz }) => {
             </span>
           </div>
           <span className="flex items-center gap-1 text-sm font-semibold text-brand-600 dark:text-brand-400 font-Poppins">
-            Start
+            Start Quiz
             <FiArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
           </span>
         </div>

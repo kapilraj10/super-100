@@ -13,9 +13,9 @@ const Page = () => {
   return (
     <div>
       <Heading
-        title="Reset Password - Super100"
-        description="Choose a new password for your Super100 account."
-        keywords="reset password,forgot password,Super100"
+        title="Reset password"
+        description="Choose a new password for your Super 100 account."
+        keywords="reset password,forgot password,Super 100"
       />
       <Header
         open={open}

@@ -1,12 +1,12 @@
 export const styles = {
   heading1:
-    "text-4xl sm:text-5xl lg:text-6xl font-bold font-Poppins tracking-tight text-surface-900 dark:text-white",
+    "text-4xl sm:text-5xl lg:text-6xl font-bold font-Josefin tracking-tight text-navy dark:text-white",
   heading2:
-    "text-3xl sm:text-4xl font-bold font-Poppins tracking-tight text-surface-900 dark:text-white",
+    "text-3xl sm:text-4xl font-bold font-Josefin tracking-tight text-navy dark:text-white",
   heading3:
-    "text-2xl sm:text-3xl font-semibold font-Poppins text-surface-900 dark:text-white",
+    "text-2xl sm:text-3xl font-semibold font-Josefin text-navy dark:text-white",
   heading4:
-    "text-xl sm:text-2xl font-semibold font-Poppins text-surface-900 dark:text-white",
+    "text-xl sm:text-2xl font-semibold font-Josefin text-navy dark:text-white",
   subtitle:
     "text-lg text-surface-500 dark:text-surface-400 font-Poppins leading-relaxed",
   body: "text-base text-surface-700 dark:text-surface-300 font-Poppins",
@@ -31,7 +31,7 @@ export const styles = {
   badge:
     "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium font-Poppins",
   "page-title":
-    "text-2xl sm:text-3xl font-bold font-Poppins text-surface-900 dark:text-white",
+    "text-2xl sm:text-3xl font-bold font-Josefin text-navy dark:text-white",
   "section-title":
-    "text-3xl sm:text-4xl font-bold font-Poppins text-surface-900 dark:text-white text-center",
+    "text-3xl sm:text-4xl font-bold font-Josefin text-navy dark:text-white text-center",
 } as const;

@@ -47,9 +47,9 @@ const LiveClassesPage: FC<Props> = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Heading
-        title="Live Classes | Super100"
-        description="Join scheduled live classes"
-        keywords="Live classes,Zoom,Super100"
+        title="Live classes"
+        description="View and join scheduled Super 100 live classes."
+        keywords="Live classes,Zoom,Super 100"
       />
       <Header open={open} setOpen={setOpen} activeItem={7} setRoute={setRoute} route={route} />
 
@@ -58,15 +58,15 @@ const LiveClassesPage: FC<Props> = () => {
           <div className="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
             <FiVideo size={20} className="text-brand-600 dark:text-brand-400" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-surface-900 dark:text-white">
-            Live Classes
+          <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-navy dark:text-white">
+            Live classes
           </h1>
         </div>
 
         {!user ? (
           <EmptyState
             icon={<FiVideo size={28} />}
-            title="Log in to see live classes"
+            title="Sign in to see live classes"
             description="Live classes are available to signed-in students."
           />
         ) : isLoading ? (
@@ -81,7 +81,7 @@ const LiveClassesPage: FC<Props> = () => {
           <EmptyState
             icon={<FiCalendar size={28} />}
             title="No live classes scheduled"
-            description="No live classes are scheduled right now — check back soon!"
+            description="No live classes are scheduled right now. Check back soon."
           />
         ) : (
           <ul className="space-y-4 max-w-4xl">
@@ -94,13 +94,13 @@ const LiveClassesPage: FC<Props> = () => {
                 >
                   <div className="flex-1 min-w-[220px]">
                     <div className="flex items-center gap-2 pb-1.5">
-                      {cls.status === "live" && <Badge variant="danger">● LIVE NOW</Badge>}
+                      {cls.status === "live" && <Badge variant="danger">● Live now</Badge>}
                       {upcoming && cls.status === "scheduled" && (
-                        <Badge variant="info">UPCOMING</Badge>
+                        <Badge variant="info">Upcoming</Badge>
                       )}
-                      {cls.status === "cancelled" && <Badge variant="danger">CANCELLED</Badge>}
+                      {cls.status === "cancelled" && <Badge variant="danger">Cancelled</Badge>}
                     </div>
-                    <p className="text-lg font-Poppins font-semibold text-surface-900 dark:text-white">
+                    <p className="text-lg font-Poppins font-semibold text-navy dark:text-white">
                       {cls.title}
                     </p>
                     {cls.description && (

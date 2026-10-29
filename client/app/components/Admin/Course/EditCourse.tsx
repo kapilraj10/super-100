@@ -25,7 +25,7 @@ const EditCourse:FC<Props> = ({id}) => {
       
   useEffect(() => {
     if (isSuccess) {
-      toast.success("Course Updated successfully");
+      toast.success("Course updated.");
       redirect("/admin/courses");
     }
     if (error) {

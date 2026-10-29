@@ -13,7 +13,7 @@ const colors = {
   green:
     "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400",
   purple:
-    "bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400",
+    "bg-accent-50 dark:bg-accent-950/50 text-accent-600 dark:text-accent-400",
   orange:
     "bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400",
   red: "bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400",
@@ -33,7 +33,7 @@ export default function StatCard({
           <p className="text-sm font-medium text-surface-500 dark:text-surface-400 font-Poppins truncate">
             {label}
           </p>
-          <p className="mt-2 text-2xl font-bold text-surface-900 dark:text-white font-Poppins">
+          <p className="mt-2 text-2xl font-bold text-navy dark:text-white font-Poppins">
             {value}
           </p>
           {trend && (

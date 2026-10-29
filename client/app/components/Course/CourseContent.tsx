@@ -40,7 +40,7 @@ const CourseContent = ({ id, user }: Props) => {
           <div className="bg-white dark:bg-surface-900 min-h-screen">
             <Heading
               title={data[activeVideo]?.title}
-              description="anything"
+              description="Course lesson"
               keywords={data[activeVideo]?.tags}
             />
             <div className="container-main py-6 grid grid-cols-1 lg:grid-cols-10 gap-6 items-start">

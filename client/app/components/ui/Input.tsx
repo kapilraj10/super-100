@@ -20,6 +20,7 @@ export default function Input({
   ...props
 }: InputProps) {
   const inputId = id || label?.toLowerCase().replace(/\s+/g, "-");
+  const messageId = inputId ? `${inputId}-message` : undefined;
 
   return (
     <div className="w-full">
@@ -43,9 +44,11 @@ export default function Input({
             error
               ? "border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/10"
               : "border-surface-200 dark:border-surface-700 focus:border-brand-500 dark:focus:border-brand-400 focus:ring-2 focus:ring-brand-500/10"
-          } text-surface-900 dark:text-white placeholder:text-surface-400 dark:placeholder:text-surface-500 ${
+          } text-navy dark:text-white placeholder:text-surface-400 dark:placeholder:text-surface-500 ${
             leftIcon ? "pl-10" : ""
           } ${rightIcon ? "pr-10" : ""} ${className}`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || hint ? messageId : undefined}
           {...props}
         />
         {rightIcon && (
@@ -55,10 +58,10 @@ export default function Input({
         )}
       </div>
       {error && (
-        <p className="mt-1 text-xs text-red-500 font-Poppins">{error}</p>
+        <p id={messageId} role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400 font-Poppins">{error}</p>
       )}
       {hint && !error && (
-        <p className="mt-1 text-xs text-surface-400 font-Poppins">{hint}</p>
+        <p id={messageId} className="mt-1 text-xs text-surface-500 dark:text-surface-400 font-Poppins">{hint}</p>
       )}
     </div>
   );

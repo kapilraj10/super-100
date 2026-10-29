@@ -124,10 +124,10 @@ const Messages: FC<Props> = ({ user }) => {
         setActiveConversation(result.data.conversation);
         refetchConversations();
       } else {
-        toast.error(result?.error?.data?.message || "Failed to open chat");
+        toast.error(result?.error?.data?.message || "Couldn't open the chat. Please try again.");
       }
     } catch (error: any) {
-      toast.error(error?.data?.message || "Failed to open chat");
+      toast.error(error?.data?.message || "Couldn't open the chat. Please try again.");
     }
   };
 
@@ -135,7 +135,7 @@ const Messages: FC<Props> = ({ user }) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast.error("Please choose an image file");
+      toast.error("Please choose an image file.");
       return;
     }
     const reader = new FileReader();
@@ -163,7 +163,7 @@ const Messages: FC<Props> = ({ user }) => {
       setPreviewImage(null);
       refetchConversations();
     } catch (error: any) {
-      toast.error(error?.data?.message || "Failed to send message");
+      toast.error(error?.data?.message || "Couldn't send your message. Please try again.");
     }
   };
 
@@ -172,14 +172,14 @@ const Messages: FC<Props> = ({ user }) => {
       {/* empty: no user */}
       {!currentUserId ? (
         <div className="flex-1 flex items-center justify-center text-sm text-surface-400 font-Poppins">
-          Loading messages...
+          Loading messages…
         </div>
       ) : (
         <div className="flex flex-1 min-h-0">
           {/* Conversations list */}
           <div className="w-[240px] md:w-[280px] border-r border-surface-100 dark:border-surface-800 flex flex-col min-h-0">
             <div className="p-4 border-b border-surface-100 dark:border-surface-800">
-              <div className="flex items-center gap-2 text-surface-900 dark:text-white font-Poppins font-semibold text-sm">
+              <div className="flex items-center gap-2 text-navy dark:text-white font-Poppins font-semibold text-sm">
                 <FiMessageSquare size={16} />
                 Messages
               </div>
@@ -190,7 +190,7 @@ const Messages: FC<Props> = ({ user }) => {
                   className="mt-3 w-full flex items-center justify-center gap-2 h-9 text-xs font-semibold font-Poppins rounded-xl bg-brand-600 text-white hover:bg-brand-700 transition-all active:scale-[0.98] disabled:opacity-60"
                 >
                   <FcConferenceCall size={15} />
-                  {creatingConversation ? "Opening..." : "Chat with Mentor"}
+                  {creatingConversation ? "Opening…" : "Message a Mentor"}
                 </button>
               )}
             </div>
@@ -206,7 +206,7 @@ const Messages: FC<Props> = ({ user }) => {
                 <p className="text-center text-xs text-surface-400 font-Poppins py-10 px-4">
                   {isAdmin
                     ? "No conversations yet"
-                    : "Start a chat with your mentor below"}
+                    : "Start a conversation with a mentor below."}
                 </p>
               )}
 
@@ -233,7 +233,7 @@ const Messages: FC<Props> = ({ user }) => {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-[13px] font-semibold font-Poppins text-surface-900 dark:text-white truncate">
+                        <p className="text-[13px] font-semibold font-Poppins text-navy dark:text-white truncate">
                           {peerName(conversation)}
                         </p>
                         <span className="text-[10px] text-surface-400 font-Poppins shrink-0">
@@ -247,7 +247,7 @@ const Messages: FC<Props> = ({ user }) => {
                           ? conversation.lastMessage.image
                             ? "📷 Photo"
                             : conversation.lastMessage.text
-                          : "Say hello 👋"}
+                          : "Say hello"}
                       </p>
                     </div>
                   </button>
@@ -277,7 +277,7 @@ const Messages: FC<Props> = ({ user }) => {
                     className="w-9 h-9 rounded-full object-cover"
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold font-Poppins text-surface-900 dark:text-white truncate">
+                    <p className="text-sm font-semibold font-Poppins text-navy dark:text-white truncate">
                       {peerName(activeConversation)}
                     </p>
                     <p className="text-[11px] text-surface-400 font-Poppins truncate">
@@ -292,7 +292,7 @@ const Messages: FC<Props> = ({ user }) => {
                 <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-0 bg-surface-50/50 dark:bg-surface-800/20">
                   {messagesData?.messages?.length === 0 && (
                     <p className="text-center text-xs text-surface-400 font-Poppins py-6">
-                      No messages yet — start the conversation!
+                      No messages yet. Start the conversation.
                     </p>
                   )}
 
@@ -377,9 +377,9 @@ const Messages: FC<Props> = ({ user }) => {
                           handleSend();
                         }
                       }}
-                      placeholder="Type a message..."
+                      placeholder="Type a message…"
                       rows={1}
-                      className="flex-1 resize-none h-10 min-h-[40px] max-h-[100px] px-3 py-2.5 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-xl outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 text-surface-900 dark:text-white placeholder:text-surface-400"
+                      className="flex-1 resize-none h-10 min-h-[40px] max-h-[100px] px-3 py-2.5 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-xl outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 text-navy dark:text-white placeholder:text-surface-400"
                     />
                     <button
                       onClick={handleSend}

@@ -49,7 +49,7 @@ const CourseData: FC<Props> = ({
     if (benefits[benefits.length - 1]?.title !== "" && prerequisites[prerequisites.length - 1]?.title !== "") {
       setActive(active + 1);
     } else{
-        toast.error("Please fill the fields for go to next!")
+        toast.error("Fill in all fields before continuing.")
     }
   };
   
@@ -58,7 +58,7 @@ const CourseData: FC<Props> = ({
     <div className="w-[80%] m-auto mt-24 block">
       <div>
         <label className={`${styles.label} text-[20px]`} htmlFor="email">
-          What are the benefits for students in this course?
+          What will students learn in this course?
         </label>
         <br />
         {benefits.map((benefit: any, index: number) => (
@@ -66,7 +66,7 @@ const CourseData: FC<Props> = ({
             type="text"
             key={index}
             name="Benefit"
-            placeholder="You will be able to build a full stack LMS Platform..."
+            placeholder="e.g. Solve CEE-level questions on cell biology"
             required
             className={`${styles.input} my-2`}
             value={benefit.title}
@@ -81,7 +81,7 @@ const CourseData: FC<Props> = ({
 
       <div>
         <label className={`${styles.label} text-[20px]`} htmlFor="email">
-        What are the prerequisites for starting this course?
+        What should students know before starting?
         </label>
         <br />
         {prerequisites.map((prerequisites: any, index: number) => (
@@ -89,7 +89,7 @@ const CourseData: FC<Props> = ({
             type="text"
             key={index}
             name="prerequisites"
-            placeholder="You need basic knowledge of MERN stack"
+            placeholder="e.g. +2 level biology"
             required
             className={`${styles.input} my-2`}
             value={prerequisites.title}
@@ -104,13 +104,13 @@ const CourseData: FC<Props> = ({
       </div>
       <div className="w-full flex items-center justify-between">
       <div
-          className="w-full 800px:w-[180px] flex items-center justify-center h-[40px] bg-[#37a39a] text-center text-[#fff] rounded mt-8 cursor-pointer"
+          className="w-full md:w-[180px] flex items-center justify-center h-[40px] bg-brand-600 text-center text-[#fff] rounded mt-8 cursor-pointer"
           onClick={() => prevButton()}
         >
-          Prev
+          Previous
         </div>
         <div
-          className="w-full 800px:w-[180px] flex items-center justify-center h-[40px] bg-[#37a39a] text-center text-[#fff] rounded mt-8 cursor-pointer"
+          className="w-full md:w-[180px] flex items-center justify-center h-[40px] bg-brand-600 text-center text-[#fff] rounded mt-8 cursor-pointer"
           onClick={() => handleOptions()}
         >
           Next

@@ -28,7 +28,7 @@ const AllCourses = () => {
     if (isSuccess) {
       setOpen(false);
       refetch();
-      toast.success("Course Deleted Successfully");
+      toast.success("Course deleted.");
     }
     if (error) {
       if ("data" in error) {
@@ -68,13 +68,13 @@ const AllCourses = () => {
           <div className="p-4 border-b border-surface-100 dark:border-surface-800">
             <input
               type="text"
-              placeholder="Search courses..."
+              placeholder="Search courses…"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="w-full sm:w-72 px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 focus:border-brand-500 outline-none transition-colors"
+              className="w-full sm:w-72 px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-navy focus:border-brand-500 outline-none transition-colors"
             />
           </div>
 
@@ -83,7 +83,7 @@ const AllCourses = () => {
               <thead>
                 <tr className="bg-surface-50 dark:bg-surface-800/40 border-b border-surface-100 dark:border-surface-800">
                   <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
-                    Course Title
+                    Course title
                   </th>
                   <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
                     Ratings
@@ -115,7 +115,7 @@ const AllCourses = () => {
                       key={row.id}
                       className="border-b border-surface-50 dark:border-surface-800/60 hover:bg-surface-50 dark:hover:bg-surface-800/30 transition-colors"
                     >
-                      <td className="px-4 py-3 text-[13.5px] font-Poppins font-medium text-surface-900 dark:text-white">
+                      <td className="px-4 py-3 text-[13.5px] font-Poppins font-medium text-navy dark:text-white">
                         {row.title}
                       </td>
                       <td className="px-4 py-3">
@@ -173,7 +173,7 @@ const AllCourses = () => {
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="px-3 py-1.5 rounded-lg text-[13px] font-Poppins font-medium text-surface-500 hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-40 transition-colors"
               >
-                Prev
+                Previous
               </button>
               <span className="px-3 py-1.5 text-[13px] font-Poppins text-surface-500">
                 {page}/{totalPages}

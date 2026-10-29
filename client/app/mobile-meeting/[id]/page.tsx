@@ -29,7 +29,7 @@ const MobileMeetingPage = ({ params }: { params: { id: string } }) => {
   }, [joinMeeting, params.id, token]);
 
   useEffect(() => {
-    if (error) postToApp("error", apiErrorMessage(error, "Could not open this meeting."));
+    if (error) postToApp("error", apiErrorMessage(error, "Couldn't open this meeting."));
   }, [error]);
 
   return (
@@ -45,7 +45,7 @@ const MobileMeetingPage = ({ params }: { params: { id: string } }) => {
         </div>
       ) : error ? (
         <p className="m-auto text-white text-center px-6 font-Poppins text-[15px]">
-          {apiErrorMessage(error, "Could not open this meeting.")}
+          {apiErrorMessage(error, "Couldn't open this meeting.")}
         </p>
       ) : data ? (
         <ZoomMeetingClient join={data} onLeave={() => postToApp("left")} />

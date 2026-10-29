@@ -121,7 +121,7 @@ const DashboardHeader: FC<Props> = ({ open, setOpen }) => {
 
       {open && (
         <div className="w-[350px] max-h-[60vh] overflow-y-scroll py-3 px-2 border border-surface-100 dark:border-surface-800 dark:bg-surface-900 bg-white shadow-soft-lg dark:shadow-none rounded-2xl absolute top-16 right-6 z-[1000000000]">
-          <h5 className="text-center text-[18px] font-Poppins font-bold text-surface-900 dark:text-white p-3">
+          <h5 className="text-center text-[18px] font-Poppins font-bold text-navy dark:text-white p-3">
             Notifications
           </h5>
           {notifications &&
@@ -131,7 +131,7 @@ const DashboardHeader: FC<Props> = ({ open, setOpen }) => {
                 key={index}
               >
                 <div className="w-full flex items-center justify-between p-3">
-                  <p className="text-surface-900 dark:text-white text-[13.5px] font-medium">
+                  <p className="text-navy dark:text-white text-[13.5px] font-medium">
                     {item.title}
                   </p>
                   <button

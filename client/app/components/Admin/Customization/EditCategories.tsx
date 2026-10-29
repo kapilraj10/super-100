@@ -25,7 +25,7 @@ const EditCategories = (props: Props) => {
     }
     if (layoutSuccess) {
         refetch();
-      toast.success("Categories updated successfully");
+      toast.success("Categories saved.");
     }
 
     if (error) {
@@ -52,7 +52,7 @@ const EditCategories = (props: Props) => {
 
   const newCategoriesHandler = () => {
     if (categories && categories.length > 0 && categories[categories.length - 1].title === "") {
-      toast.error("Category title cannot be empty");
+      toast.error("Enter a category title.");
     } else {
       setCategories((prevCategory: any) => [...(prevCategory || []), { title: "" }]);
     }
@@ -87,7 +87,7 @@ const EditCategories = (props: Props) => {
         <Loader />
       ) : (
         <div className="mt-[120px] text-center">
-          <h1 className={`${styles.heading3}`}>All Categories</h1>
+          <h1 className={`${styles.heading3}`}>Categories</h1>
           {categories &&
             categories.map((item: any, index: number) => {
               return (
@@ -99,7 +99,7 @@ const EditCategories = (props: Props) => {
                       onChange={(e) =>
                         handleCategoriesAdd(item._id, e.target.value, index)
                       }
-                      placeholder="Enter category title..."
+                      placeholder="Enter category title…"
                     />
                     <AiOutlineDelete
                       className="dark:text-white text-black text-[18px] cursor-pointer"
@@ -134,7 +134,7 @@ const EditCategories = (props: Props) => {
               areCategoriesUnchanged(data?.layout?.categories, categories) ||
               isAnyCategoryTitleEmpty(categories)
                 ? "!cursor-not-allowed"
-                : "!cursor-pointer !bg-[#42d383]"
+                : "!cursor-pointer !bg-brand-600"
             }
             !rounded absolute bottom-12 right-12`}
             onClick={
