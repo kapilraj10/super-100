@@ -33,6 +33,7 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -41,6 +42,32 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
     setMobileMenu(false);
     setUserMenu(false);
   }, [pathname]);
+
+  // drawer: close on Escape and lock background scroll while open
+  useEffect(() => {
+    if (!mobileMenu) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileMenu(false);
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [mobileMenu]);
+
+  useEffect(() => {
+    if (!userMenu) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setUserMenu(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [userMenu]);
+
+  const openAuth = (target: "Login" | "Sign-Up") => {
+    setMobileMenu(false);
+    setOpen(true);
+    setRoute(target);
+  };
 
   const handleLogout = async () => {
     setUserMenu(false);
@@ -53,34 +80,38 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
     window.location.href = "/";
   };
 
+  // over the landing hero the bar starts transparent and turns solid on scroll
+  const transparent = pathname === "/" && !scrolled;
+
   return (
     <>
-      <div
-        className={`w-full transition-all duration-300 ${
-          scrolled
-            ? "fixed top-0 left-0 z-50 bg-white/80 dark:bg-surface-900/80 backdrop-blur-xl border-b border-surface-100 dark:border-surface-800 shadow-soft-sm"
-            : "relative bg-white dark:bg-surface-900 border-b border-surface-100 dark:border-surface-800"
+      <header
+        className={`sticky top-0 z-50 w-full transition-[background-color,box-shadow,border-color] duration-300 border-b ${
+          transparent
+            ? "bg-transparent border-transparent"
+            : "bg-white/85 dark:bg-surface-900/85 backdrop-blur-lg border-surface-100 dark:border-surface-800 shadow-soft-sm"
         }`}
       >
         <div className="container-main">
-          <div className="flex items-center justify-between h-16">
-            {/* Logo */}
-            <Logo />
+          <div className="flex items-center justify-between h-[68px] gap-4">
+            <Logo priority />
 
             {/* Desktop Nav */}
-            <div className="hidden lg:block">
-              <NavItems activeItem={activeItem} isMobile={false} isLoggedIn={!!userData} />
-            </div>
+            <NavItems activeItem={activeItem} isMobile={false} isLoggedIn={!!userData} />
 
             {/* Right actions */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <ThemeSwitcher />
 
               {userData ? (
                 <div className="relative">
                   <button
+                    type="button"
                     onClick={() => setUserMenu(!userMenu)}
-                    className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+                    aria-haspopup="menu"
+                    aria-expanded={userMenu}
+                    aria-label="Account menu"
+                    className="flex items-center gap-2 pl-1.5 pr-1.5 md:pr-3 py-1.5 rounded-xl hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors focus-ring"
                   >
                     <SafeImage
                       src={userData?.user?.avatar}
@@ -97,7 +128,10 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                   {userMenu && (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setUserMenu(false)} />
-                      <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-surface-900 rounded-xl shadow-soft-xl border border-surface-100 dark:border-surface-800 py-2 z-50 animate-slide-down">
+                      <div
+                        role="menu"
+                        className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-surface-900 rounded-xl shadow-soft-xl border border-surface-100 dark:border-surface-800 py-2 z-50 animate-slide-down"
+                      >
                         <div className="px-4 py-3 border-b border-surface-100 dark:border-surface-800">
                           <p className="text-sm font-semibold text-surface-900 dark:text-white font-Poppins truncate">
                             {userData?.user?.name}
@@ -109,6 +143,7 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                         {userData?.user?.role === "admin" && (
                           <Link
                             href="/admin"
+                            role="menuitem"
                             className="flex items-center gap-3 px-4 py-2.5 text-sm text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800 font-Poppins"
                           >
                             <FiSettings size={16} />
@@ -117,6 +152,7 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                         )}
                         <Link
                           href="/profile"
+                          role="menuitem"
                           className="flex items-center gap-3 px-4 py-2.5 text-sm text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800 font-Poppins"
                         >
                           <FiUser size={16} />
@@ -124,6 +160,8 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                         </Link>
                         <div className="border-t border-surface-100 dark:border-surface-800 mt-1 pt-1">
                           <button
+                            type="button"
+                            role="menuitem"
                             onClick={handleLogout}
                             disabled={logoutLoading}
                             className="flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 w-full font-Poppins disabled:opacity-60"
@@ -138,95 +176,110 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                 </div>
               ) : (
                 <div className="hidden sm:flex items-center gap-2">
-                  <Link
-                    href="#"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setOpen(true);
-                      setRoute("Login");
-                    }}
-                    className="px-4 py-2 text-sm font-medium text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-white font-Poppins transition-colors rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800"
+                  <button
+                    type="button"
+                    onClick={() => openAuth("Login")}
+                    className="px-4 py-2 text-sm font-medium text-surface-700 dark:text-surface-300 hover:text-surface-900 dark:hover:text-white font-Poppins transition-colors rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 focus-ring"
                   >
                     Sign In
-                  </Link>
-                  <Link
-                    href="#"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setOpen(true);
-                      setRoute("Sign-Up");
-                    }}
-                    className="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl font-Poppins transition-all active:scale-[0.98]"
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openAuth("Sign-Up")}
+                    className="px-4 h-10 text-sm font-semibold text-white bg-accent-600 hover:bg-accent-700 rounded-xl font-Poppins shadow-accent transition-all active:scale-[0.98] focus-ring"
                   >
                     Get Started
-                  </Link>
+                  </button>
                 </div>
               )}
 
               {/* Mobile menu button */}
               <button
+                type="button"
                 onClick={() => setMobileMenu(!mobileMenu)}
-                className="lg:hidden p-2 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-xl transition-colors"
+                aria-label={mobileMenu ? "Close menu" : "Open menu"}
+                aria-expanded={mobileMenu}
+                aria-controls="mobile-drawer"
+                className="lg:hidden w-11 h-11 flex items-center justify-center text-surface-700 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-xl transition-colors focus-ring"
               >
-                {mobileMenu ? <FiX size={20} /> : <FiMenu size={20} />}
+                {mobileMenu ? <FiX size={22} /> : <FiMenu size={22} />}
               </button>
             </div>
           </div>
         </div>
+      </header>
 
-        {/* Mobile menu */}
-        {mobileMenu && (
-          <div className="lg:hidden border-t border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 animate-slide-down">
-            <div className="container-main py-2">
+      {/* Mobile drawer */}
+      <div
+        className={`lg:hidden fixed inset-0 z-[60] transition-[opacity,visibility] duration-300 ${
+          mobileMenu ? "visible opacity-100" : "invisible opacity-0"
+        }`}
+      >
+        <div
+          className="absolute inset-0 bg-navy/40 backdrop-blur-[2px]"
+          onClick={() => setMobileMenu(false)}
+        />
+        <div
+          id="mobile-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Site navigation"
+          className={`absolute right-0 top-0 h-full w-[85%] max-w-[340px] bg-white dark:bg-surface-900 shadow-soft-xl flex flex-col transition-transform duration-300 ease-out ${
+            mobileMenu ? "translate-x-0" : "translate-x-full"
+          }`}
+        >
+          <div className="flex items-center justify-between h-[68px] px-4 border-b border-surface-100 dark:border-surface-800">
+            <Logo size="sm" />
+            <button
+              type="button"
+              onClick={() => setMobileMenu(false)}
+              aria-label="Close menu"
+              className="w-11 h-11 flex items-center justify-center text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-xl focus-ring"
+            >
+              <FiX size={22} />
+            </button>
+          </div>
+          {mobileMenu && (
+            <div className="flex-1 overflow-y-auto px-3">
               <NavItems
                 activeItem={activeItem}
                 isMobile={true}
                 isLoggedIn={!!userData}
                 onNavigate={() => setMobileMenu(false)}
               />
-              {!userData && (
-                <div className="px-6 pb-4 flex flex-col gap-2">
-                  <Link
-                    href="#"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setMobileMenu(false);
-                      setOpen(true);
-                      setRoute("Login");
-                    }}
-                    className="px-4 py-2.5 text-center text-sm font-medium text-surface-600 dark:text-surface-400 border border-surface-200 dark:border-surface-700 rounded-xl font-Poppins"
-                  >
-                    Sign In
-                  </Link>
-                  <Link
-                    href="#"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setMobileMenu(false);
-                      setOpen(true);
-                      setRoute("Sign-Up");
-                    }}
-                    className="px-4 py-2.5 text-center text-sm font-semibold text-white bg-brand-600 rounded-xl font-Poppins"
-                  >
-                    Get Started
-                  </Link>
-                </div>
-              )}
-              {userData && (
-                <div className="px-6 pb-4 border-t border-surface-100 dark:border-surface-800 pt-4 mt-2">
-                  <button
-                    onClick={handleLogout}
-                    disabled={logoutLoading}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 font-Poppins disabled:opacity-60"
-                  >
-                    <FiLogOut size={16} />
-                    {logoutLoading ? "Signing out..." : "Sign Out"}
-                  </button>
-                </div>
-              )}
             </div>
+          )}
+          <div className="p-4 border-t border-surface-100 dark:border-surface-800">
+            {!userData ? (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => openAuth("Sign-Up")}
+                      className="h-12 text-sm font-semibold text-white bg-accent-600 hover:bg-accent-700 rounded-xl font-Poppins focus-ring"
+                >
+                  Get Started
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuth("Login")}
+                      className="h-12 text-sm font-medium text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700 rounded-xl font-Poppins focus-ring"
+                >
+                  Sign In
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={logoutLoading}
+                  className="flex items-center gap-3 h-12 px-4 w-full text-sm text-red-600 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/30 font-Poppins disabled:opacity-60 focus-ring"
+              >
+                <FiLogOut size={16} />
+                {logoutLoading ? "Signing out..." : "Sign Out"}
+              </button>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* Auth Modals */}
