@@ -1,104 +1,107 @@
 "use client";
 import React from "react";
-import Link from "next/link";
 import {
-  FiTarget,
-  FiBookOpen,
-  FiTrendingUp,
-  FiCheckCircle,
+  FiPlayCircle,
   FiClock,
   FiBarChart2,
+  FiVideo,
+  FiAward,
+  FiMessageCircle,
 } from "react-icons/fi";
+import Reveal from "../ui/Reveal";
+import SectionHeading from "./SectionHeading";
 
+// every item maps to a working part of the platform
 const features = [
   {
-    icon: <FiTarget size={24} />,
-    title: "Smart Question Bank",
+    icon: FiPlayCircle,
+    title: "Structured video courses",
     description:
-      "Access thousands of MCQs organized by subject, topic, and difficulty level.",
-    color: "blue",
+      "Lessons organised into sections, with notes and slides alongside each video and a place to ask questions.",
+    tone: "blue",
   },
   {
-    icon: <FiBookOpen size={24} />,
-    title: "Mock Exams",
+    icon: FiClock,
+    title: "Timed mock tests",
     description:
-      "Take realistic timed mock tests that simulate actual entrance exam conditions.",
-    color: "purple",
+      "Category-wise quizzes that run against the clock and are scored the moment you submit.",
+    tone: "red",
   },
   {
-    icon: <FiBarChart2 size={24} />,
-    title: "Performance Analytics",
+    icon: FiBarChart2,
+    title: "Progress analytics",
     description:
-      "Track your progress with detailed analytics and identify areas for improvement.",
-    color: "green",
+      "Your results, attempt history and study time in one dashboard, so you know where to focus next.",
+    tone: "blue",
   },
   {
-    icon: <FiTrendingUp size={24} />,
-    title: "Adaptive Learning",
+    icon: FiVideo,
+    title: "Live classes",
     description:
-      "Personalized recommendations based on your strengths and weaknesses.",
-    color: "orange",
+      "Join scheduled live sessions right from the browser — you're notified when a class is scheduled.",
+    tone: "red",
   },
   {
-    icon: <FiClock size={24} />,
-    title: "Video Courses",
+    icon: FiAward,
+    title: "Leaderboard",
     description:
-      "Learn from expert instructors through structured video lessons.",
-    color: "red",
+      "See how your quiz performance compares with other students preparing for the same exam.",
+    tone: "blue",
   },
   {
-    icon: <FiCheckCircle size={24} />,
-    title: "Study Materials",
+    icon: FiMessageCircle,
+    title: "Mentor messaging",
     description:
-      "Comprehensive study materials and notes to supplement your preparation.",
-    color: "blue",
+      "Stuck on a concept? Message a mentor from your profile and keep the conversation in one place.",
+    tone: "red",
   },
 ];
 
-const colorMap: Record<string, string> = {
-  blue: "bg-brand-50 dark:bg-brand-950/50 text-brand-600 dark:text-brand-400",
-  purple:
-    "bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400",
-  green:
-    "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400",
-  orange:
-    "bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400",
-  red: "bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400",
+const tones: Record<string, string> = {
+  blue: "bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300 group-hover:bg-brand-600 group-hover:text-white",
+  red: "bg-accent-50 text-accent-600 dark:bg-accent-900/30 dark:text-accent-300 group-hover:bg-accent-600 group-hover:text-white",
 };
 
 const Features = () => {
   return (
-    <section className="py-16 lg:py-24">
+    <section id="features" aria-labelledby="features-title" className="scroll-mt-20 pt-10 pb-20 lg:pt-14 lg:pb-28">
       <div className="container-main">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white">
-            Everything You Need to{" "}
-            <span className="text-gradient">Succeed</span>
-          </h2>
-          <p className="mt-4 text-surface-500 dark:text-surface-400 font-Poppins max-w-2xl mx-auto">
-            A complete platform designed to maximize your medical entrance exam preparation
-          </p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {features.map((feature, index) => (
-            <div
-              key={index}
-              className="group p-6 rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 hover:shadow-soft-lg transition-all duration-300 hover:-translate-y-0.5"
-            >
-              <div
-                className={`w-12 h-12 rounded-xl flex items-center justify-center ${colorMap[feature.color]} mb-4 group-hover:scale-110 transition-transform`}
+        <SectionHeading
+          id="features-title"
+          eyebrow="Platform"
+          title={
+            <>
+              Everything you need to prepare, <span className="text-accent-600 dark:text-accent-400">in one place</span>
+            </>
+          }
+          description="Super 100 brings learning, practice and feedback together so every study session moves you forward."
+        />
+
+        <ul className="mt-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px rounded-3xl overflow-hidden border border-surface-200/80 dark:border-surface-800 bg-surface-200/80 dark:bg-surface-800">
+          {features.map((feature, index) => {
+            const Icon = feature.icon;
+            return (
+              <Reveal
+                as="li"
+                key={feature.title}
+                delay={(index % 3) * 90}
+                className="group relative bg-white dark:bg-surface-900 p-7 sm:p-8 transition-colors duration-300 hover:bg-[color:var(--brand-bg)] dark:hover:bg-surface-800/60"
               >
-                {feature.icon}
-              </div>
-              <h3 className="text-lg font-semibold text-surface-900 dark:text-white font-Poppins mb-2">
-                {feature.title}
-              </h3>
-              <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins leading-relaxed">
-                {feature.description}
-              </p>
-            </div>
-          ))}
-        </div>
+                <span
+                  className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors duration-300 ${tones[feature.tone]}`}
+                >
+                  <Icon size={22} aria-hidden />
+                </span>
+                <h3 className="mt-5 text-lg font-semibold text-navy dark:text-white font-Poppins">
+                  {feature.title}
+                </h3>
+                <p className="mt-2 text-sm text-[color:var(--brand-text)] dark:text-surface-400 font-Poppins leading-relaxed">
+                  {feature.description}
+                </p>
+              </Reveal>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );

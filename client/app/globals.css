@@ -9,8 +9,15 @@
     --muted: 241 245 249;
     --muted-foreground: 100 116 139;
     --border: 226 232 240;
-    --ring: 37 99 235;
+    --ring: 11 124 184;
     --radius: 0.625rem;
+
+    /* Super 100 brand tokens (sampled from the logo) */
+    --brand-red: #f21d2f;
+    --brand-blue: #1597d4;
+    --brand-navy: #102a43;
+    --brand-bg: #f5faff;
+    --brand-text: #526477;
   }
 
   .dark {
@@ -19,7 +26,7 @@
     --muted: 30 41 59;
     --muted-foreground: 148 163 184;
     --border: 51 65 85;
-    --ring: 96 165 250;
+    --ring: 63 174 231;
   }
 }
 
@@ -98,6 +105,9 @@ input[type="number"] {
 .text-gradient {
   @apply bg-clip-text text-transparent bg-gradient-to-r from-brand-500 to-brand-700;
 }
+.dark .text-gradient {
+  @apply from-brand-300 to-brand-500;
+}
 
 /* Glass effect */
 .glass {
@@ -108,8 +118,8 @@ input[type="number"] {
 .hero-orb {
   background: linear-gradient(
     135deg,
-    hsla(239, 76%, 53%, 0.15) 0%,
-    hsla(262, 83%, 58%, 0.1) 50%,
+    rgb(21 151 212 / 0.16) 0%,
+    rgb(242 29 47 / 0.06) 50%,
     transparent 100%
   );
   animation: orbFloat 12s ease-in-out infinite alternate;
@@ -152,4 +162,107 @@ input[type="number"] {
 /* Focus ring */
 .focus-ring {
   @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-surface-900;
+}
+
+/* ------------------------------------------------------------------ */
+/* Landing page motion                                                 */
+/* ------------------------------------------------------------------ */
+
+/* scroll reveal — toggled by <Reveal>; content stays visible without JS */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* page-load entrance for above-the-fold content */
+.enter {
+  animation: enterUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--enter-delay, 0ms);
+}
+@keyframes enterUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.float-slow {
+  animation: floatY 7s ease-in-out infinite;
+}
+.float-slower {
+  animation: floatY 9s ease-in-out infinite reverse;
+}
+@keyframes floatY {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+/* progress bars that fill once they are revealed */
+.grow-x {
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.3s;
+}
+.is-visible .grow-x,
+.enter .grow-x {
+  transform: scaleX(var(--grow, 1));
+}
+.grow-y {
+  transform-origin: bottom center;
+  transform: scaleY(0);
+  transition: transform 1s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--grow-delay, 0.4s);
+}
+.is-visible .grow-y,
+.enter .grow-y {
+  transform: scaleY(1);
+}
+
+/* subtle dotted grid used behind the hero */
+.bg-grid {
+  background-image: radial-gradient(rgb(16 42 67 / 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.dark .bg-grid {
+  background-image: radial-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal,
+  .enter,
+  .grow-x,
+  .grow-y {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+  .grow-x {
+    transform: scaleX(var(--grow, 1)) !important;
+  }
+  .float-slow,
+  .float-slower,
+  .hero-orb {
+    animation: none !important;
+  }
 }

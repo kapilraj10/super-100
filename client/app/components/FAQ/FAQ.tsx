@@ -1,12 +1,15 @@
 "use client";
 import { useGetHeroDataQuery } from "@/redux/features/layout/layoutApi";
 import React, { useEffect, useState } from "react";
-import { FiPlus, FiMinus } from "react-icons/fi";
+import { FiPlus } from "react-icons/fi";
+import SectionHeading from "../Route/SectionHeading";
+import Reveal from "../ui/Reveal";
+import { Skeleton } from "../ui/Skeleton";
 
 type Props = {};
 
 const FAQ = (props: Props) => {
-  const { data } = useGetHeroDataQuery("FAQ", {});
+  const { data, isLoading } = useGetHeroDataQuery("FAQ", {});
   const [activeQuestion, setActiveQuestion] = useState<string | null>(null);
   const [questions, setQuestions] = useState<any[]>([]);
 
@@ -23,54 +26,76 @@ const FAQ = (props: Props) => {
     setActiveQuestion(activeQuestion === id ? null : id);
   };
 
+  // FAQs are managed from the admin panel — hide the block until there are some
+  if (!isLoading && questions.length === 0) return null;
+
   return (
-    <section className="py-16 lg:py-24">
+    <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20 py-20 lg:py-28">
       <div className="container-narrow">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white">
-            Frequently Asked <span className="text-gradient">Questions</span>
-          </h2>
-          <p className="mt-4 text-surface-500 dark:text-surface-400 font-Poppins">
-            Everything you need to know about Super100
-          </p>
-        </div>
-        <div className="space-y-4">
-          {questions?.map((q) => {
+        <SectionHeading
+          id="faq-title"
+          eyebrow="FAQ"
+          title="Frequently asked questions"
+          description="Everything you need to know about getting started with Super 100."
+        />
+        <div className="mt-12 space-y-3">
+          {isLoading &&
+            Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-[68px] w-full rounded-2xl" />
+            ))}
+          {questions.map((q, index) => {
             const isOpen = activeQuestion === q._id;
+            const panelId = `faq-panel-${q._id}`;
+            const buttonId = `faq-button-${q._id}`;
             return (
-              <div
+              <Reveal
                 key={q._id}
-                className={`rounded-2xl border transition-all duration-200 ${
+                delay={Math.min(index, 5) * 60}
+                className={`rounded-2xl border transition-colors duration-200 ${
                   isOpen
-                    ? "border-brand-200 dark:border-brand-900 bg-brand-50/50 dark:bg-brand-950/20"
-                    : "border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900"
+                    ? "border-brand-200 dark:border-brand-800 bg-[color:var(--brand-bg)] dark:bg-brand-950/30"
+                    : "border-surface-200/80 dark:border-surface-800 bg-white dark:bg-surface-900 hover:border-surface-300 dark:hover:border-surface-700"
                 }`}
               >
-                <button
-                  className="flex items-center justify-between w-full text-left px-6 py-5 focus:outline-none focus-ring rounded-2xl"
-                  onClick={() => toggleQuestion(q._id)}
-                >
-                  <span className="font-medium text-surface-900 dark:text-white font-Poppins text-[15px] sm:text-base">
-                    {q.question}
-                  </span>
-                  <span className="ml-6 flex-shrink-0">
-                    {isOpen ? (
-                      <FiMinus className="h-5 w-5 text-brand-600" />
-                    ) : (
-                      <FiPlus className="h-5 w-5 text-surface-400" />
-                    )}
-                  </span>
-                </button>
+                <h3>
+                  <button
+                    id={buttonId}
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    className="flex items-center justify-between gap-6 w-full text-left px-5 sm:px-6 py-5 rounded-2xl focus-ring"
+                    onClick={() => toggleQuestion(q._id)}
+                  >
+                    <span className="font-medium text-navy dark:text-white font-Poppins text-[15px] sm:text-base">
+                      {q.question}
+                    </span>
+                    <span
+                      aria-hidden
+                      className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 ${
+                        isOpen
+                          ? "rotate-45 bg-accent-600 text-white"
+                          : "bg-surface-100 dark:bg-surface-800 text-surface-500"
+                      }`}
+                    >
+                      <FiPlus size={16} />
+                    </span>
+                  </button>
+                </h3>
                 <div
-                  className={`overflow-hidden transition-all duration-300 ${
-                    isOpen ? "max-h-96" : "max-h-0"
+                  id={panelId}
+                  role="region"
+                  aria-labelledby={buttonId}
+                  className={`grid transition-[grid-template-rows] duration-300 ease-out ${
+                    isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
                   }`}
                 >
-                  <p className="px-6 pb-5 text-sm text-surface-600 dark:text-surface-400 font-Poppins leading-relaxed border-t border-brand-100 dark:border-brand-900/50 pt-4">
-                    {q.answer}
-                  </p>
+                  <div className="overflow-hidden">
+                    <p className="px-5 sm:px-6 pb-5 text-sm text-[color:var(--brand-text)] dark:text-surface-400 font-Poppins leading-relaxed whitespace-pre-line">
+                      {q.answer}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              </Reveal>
             );
           })}
         </div>
