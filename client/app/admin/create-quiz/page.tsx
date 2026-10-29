@@ -12,8 +12,8 @@ const page = (props: Props) => {
   return (
     <div>
       <Heading
-        title="Create Quiz - Admin"
-        description="Create a new quiz, mark it free or paid"
+        title="Create quiz · Admin"
+        description="Create a new free or paid quiz."
         keywords="quiz,create,admin"
       />
       <div className="flex min-h-screen">

@@ -48,11 +48,11 @@ const AdminQuizzes = () => {
     if (isSuccess) {
       setOpen(false);
       refetch();
-      toast.success("Quiz Deleted Successfully");
+      toast.success("Quiz deleted.");
     }
     if (editSuccess) {
       refetch();
-      toast.success("Quiz Updated Successfully");
+      toast.success("Quiz updated.");
     }
     if (error) {
       if ("data" in error) {
@@ -95,7 +95,7 @@ const AdminQuizzes = () => {
       <div className="mx-auto max-w-[1400px] p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <h1 className="text-[22px] font-Poppins font-semibold text-black dark:text-white">
-            Quiz Management
+            Quizzes
           </h1>
           <div className="flex gap-3">
             <Link
@@ -106,7 +106,7 @@ const AdminQuizzes = () => {
             </Link>
             <Link
               href="/admin/bulk-import-quiz"
-              className="px-4 py-2 rounded-xl text-[14px] font-Poppins font-medium text-white bg-purple-600 hover:bg-purple-700 transition-colors"
+              className="px-4 py-2 rounded-xl text-[14px] font-Poppins font-medium text-white bg-accent-600 hover:bg-accent-700 transition-colors"
             >
               Excel Import
             </Link>
@@ -117,13 +117,13 @@ const AdminQuizzes = () => {
           <div className="p-4 border-b border-surface-100 dark:border-surface-800">
             <input
               type="text"
-              placeholder="Search quizzes..."
+              placeholder="Search quizzes…"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="w-full sm:w-72 px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 focus:border-brand-500 outline-none transition-colors"
+              className="w-full sm:w-72 px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-navy focus:border-brand-500 outline-none transition-colors"
             />
           </div>
 
@@ -132,7 +132,7 @@ const AdminQuizzes = () => {
               <thead>
                 <tr className="bg-surface-50 dark:bg-surface-800/40 border-b border-surface-100 dark:border-surface-800">
                   <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
-                    Quiz Title
+                    Quiz title
                   </th>
                   <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
                     Category
@@ -179,7 +179,7 @@ const AdminQuizzes = () => {
                       key={row.id}
                       className="border-b border-surface-50 dark:border-surface-800/60 hover:bg-surface-50 dark:hover:bg-surface-800/30 transition-colors"
                     >
-                      <td className="px-4 py-3 text-[13.5px] font-Poppins font-medium text-surface-900 dark:text-white">
+                      <td className="px-4 py-3 text-[13.5px] font-Poppins font-medium text-navy dark:text-white">
                         {row.title}
                       </td>
                       <td className="px-4 py-3">
@@ -191,10 +191,10 @@ const AdminQuizzes = () => {
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${
                             row.type === "Weekly"
-                              ? "bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
+                              ? "bg-brand-100 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
                               : row.type === "Course"
-                                ? "bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300"
-                                : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                ? "bg-accent-100 text-accent-700 dark:bg-accent-950/40 dark:text-accent-300"
+                                : "bg-surface-100 text-surface-700 dark:bg-surface-800 dark:text-surface-300"
                           }`}
                         >
                           {row.type}
@@ -223,7 +223,7 @@ const AdminQuizzes = () => {
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold uppercase ${
                             row.is_premium
-                              ? "bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300"
+                              ? "bg-accent-100 text-accent-700 dark:bg-accent-950/50 dark:text-accent-300"
                               : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
                           }`}
                         >
@@ -238,7 +238,7 @@ const AdminQuizzes = () => {
                               : "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300"
                           }`}
                         >
-                          {row.is_active ? "ACTIVE" : "HIDDEN"}
+                          {row.is_active ? "Active" : "Hidden"}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-[13.5px] font-Poppins text-surface-400">
@@ -288,7 +288,7 @@ const AdminQuizzes = () => {
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="px-3 py-1.5 rounded-lg text-[13px] font-Poppins font-medium text-surface-500 hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-40 transition-colors"
               >
-                Prev
+                Previous
               </button>
               <span className="px-3 py-1.5 text-[13px] font-Poppins text-surface-500">
                 {page}/{totalPages}
@@ -307,7 +307,7 @@ const AdminQuizzes = () => {
             <label className="flex items-center gap-2 text-[13px] font-Poppins text-surface-600 dark:text-surface-300">
               Toggle
               <select
-                className="px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-transparent text-surface-900 dark:text-white dark:bg-surface-800 text-[13px] font-Poppins outline-none focus:border-brand-500 transition-colors"
+                className="px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-transparent text-navy dark:text-white dark:bg-surface-800 text-[13px] font-Poppins outline-none focus:border-brand-500 transition-colors"
                 onChange={async (e) => {
                   const row = rawRows.find((r) => r.id === e.target.value);
                   if (row) await togglePremium(row);
@@ -315,7 +315,7 @@ const AdminQuizzes = () => {
                 defaultValue=""
               >
                 <option value="" disabled>
-                  Premium (PAID/FREE)...
+                  Premium (paid/free)
                 </option>
                 {rawRows.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -327,7 +327,7 @@ const AdminQuizzes = () => {
             <label className="flex items-center gap-2 text-[13px] font-Poppins text-surface-600 dark:text-surface-300">
               Toggle
               <select
-                className="px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-transparent text-surface-900 dark:text-white dark:bg-surface-800 text-[13px] font-Poppins outline-none focus:border-brand-500 transition-colors"
+                className="px-3 py-1.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-transparent text-navy dark:text-white dark:bg-surface-800 text-[13px] font-Poppins outline-none focus:border-brand-500 transition-colors"
                 onChange={async (e) => {
                   const row = rawRows.find((r) => r.id === e.target.value);
                   if (row) await toggleActive(row);
@@ -335,7 +335,7 @@ const AdminQuizzes = () => {
                 defaultValue=""
               >
                 <option value="" disabled>
-                  Active (show/hide)...
+                  Active (show/hide)
                 </option>
                 {rawRows.map((r) => (
                   <option key={r.id} value={r.id}>

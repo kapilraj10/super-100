@@ -32,18 +32,18 @@ const NotificationsPage: FC<Props> = () => {
   const handleMarkAll = async () => {
     try {
       await markAllRead(undefined).unwrap();
-      toast.success("All marked as read");
+      toast.success("All notifications marked as read.");
     } catch (err: any) {
-      toast.error(err?.data?.message || "Failed to update notifications.");
+      toast.error(err?.data?.message || "Couldn't update your notifications. Please try again.");
     }
   };
 
   const handleDelete = async (id: string) => {
     try {
       await deleteNotification(id).unwrap();
-      toast.success("Deleted");
+      toast.success("Notification deleted.");
     } catch (err: any) {
-      toast.error(err?.data?.message || "Failed to delete notification.");
+      toast.error(err?.data?.message || "Couldn't delete the notification. Please try again.");
     }
   };
 
@@ -51,8 +51,8 @@ const NotificationsPage: FC<Props> = () => {
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Protected>
         <Heading
-          title="Notifications - Super100"
-          description="Your latest updates"
+          title="Notifications"
+          description="Your latest updates from Super 100."
           keywords="Notifications"
         />
         <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
@@ -63,7 +63,7 @@ const NotificationsPage: FC<Props> = () => {
               <div className="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
                 <FiBell size={20} className="text-brand-600 dark:text-brand-400" />
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-surface-900 dark:text-white">
+              <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-navy dark:text-white">
                 Notifications{" "}
                 {unread.length > 0 && (
                   <Badge variant="info" className="align-middle">
@@ -78,7 +78,7 @@ const NotificationsPage: FC<Props> = () => {
                 className="inline-flex items-center gap-1.5 font-Poppins text-[13px] font-medium text-brand-600 dark:text-brand-400 hover:underline"
               >
                 <FiCheckCircle size={15} />
-                Mark all read
+                Mark All as Read
               </button>
             )}
           </div>
@@ -111,7 +111,7 @@ const NotificationsPage: FC<Props> = () => {
                       <h3
                         className={`font-Poppins text-[15px] ${
                           notification.status === "unread"
-                            ? "font-bold text-surface-900 dark:text-white"
+                            ? "font-bold text-navy dark:text-white"
                             : "font-medium text-surface-600 dark:text-surface-400"
                         }`}
                       >

@@ -7,7 +7,7 @@ const Policy = (props: Props) => {
   return (
     <div className="bg-white dark:bg-surface-900">
       <main className="container-main py-12">
-        <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white mb-2">
+        <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-navy dark:text-white mb-2">
           Privacy <span className="text-gradient">Policy</span>
         </h1>
         <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins mb-8">
@@ -16,16 +16,16 @@ const Policy = (props: Props) => {
 
         <div className="space-y-6 text-surface-600 dark:text-surface-400 font-Poppins leading-relaxed text-sm sm:text-base">
           <p>
-            Welcome to Super100. This Privacy Policy explains how we collect,
+            Welcome to Super 100. This Privacy Policy explains how we collect,
             use, store, and protect your personal information when you use our
-            platform, including the Super100 mobile application and website.
+            platform, including the Super 100 mobile application and website.
             Your privacy and the safety of your data are important to us. By
             creating an account or using our services, you agree to the
             practices described below.
           </p>
 
           <div>
-            <h2 className="text-xl font-bold font-Josefin text-surface-900 dark:text-white mb-3">
+            <h2 className="text-xl font-bold font-Josefin text-navy dark:text-white mb-3">
               1. Information We Collect
             </h2>
             <p className="mb-2">We collect the following categories of information:</p>
@@ -57,7 +57,7 @@ const Policy = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-xl font-bold font-Josefin text-surface-900 dark:text-white mb-3">
+            <h2 className="text-xl font-bold font-Josefin text-navy dark:text-white mb-3">
               2. How We Use Your Information
             </h2>
             <ul className="list-disc pl-6 space-y-2">
@@ -71,7 +71,7 @@ const Policy = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-xl font-bold font-Josefin text-surface-900 dark:text-white mb-3">
+            <h2 className="text-xl font-bold font-Josefin text-navy dark:text-white mb-3">
               3. Data Safety and Security
             </h2>
             <p className="mb-2">
@@ -92,7 +92,7 @@ const Policy = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-xl font-bold font-Josefin text-surface-900 dark:text-white mb-3">
+            <h2 className="text-xl font-bold font-Josefin text-navy dark:text-white mb-3">
               4. Sharing of Information
             </h2>
             <p className="mb-2">
@@ -115,7 +115,7 @@ const Policy = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-xl font-bold font-Josefin text-surface-900 dark:text-white mb-3">
+            <h2 className="text-xl font-bold font-Josefin text-navy dark:text-white mb-3">
               5. Your Account and Your Control
             </h2>
             <p className="mb-2">You have control over your account and data:</p>
@@ -139,7 +139,7 @@ const Policy = (props: Props) => {
                 >
                   our account deletion page
                 </a>{" "}
-                or from the Super100 app (Settings &rarr; Account &rarr; Delete
+                or from the Super 100 app (Settings &rarr; Account &rarr; Delete
                 Account). Deleting your account removes your profile, course
                 access, and study data. Financial records may be retained to
                 comply with accounting and legal obligations.
@@ -148,7 +148,7 @@ const Policy = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-xl font-bold font-Josefin text-surface-900 dark:text-white mb-3">
+            <h2 className="text-xl font-bold font-Josefin text-navy dark:text-white mb-3">
               6. Data Retention
             </h2>
             <p>
@@ -160,7 +160,7 @@ const Policy = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-xl font-bold font-Josefin text-surface-900 dark:text-white mb-3">
+            <h2 className="text-xl font-bold font-Josefin text-navy dark:text-white mb-3">
               7. Children&apos;s Privacy
             </h2>
             <p>
@@ -173,7 +173,7 @@ const Policy = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-xl font-bold font-Josefin text-surface-900 dark:text-white mb-3">
+            <h2 className="text-xl font-bold font-Josefin text-navy dark:text-white mb-3">
               8. Changes to This Privacy Policy
             </h2>
             <p>
@@ -185,7 +185,7 @@ const Policy = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-xl font-bold font-Josefin text-surface-900 dark:text-white mb-3">
+            <h2 className="text-xl font-bold font-Josefin text-navy dark:text-white mb-3">
               9. Contact Us
             </h2>
             <p className="mb-2">

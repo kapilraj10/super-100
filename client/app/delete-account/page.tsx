@@ -15,9 +15,9 @@ const Page = (props: Props) => {
   return (
     <div>
       <Heading
-        title="Delete Account - Super100"
-        description="Request permanent deletion of your Super100 account and personal data."
-        keywords="delete account,account deletion,privacy,Super100"
+        title="Delete account"
+        description="Request permanent deletion of your Super 100 account and personal data."
+        keywords="delete account,account deletion,privacy,Super 100"
       />
       <Header
         open={open}

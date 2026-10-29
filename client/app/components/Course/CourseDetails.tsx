@@ -74,14 +74,14 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
               <Badge variant="info">{data.categories}</Badge>
               <Badge variant="purple">{data.level}</Badge>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white leading-tight">
+            <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-navy dark:text-white leading-tight">
               {data.name}
             </h1>
 
             <div className="flex flex-wrap items-center gap-4 mt-4 mb-8">
               <div className="flex items-center gap-1.5">
                 <Ratings rating={data.ratings} />
-                <span className="text-sm font-semibold text-surface-900 dark:text-white font-Poppins">
+                <span className="text-sm font-semibold text-navy dark:text-white font-Poppins">
                   {Number(data.ratings).toFixed(1)}
                 </span>
                 <span className="text-sm text-surface-400 font-Poppins">
@@ -104,7 +104,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
 
             {/* What you'll learn */}
             <div className="mb-8">
-              <h2 className="text-xl font-bold text-surface-900 dark:text-white font-Poppins mb-4 flex items-center gap-2">
+              <h2 className="text-xl font-bold text-navy dark:text-white font-Poppins mb-4 flex items-center gap-2">
                 <FiBookOpen size={18} className="text-brand-600" />
                 What you will learn
               </h2>
@@ -123,7 +123,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
             {/* Prerequisites */}
             {data.prerequisites?.length > 0 && (
               <div className="mb-8">
-                <h2 className="text-xl font-bold text-surface-900 dark:text-white font-Poppins mb-4">
+                <h2 className="text-xl font-bold text-navy dark:text-white font-Poppins mb-4">
                   Prerequisites
                 </h2>
                 <div className="space-y-1">
@@ -141,8 +141,8 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
 
             {/* Description */}
             <div className="mb-8">
-              <h2 className="text-xl font-bold text-surface-900 dark:text-white font-Poppins mb-3">
-                Course Description
+              <h2 className="text-xl font-bold text-navy dark:text-white font-Poppins mb-3">
+                Course description
               </h2>
               <p className="text-surface-600 dark:text-surface-400 font-Poppins leading-relaxed whitespace-pre-line">
                 {data.description}
@@ -151,8 +151,8 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
 
             {/* Curriculum */}
             <div className="mb-8">
-              <h2 className="text-xl font-bold text-surface-900 dark:text-white font-Poppins mb-4">
-                Course Curriculum
+              <h2 className="text-xl font-bold text-navy dark:text-white font-Poppins mb-4">
+                Course curriculum
               </h2>
               <CourseContentList data={data?.courseData} isDemo={true} />
             </div>
@@ -162,7 +162,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
               <div className="flex items-center gap-3 mb-6">
                 <div className="flex items-center">
                   <FiStar size={20} className="fill-amber-400 text-amber-400 mr-1.5" />
-                  <h5 className="text-xl font-bold text-surface-900 dark:text-white font-Poppins">
+                  <h5 className="text-xl font-bold text-navy dark:text-white font-Poppins">
                     {Number(data?.ratings).toFixed(1)}
                   </h5>
                 </div>
@@ -185,7 +185,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <h5 className="text-sm font-semibold text-surface-900 dark:text-white font-Poppins">
+                              <h5 className="text-sm font-semibold text-navy dark:text-white font-Poppins">
                                 {item.user.name}
                               </h5>
                               <Ratings rating={item.rating} />
@@ -234,7 +234,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                 <CoursePlayer videoUrl={data?.demoUrl} title={data?.title} />
                 <div className="p-6">
                   <div className="flex items-baseline gap-3 mb-1">
-                    <h1 className="text-3xl font-bold font-Poppins text-surface-900 dark:text-white">
+                    <h1 className="text-3xl font-bold font-Poppins text-navy dark:text-white">
                       {data.price === 0 ? "Free" : `Rs. ${data.price}`}
                     </h1>
                     {data.estimatedPrice > data.price && (
@@ -253,7 +253,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                       className="mt-4 flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-emerald-600 text-white text-sm font-semibold font-Poppins hover:bg-emerald-700 transition-all active:scale-[0.98]"
                     >
                       <FiPlay size={16} />
-                      Enter Course
+                      Continue Learning
                     </Link>
                   ) : (
                     <button
@@ -261,25 +261,25 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                       className="mt-4 flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-brand-600 text-white text-sm font-semibold font-Poppins hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98]"
                     >
                       <FiLock size={16} />
-                      {`Enroll Now — Rs. ${data.price}`}
+                      {data.price === 0 ? "Enroll for Free" : `Enroll Now · Rs. ${data.price}`}
                     </button>
                   )}
 
                   <div className="mt-6 space-y-3">
                     <p className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 font-Poppins">
                       <FiBookOpen className="text-brand-600" size={15} />
-                      Full lifetime access
+                      Access to every lesson in this course
                     </p>
                     <p className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 font-Poppins">
                       <FiAward className="text-emerald-600" size={15} />
-                      Certificate of completion
+                      Ask questions on any lesson
                     </p>
                     <p className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 font-Poppins">
-                      <FiShield className="text-purple-600" size={15} />
-                      Premium support
+                      <FiShield className="text-accent-600" size={15} />
+                      Message a mentor from your profile
                     </p>
                     <p className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 font-Poppins">
-                      <FiPlay className="text-orange-600" size={15} />
+                      <FiPlay className="text-brand-600" size={15} />
                       {totallessons} video lessons
                     </p>
                   </div>

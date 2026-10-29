@@ -17,7 +17,7 @@ import {
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 const input =
-  "w-full px-3 py-2 rounded-xl text-[13.5px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 focus:border-brand-500 outline-none transition-colors";
+  "w-full px-3 py-2 rounded-xl text-[13.5px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-navy focus:border-brand-500 outline-none transition-colors";
 const label = "block text-[13px] font-Poppins font-medium text-surface-700 dark:text-surface-300 mb-1";
 const card =
   "rounded-2xl bg-white dark:bg-surface-900 ring-1 ring-surface-100 dark:ring-surface-800 shadow-soft dark:shadow-none";
@@ -91,8 +91,8 @@ const AdminCeeRankers = () => {
 
   const handlePhoto = (file: File | undefined) => {
     if (!file) return;
-    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) return toast.error("Photo must be PNG, JPG or WEBP");
-    if (file.size > MAX_PHOTO_BYTES) return toast.error("Photo must be under 5MB");
+    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) return toast.error("The photo must be a PNG, JPG or WEBP image.");
+    if (file.size > MAX_PHOTO_BYTES) return toast.error("The photo must be smaller than 5 MB.");
     const reader = new FileReader();
     reader.onloadend = () => patch({ newPhoto: reader.result as string, removePhoto: false });
     reader.readAsDataURL(file);
@@ -100,9 +100,9 @@ const AdminCeeRankers = () => {
 
   const save = async () => {
     if (!form) return;
-    if (!form.name.trim()) return toast.error("Name is required");
-    if (!/^\d+$/.test(form.rank) || Number(form.rank) < 1) return toast.error("Enter the CEE rank (1 or more)");
-    if (!/^\d{4}$/.test(form.year)) return toast.error("Enter the year, e.g. 2081");
+    if (!form.name.trim()) return toast.error("Enter a name.");
+    if (!/^\d+$/.test(form.rank) || Number(form.rank) < 1) return toast.error("Enter a CEE rank of 1 or higher.");
+    if (!/^\d{4}$/.test(form.year)) return toast.error("Enter a four-digit year, for example 2081.");
 
     const payload: CeeRankerPayload = {
       name: form.name.trim(),
@@ -141,7 +141,7 @@ const AdminCeeRankers = () => {
     if (!deleteId) return;
     try {
       await deleteRanker(deleteId).unwrap();
-      toast.success("Ranker deleted");
+      toast.success("Ranker deleted.");
       setDeleteId(null);
       refetch();
     } catch (error: any) {
@@ -158,7 +158,7 @@ const AdminCeeRankers = () => {
       <div className="mx-auto max-w-[1100px] p-6 space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-[22px] font-Poppins font-semibold text-surface-900 dark:text-white">CEE Rankers</h1>
+            <h1 className="text-[22px] font-Poppins font-semibold text-navy dark:text-white">CEE rankers</h1>
             <p className="text-[13.5px] font-Poppins text-surface-500 dark:text-surface-400">
               CEE toppers shown in the app under Rank → CEE Rankers. Test rankings are calculated automatically from quizzes.
             </p>
@@ -179,7 +179,7 @@ const AdminCeeRankers = () => {
           byYear.map(([year, list]) => (
             <div key={year} className={`${card} overflow-hidden`}>
               <div className="px-5 py-3 border-b border-surface-100 dark:border-surface-800 flex items-center justify-between">
-                <p className="text-[15px] font-Poppins font-semibold text-surface-900 dark:text-white">CEE {year}</p>
+                <p className="text-[15px] font-Poppins font-semibold text-navy dark:text-white">CEE {year}</p>
                 <span className="text-[12.5px] font-Poppins text-surface-400">
                   {list.length} ranker{list.length === 1 ? "" : "s"}
                 </span>
@@ -197,7 +197,7 @@ const AdminCeeRankers = () => {
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <p className="text-[14px] font-Poppins font-medium text-surface-900 dark:text-white truncate">{r.name}</p>
+                      <p className="text-[14px] font-Poppins font-medium text-navy dark:text-white truncate">{r.name}</p>
                       <p className="text-[12.5px] font-Poppins text-surface-400 truncate">
                         {[r.score != null ? `Score ${r.score}` : null, r.college, r.district].filter(Boolean).join(" · ") || "—"}
                       </p>
@@ -315,7 +315,7 @@ const AdminCeeRankers = () => {
                 disabled={creating || updating}
                 className="px-5 py-2 rounded-xl text-[14px] font-Poppins font-medium text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-50"
               >
-                {creating || updating ? "Saving..." : "Save"}
+                {creating || updating ? "Saving…" : "Save"}
               </button>
             </div>
           </div>

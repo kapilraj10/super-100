@@ -19,9 +19,9 @@ const Page: FC<Props> = (props) => {
     <div className="min-h-screen">
       <Protected>
         <Heading
-          title={`${user?.name} profile - Super100`}
-          description="Super100 is a medical entrance preparation platform for aspiring doctors."
-          keywords="Super100,medical entrance,profile"
+          title="My profile"
+          description="Manage your profile, courses and account settings."
+          keywords="Super 100,medical entrance,profile"
         />
         <Header
           open={open}

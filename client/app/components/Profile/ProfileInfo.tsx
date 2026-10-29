@@ -37,13 +37,13 @@ const ProfileInfo: FC<Props> = ({ avatar, user }) => {
   useEffect(() => {
     if (isSuccess) {
       setLoadUser(true);
-      toast.success("Profile photo updated!");
+      toast.success("Profile photo updated.");
     }
     if (error || updateError) {
       console.log(error);
     }
     if (success) {
-      toast.success("Profile updated successfully!");
+      toast.success("Profile updated.");
       setLoadUser(true);
     }
   }, [isSuccess, error, success, updateError]);
@@ -59,7 +59,7 @@ const ProfileInfo: FC<Props> = ({ avatar, user }) => {
 
   return (
     <div className="max-w-xl mx-auto">
-      <h1 className="text-2xl font-bold font-Poppins text-surface-900 dark:text-white mb-8">
+      <h1 className="text-2xl font-bold font-Poppins text-navy dark:text-white mb-8">
         My Account
       </h1>
 
@@ -94,11 +94,11 @@ const ProfileInfo: FC<Props> = ({ avatar, user }) => {
           <div className="space-y-6">
             <div>
               <label className="block font-Poppins text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                Full Name
+                Full name
               </label>
               <input
                 type="text"
-                className="w-full h-11 px-4 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-surface-900 dark:text-white font-Poppins text-sm transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
+                className="w-full h-11 px-4 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-navy dark:text-white font-Poppins text-sm transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -106,12 +106,12 @@ const ProfileInfo: FC<Props> = ({ avatar, user }) => {
             </div>
             <div>
               <label className="block font-Poppins text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                Email Address
+                Email address
               </label>
               <input
                 type="text"
                 readOnly
-                className="w-full h-11 px-4 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-surface-900 dark:text-white font-Poppins text-sm opacity-60 cursor-not-allowed"
+                className="w-full h-11 px-4 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-navy dark:text-white font-Poppins text-sm opacity-60 cursor-not-allowed"
                 required
                 value={user?.email}
               />
@@ -120,7 +120,7 @@ const ProfileInfo: FC<Props> = ({ avatar, user }) => {
               type="submit"
               className="w-full sm:w-auto h-11 px-8 rounded-xl bg-brand-600 text-white font-Poppins text-sm font-semibold hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98]"
             >
-              Update
+              Save Changes
             </button>
           </div>
         </form>

@@ -15,9 +15,9 @@ const Page = (props: Props) => {
   return (
     <div>
       <Heading
-        title="Privacy Policy - Super100"
-        description="Privacy policy and data safety practices for the Super100 medical entrance preparation platform."
-        keywords="privacy,policy,data safety,Super100"
+        title="Privacy policy"
+        description="Privacy policy and data safety practices for the Super 100 medical entrance preparation platform."
+        keywords="privacy,policy,data safety,Super 100"
       />
       <Header
         open={open}

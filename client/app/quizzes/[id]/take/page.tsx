@@ -54,7 +54,7 @@ const QuizTakePage: FC = () => {
         }
       } catch (err: any) {
         if (!cancelled) {
-          toast.error(err?.data?.message || "Could not start the quiz.");
+          toast.error(err?.data?.message || "Couldn't start the quiz. Please try again.");
           router.push("/quizzes");
         }
       }
@@ -77,11 +77,11 @@ const QuizTakePage: FC = () => {
         answers: answerList,
         timeTaken: undefined,
       }).unwrap();
-      toast.success("Submitted!");
+      toast.success("Quiz submitted.");
       router.push(`/results/${result.attempt._id}`);
     } catch (err: any) {
       submittedRef.current = false;
-      toast.error(err?.data?.message || "Submission failed. Try again.");
+      toast.error(err?.data?.message || "Couldn't submit your quiz. Check your connection and try again.");
     }
   }, [attemptId, answers]);
 
@@ -119,7 +119,7 @@ const QuizTakePage: FC = () => {
     return (
       <div className="min-h-screen bg-white dark:bg-surface-900">
         <Protected>
-          <Heading title="Quiz - Super100" description="Taking quiz" keywords="Quiz" />
+          <Heading title="Quiz" description="Quiz in progress." keywords="Quiz" />
           <Loader />
         </Protected>
       </div>
@@ -129,14 +129,14 @@ const QuizTakePage: FC = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Protected>
-        <Heading title={`${quiz.title} - Super100`} description="Take quiz" keywords="Quiz" />
+        <Heading title={quiz.title} description="Quiz in progress." keywords="Quiz" />
 
         {/* Top Bar */}
         <div className="sticky top-0 z-40 bg-white/90 dark:bg-surface-900/90 backdrop-blur border-b border-surface-100 dark:border-surface-800">
           <div className="container-main py-3 flex items-center justify-between gap-3">
             <button
               onClick={() => {
-                if (window.confirm("Are you sure you want to exit? Your progress will be saved.")) {
+                if (window.confirm("Exit the quiz? Your answers so far will be saved.")) {
                   router.push(`/quizzes/${quizId}`);
                 }
               }}
@@ -146,18 +146,16 @@ const QuizTakePage: FC = () => {
               Exit
             </button>
             <div className="flex items-center gap-3 min-w-0">
+              {/* plain image, not a link — avoids leaving an in-progress quiz */}
               <Image
-                src="/logo.png"
-                alt="Super100"
-                width={28}
-                height={28}
-                className="w-7 h-7 object-contain rounded-lg"
+                src="/logo-full.png"
+                alt="Super 100"
+                width={57}
+                height={35}
+                className="hidden sm:block h-[35px] w-auto object-contain dark:bg-white dark:rounded-md dark:px-1"
               />
-              <span className="hidden sm:block text-brand-600 text-lg font-bold font-Josefin">
-                Super100
-              </span>
               <span className="hidden md:block w-px h-5 bg-surface-200 dark:bg-surface-700" />
-              <h1 className="font-Poppins font-semibold text-surface-900 dark:text-white text-sm truncate max-w-[200px] sm:max-w-xs">
+              <h1 className="font-Poppins font-semibold text-navy dark:text-white text-sm truncate max-w-[200px] sm:max-w-xs">
                 {quiz.title}
               </h1>
             </div>
@@ -176,7 +174,7 @@ const QuizTakePage: FC = () => {
                 className="hidden sm:inline-flex items-center gap-2 h-9 px-4 bg-emerald-600 text-white text-sm font-semibold font-Poppins rounded-lg hover:bg-emerald-700 transition-all active:scale-[0.98]"
               >
                 <FiSend size={14} />
-                Submit
+                Submit Quiz
               </button>
             </div>
           </div>
@@ -198,7 +196,7 @@ const QuizTakePage: FC = () => {
             {/* Progress indicator */}
             <div className="flex items-center justify-between mb-6">
               <p className="font-Poppins text-sm text-surface-500 dark:text-surface-400">
-                Question <span className="font-bold text-surface-900 dark:text-white">{current + 1}</span> of {questions.length}
+                Question <span className="font-bold text-navy dark:text-white">{current + 1}</span> of {questions.length}
               </p>
               <p className="font-Poppins text-sm text-surface-500 dark:text-surface-400">
                 Answered: <span className="font-bold text-emerald-600">{answeredCount}</span>
@@ -207,7 +205,7 @@ const QuizTakePage: FC = () => {
 
             {/* Question */}
             <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-6 sm:p-8 shadow-soft dark:shadow-none">
-              <h2 className="font-Poppins font-semibold text-surface-900 dark:text-white text-lg sm:text-xl leading-relaxed mb-8 whitespace-pre-wrap">
+              <h2 className="font-Poppins font-semibold text-navy dark:text-white text-lg sm:text-xl leading-relaxed mb-8 whitespace-pre-wrap">
                 {question?.questionText}
               </h2>
 
@@ -220,7 +218,7 @@ const QuizTakePage: FC = () => {
                       onClick={() => selectAnswer(i)}
                       className={`w-full text-left font-Poppins text-sm sm:text-[15px] rounded-xl border-2 p-4 transition-all duration-150 ${
                         selected
-                          ? "border-brand-600 bg-brand-50 dark:bg-brand-950/30 text-surface-900 dark:text-white"
+                          ? "border-brand-600 bg-brand-50 dark:bg-brand-950/30 text-navy dark:text-white"
                           : "border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 hover:border-brand-400/50 hover:bg-surface-50 dark:hover:bg-surface-800/50"
                       }`}
                     >
@@ -264,7 +262,7 @@ const QuizTakePage: FC = () => {
                     className="inline-flex items-center gap-1.5 font-Poppins px-6 h-10 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-all active:scale-[0.98] disabled:opacity-50"
                   >
                     <FiSend size={14} />
-                    {submitting ? "Submitting..." : "Submit Quiz"}
+                    {submitting ? "Submitting…" : "Submit Quiz"}
                   </button>
                 )}
               </div>
@@ -298,8 +296,8 @@ const QuizTakePage: FC = () => {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-5">
-                <h3 className="font-Poppins font-semibold text-surface-900 dark:text-white text-lg">
-                  Question Navigator
+                <h3 className="font-Poppins font-semibold text-navy dark:text-white text-lg">
+                  Questions
                 </h3>
                 <button
                   onClick={() => setShowNavSheet(false)}
@@ -340,7 +338,7 @@ const QuizTakePage: FC = () => {
                 </span>
                 <span className="flex items-center gap-1.5 text-xs font-Poppins text-surface-500">
                   <span className="w-3 h-3 rounded bg-surface-200 dark:bg-surface-700" />
-                  Not Answered
+                  Not answered
                 </span>
                 <span className="flex items-center gap-1.5 text-xs font-Poppins text-surface-500">
                   <span className="w-3 h-3 rounded bg-brand-600" />
@@ -373,7 +371,7 @@ const QuizTakePage: FC = () => {
               <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 mx-auto mb-4">
                 <FiSend size={22} />
               </div>
-              <h3 className="text-center text-lg font-semibold text-surface-900 dark:text-white font-Poppins mb-2">
+              <h3 className="text-center text-lg font-semibold text-navy dark:text-white font-Poppins mb-2">
                 Submit quiz?
               </h3>
               <p className="text-center text-sm text-surface-500 dark:text-surface-400 font-Poppins mb-6">
@@ -385,14 +383,14 @@ const QuizTakePage: FC = () => {
                   onClick={() => setShowSubmitConfirm(false)}
                   className="flex-1 h-11 rounded-xl border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 text-sm font-medium font-Poppins hover:bg-surface-50 dark:hover:bg-surface-800 transition-colors"
                 >
-                  Continue
+                  Keep Answering
                 </button>
                 <button
                   onClick={() => void handleSubmit()}
                   disabled={submitting}
                   className="flex-1 h-11 rounded-xl bg-emerald-600 text-white text-sm font-semibold font-Poppins hover:bg-emerald-700 transition-all disabled:opacity-50"
                 >
-                  {submitting ? "Submitting..." : "Yes, Submit"}
+                  {submitting ? "Submitting…" : "Yes, Submit"}
                 </button>
               </div>
             </div>

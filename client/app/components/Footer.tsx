@@ -12,23 +12,23 @@ const Footer = () => {
           <div className="sm:col-span-2 lg:col-span-1">
             <Logo size="lg" />
             <p className="mt-5 text-sm text-[color:var(--brand-text)] dark:text-surface-400 font-Poppins leading-relaxed max-w-xs">
-              Courses, mock tests and live classes for CEE medical entrance
+              Courses, quizzes and live classes for CEE medical entrance
               preparation. Study smarter, practice consistently, and track your
               progress.
             </p>
           </div>
 
-          {/* Quick Links */}
+          {/* Explore */}
           <div>
-            <h3 className="text-sm font-semibold text-navy dark:text-white font-Poppins uppercase tracking-wider mb-4">
-              Quick Links
+            <h3 className="text-sm font-semibold text-navy dark:text-white font-Poppins mb-4">
+              Explore
             </h3>
             <ul className="space-y-3">
               {[
                 { name: "Courses", url: "/courses" },
-                { name: "Mock Tests", url: "/quizzes" },
+                { name: "Quizzes", url: "/quizzes" },
                 { name: "Leaderboard", url: "/leaderboard" },
-                { name: "Pricing", url: "/plans" },
+                { name: "Plans", url: "/plans" },
               ].map((item) => (
                 <li key={item.name}>
                   <Link
@@ -44,7 +44,7 @@ const Footer = () => {
 
           {/* Company */}
           <div>
-            <h3 className="text-sm font-semibold text-navy dark:text-white font-Poppins uppercase tracking-wider mb-4">
+            <h3 className="text-sm font-semibold text-navy dark:text-white font-Poppins mb-4">
               Company
             </h3>
             <ul className="space-y-3">
@@ -52,7 +52,7 @@ const Footer = () => {
                 { name: "About Us", url: "/about" },
                 { name: "FAQ", url: "/faq" },
                 { name: "Privacy Policy", url: "/policy" },
-                { name: "Contact", url: "/about" },
+                { name: "Contact", url: "/about#contact" },
               ].map((item) => (
                 <li key={item.name}>
                   <Link
@@ -68,17 +68,21 @@ const Footer = () => {
 
           {/* Contact */}
           <div>
-            <h3 className="text-sm font-semibold text-navy dark:text-white font-Poppins uppercase tracking-wider mb-4">
+            <h3 className="text-sm font-semibold text-navy dark:text-white font-Poppins mb-4">
               Contact
             </h3>
             <ul className="space-y-3">
               <li className="flex items-center gap-2 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
                 <FiMail size={14} className="flex-shrink-0" />
-                support@super100.com
+                <a href="mailto:support@super100.com" className="hover:text-brand-700 dark:hover:text-brand-300 transition-colors">
+                  support@super100.com
+                </a>
               </li>
               <li className="flex items-center gap-2 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
                 <FiPhone size={14} className="flex-shrink-0" />
-                +977 9704167805
+                <a href="tel:+9779704167805" className="hover:text-brand-700 dark:hover:text-brand-300 transition-colors">
+                  +977 9704167805
+                </a>
               </li>
               <li className="flex items-center gap-2 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
                 <FiMapPin size={14} className="flex-shrink-0" />
@@ -91,7 +95,7 @@ const Footer = () => {
         {/* Bottom */}
         <div className="mt-10 pt-8 border-t border-surface-200 dark:border-surface-800 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-surface-400 dark:text-surface-500 font-Poppins">
-            &copy; {new Date().getFullYear()} Super100. All rights reserved.
+            &copy; {new Date().getFullYear()} Super 100. All rights reserved.
           </p>
           <div className="flex items-center gap-4">
             <a

@@ -73,7 +73,7 @@ const Profile: FC<Props> = ({ user }) => {
       >
         <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 shadow-soft-sm dark:shadow-none overflow-hidden">
           <div className="px-5 pt-6 pb-4 border-b border-surface-100 dark:border-surface-800 block lg:hidden">
-            <p className="font-Poppins font-semibold text-surface-900 dark:text-white text-sm truncate">
+            <p className="font-Poppins font-semibold text-navy dark:text-white text-sm truncate">
               {user?.name}
             </p>
             <p className="font-Poppins text-xs text-surface-400 truncate mt-0.5">
@@ -98,8 +98,8 @@ const Profile: FC<Props> = ({ user }) => {
 
         {active === 3 && (
           <div>
-            <h1 className="text-2xl font-bold font-Poppins text-surface-900 dark:text-white mb-6">
-              Enrolled Courses
+            <h1 className="text-2xl font-bold font-Poppins text-navy dark:text-white mb-6">
+              Enrolled courses
             </h1>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
               {courses.map((item: any, index: number) => (
@@ -110,7 +110,7 @@ const Profile: FC<Props> = ({ user }) => {
               <EmptyState
                 icon={<FiBookOpen size={28} />}
                 title="No enrolled courses yet"
-                description="You don't have any purchased courses. Browse the catalog to get started!"
+                description="You haven't enrolled in any courses yet. Browse the catalog to get started."
               />
             )}
           </div>

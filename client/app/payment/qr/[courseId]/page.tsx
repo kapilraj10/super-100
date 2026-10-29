@@ -49,11 +49,11 @@ const QrPaymentPage: FC<Props> = () => {
   useEffect(() => {
     if (isSuccess) {
       setSubmitted(true);
-      toast.success("Payment submitted — pending verification");
+      toast.success("Payment submitted. It's now awaiting verification.");
     }
     if (error) {
       const errorData: any = error;
-      toast.error(errorData?.data?.message || "Could not submit payment");
+      toast.error(errorData?.data?.message || "Couldn't submit your payment. Please try again.");
     }
   }, [isSuccess, error]);
 
@@ -62,11 +62,11 @@ const QrPaymentPage: FC<Props> = () => {
   const handleFile = (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast.error("Please upload an image screenshot");
+      toast.error("Upload an image of your payment screenshot.");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image must be under 5MB");
+      toast.error("The image must be smaller than 5 MB.");
       return;
     }
     const reader = new FileReader();
@@ -79,12 +79,12 @@ const QrPaymentPage: FC<Props> = () => {
 
   const handleSubmit = async () => {
     if (!user) return;
-    if (!selectedMethod) return toast.error("Select a payment method");
+    if (!selectedMethod) return toast.error("Select a payment method.");
     if (!transactionCode.trim())
-      return toast.error("Enter the transaction / reference code");
+      return toast.error("Enter the transaction or reference code.");
     if (!paidAmount || Number(paidAmount) <= 0)
-      return toast.error("Enter the amount you paid");
-    if (!proofBase64) return toast.error("Upload the payment proof screenshot");
+      return toast.error("Enter the amount you paid.");
+    if (!proofBase64) return toast.error("Upload a screenshot of your payment.");
 
     await submitPayment({
       ...(isPlan ? { planId: courseId } : { courseId }),
@@ -96,20 +96,20 @@ const QrPaymentPage: FC<Props> = () => {
   };
 
   const inputClass =
-    "w-full h-11 px-4 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-surface-900 dark:text-white font-Poppins text-sm transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
+    "w-full h-11 px-4 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-navy dark:text-white font-Poppins text-sm transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 
   if (submitted) {
     return (
       <div className="min-h-screen bg-white dark:bg-surface-900">
-        <Heading title="Payment Pending | Super100" description="Payment pending verification" keywords="Payment,Pending" />
+        <Heading title="Payment pending" description="Your payment is awaiting verification." keywords="Payment,Pending" />
         <Header open={open} setOpen={setOpen} activeItem={9} setRoute={setRoute} route={route} />
         <main className="container-main py-16 min-h-[60vh] flex items-center justify-center">
           <div className="max-w-xl w-full text-center rounded-3xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/20 p-10">
             <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-900 flex items-center justify-center mx-auto mb-5">
               <FiClock size={28} className="text-amber-600" />
             </div>
-            <h1 className="text-2xl font-bold font-Josefin text-surface-900 dark:text-white mb-2">
-              Payment Status: Pending
+            <h1 className="text-2xl font-bold font-Josefin text-navy dark:text-white mb-2">
+              Payment pending verification
             </h1>
             <p className="text-surface-600 dark:text-surface-400 text-[15px] font-Poppins leading-relaxed">
               Your payment proof has been submitted. Please wait for admin
@@ -120,7 +120,7 @@ const QrPaymentPage: FC<Props> = () => {
               className="mt-6 inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-7 py-3 rounded-xl font-Poppins font-semibold text-sm transition-all shadow-brand hover:shadow-brand-lg"
             >
               <FiCheckCircle size={16} />
-              View payment history
+              View Payment History
             </button>
           </div>
         </main>
@@ -132,8 +132,8 @@ const QrPaymentPage: FC<Props> = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Heading
-        title="Pay for Course | Super100"
-        description="Scan the QR and submit your transaction details"
+        title="Pay for course"
+        description="Scan the QR code and submit your transaction details."
         keywords="Payment,QR,Course"
       />
       <Header open={open} setOpen={setOpen} activeItem={9} setRoute={setRoute} route={route} />
@@ -141,15 +141,15 @@ const QrPaymentPage: FC<Props> = () => {
       {!user ? (
         <main className="container-main py-16 min-h-[50vh] flex items-center justify-center">
           <div className="max-w-md w-full text-center">
-            <p className="text-surface-900 dark:text-white font-Poppins pb-5">
-              Please log in to purchase this course.
+            <p className="text-navy dark:text-white font-Poppins pb-5">
+              Sign in to purchase this course.
             </p>
             <button
               onClick={() => router.push("/")}
               className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-7 py-3 rounded-xl font-Poppins font-semibold text-sm transition-all shadow-brand hover:shadow-brand-lg"
             >
               <FiLock size={15} />
-              Go to login
+              Sign In
             </button>
           </div>
         </main>
@@ -158,7 +158,7 @@ const QrPaymentPage: FC<Props> = () => {
       ) : methods.length === 0 ? (
         <main className="container-main py-16 min-h-[50vh] flex items-center justify-center">
           <div className="max-w-md w-full text-center">
-            <p className="text-surface-900 dark:text-white font-Poppins">
+            <p className="text-navy dark:text-white font-Poppins">
               No payment methods are available right now. Please check back soon.
             </p>
           </div>
@@ -169,8 +169,8 @@ const QrPaymentPage: FC<Props> = () => {
             <div className="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-950/50 flex items-center justify-center">
               <FiGrid size={20} className="text-brand-600 dark:text-brand-400" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-surface-900 dark:text-white">
-              {isPlan ? "Go Premium — Pay via QR" : "Pay for Course"}
+            <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-navy dark:text-white">
+              {isPlan ? "Go Premium: Pay by QR" : "Pay for course"}
             </h1>
           </div>
           <p className="text-surface-500 dark:text-surface-400 font-Poppins text-sm pb-8">
@@ -215,7 +215,7 @@ const QrPaymentPage: FC<Props> = () => {
                     className="w-[190px] h-[190px] object-contain border border-surface-200 dark:border-surface-700 rounded-2xl p-1.5 bg-white"
                   />
                 ) : null}
-                <div className="text-[14px] space-y-1.5 text-surface-900 dark:text-white font-Poppins">
+                <div className="text-[14px] space-y-1.5 text-navy dark:text-white font-Poppins">
                   {selectedMethod.accountName && (
                     <p>
                       <span className="text-surface-500">Account name:</span>{" "}
@@ -277,7 +277,7 @@ const QrPaymentPage: FC<Props> = () => {
                 <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-surface-200 dark:border-surface-700 rounded-2xl cursor-pointer hover:border-brand-400 transition-colors">
                   <FiUpload size={20} className="text-surface-400 mb-1.5" />
                   <span className="text-[13px] font-Poppins text-surface-400">
-                    Click to upload an image screenshot
+                    Click to upload your payment screenshot
                   </span>
                   <input
                     type="file"
@@ -299,7 +299,7 @@ const QrPaymentPage: FC<Props> = () => {
               onClick={handleSubmit}
               className="w-full h-12 mt-7 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-Poppins font-semibold text-sm transition-all shadow-brand hover:shadow-brand-lg disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99]"
             >
-              {submitting ? "Submitting..." : "Submit Payment"}
+              {submitting ? "Submitting…" : "Submit Payment"}
             </button>
             <p className="text-[12px] text-surface-400 font-Poppins mt-3 text-center">
               Course access activates after admin verification.

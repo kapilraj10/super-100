@@ -72,7 +72,7 @@ export default function OrdersAnalytics({ isDashboard }: Props) {
                 isDashboard && "!text-[20px]"
               } px-5 !text-start`}
             >
-              Orders Analytics
+              Order analytics
             </h1>
             {!isDashboard && (
               <p className={`${styles.label} px-5`}>
@@ -105,7 +105,7 @@ export default function OrdersAnalytics({ isDashboard }: Props) {
                 <YAxis />
                 <Tooltip />
                 {!isDashboard && <Legend />}
-                <Line type="monotone" dataKey="Count" stroke="#82ca9d" />
+                <Line type="monotone" dataKey="Count" stroke="#1597d4" />
               </LineChart>
             </ResponsiveContainer>
           </div>

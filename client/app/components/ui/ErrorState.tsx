@@ -19,7 +19,7 @@ export default function ErrorState({
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
         </svg>
       </div>
-      <h3 className="text-lg font-semibold text-surface-900 dark:text-white font-Poppins mb-1">
+      <h3 className="text-lg font-semibold text-navy dark:text-white font-Poppins mb-1">
         {title}
       </h3>
       <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins max-w-sm mb-6">

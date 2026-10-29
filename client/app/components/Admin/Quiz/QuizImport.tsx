@@ -29,7 +29,7 @@ const QuizImport: FC<Props> = () => {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-      toast.success("Template downloaded");
+      toast.success("Template downloaded.");
     } catch (err: any) {
       toast.error(err?.data?.message || "Could not download template");
     }
@@ -42,7 +42,7 @@ const QuizImport: FC<Props> = () => {
       !selected.name.endsWith(".xlsx") &&
       !selected.name.endsWith(".xls")
     ) {
-      toast.error("Please upload an .xlsx file");
+      toast.error("Upload an Excel (.xlsx) file.");
       return;
     }
     setFile(selected);
@@ -52,7 +52,7 @@ const QuizImport: FC<Props> = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) {
-      toast.error("Please select the Excel file to import");
+      toast.error("Select the Excel file to import.");
       return;
     }
     const formData = new FormData();
@@ -62,7 +62,7 @@ const QuizImport: FC<Props> = () => {
 
   useEffect(() => {
     if (isSuccess) {
-      toast.success("Quizzes imported successfully");
+      toast.success("Quizzes imported.");
       setFile(null);
       setFileName("");
       if (fileRef.current) fileRef.current.value = "";
@@ -77,7 +77,7 @@ const QuizImport: FC<Props> = () => {
 
   return (
     <div className="w-full max-w-3xl mx-auto p-6">
-      <h1 className={`${styles.heading3}`}>Bulk Import Quizzes (Excel)</h1>
+      <h1 className={`${styles.heading3}`}>Bulk quiz import (Excel)</h1>
 <p className="pb-5 text-[15px] text-black dark:text-white">
           Download the template, fill it with your questions (rows with the same
           Quiz Title become one quiz), then upload it back. Mark{" "}
@@ -85,11 +85,11 @@ const QuizImport: FC<Props> = () => {
           <b>Negative Marking</b> = <b>TRUE</b> to deduct marks for wrong answers.
         </p>
 
-      <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-5 mb-6">
+      <div className="border border-surface-200 dark:border-surface-700 rounded-lg p-5 mb-6">
         <h2 className="text-[18px] font-Poppins font-semibold mb-2 text-black dark:text-white">
           Step 1 — Download template
         </h2>
-        <p className="text-[14px] text-slate-500 mb-3">
+        <p className="text-[14px] text-surface-500 mb-3">
           The template has two sheets: <b>Quiz Import</b> (fill this one) and{" "}
           <b>Instructions</b> (field reference). Dropdowns for difficulty,
           premium and correct answer are pre-configured.
@@ -97,13 +97,13 @@ const QuizImport: FC<Props> = () => {
         <button
           onClick={handleDownloadTemplate}
           disabled={isDownloading}
-          className="bg-[#2190ff] text-white px-5 py-2.5 rounded text-[14px] font-Poppins disabled:opacity-50"
+          className="bg-brand-600 text-white px-5 py-2.5 rounded text-[14px] font-Poppins disabled:opacity-50"
         >
-          {isDownloading ? "Preparing..." : "Download Excel Template"}
+          {isDownloading ? "Preparing…" : "Download Excel Template"}
         </button>
       </div>
 
-      <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-5">
+      <div className="border border-surface-200 dark:border-surface-700 rounded-lg p-5">
         <h2 className="text-[18px] font-Poppins font-semibold mb-2 text-black dark:text-white">
           Step 2 — Upload filled template
         </h2>
@@ -115,7 +115,7 @@ const QuizImport: FC<Props> = () => {
               type="file"
               accept=".xlsx,.xls"
               onChange={handleFileChange}
-              className="w-full text-black dark:text-white bg-transparent border rounded p-2 outline-none mt-[10px] font-Poppins file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:bg-[#2190ff] file:text-white"
+              className="w-full text-black dark:text-white bg-transparent border rounded p-2 outline-none mt-[10px] font-Poppins file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:bg-brand-600 file:text-white"
             />
             {fileName && (
               <p className="text-[13px] text-green-600 mt-1">Selected: {fileName}</p>
@@ -123,14 +123,14 @@ const QuizImport: FC<Props> = () => {
           </div>
           <input
             type="submit"
-            value={isLoading ? "Importing..." : "Import Quizzes"}
+            value={isLoading ? "Importing…" : "Import Quizzes"}
             disabled={!file || isLoading}
             className={`${styles.button} cursor-pointer disabled:opacity-40`}
           />
         </form>
       </div>
 
-      <div className="mt-6 text-[13px] text-slate-500 space-y-1">
+      <div className="mt-6 text-[13px] text-surface-500 space-y-1">
         <p>Columns: Quiz Title, Description, Category, Exam Type, Difficulty, Duration (min), Is Premium, Negative Marking, Question Text, Option A-D, Correct Answer (A/B/C/D), Explanation, Marks, Time per Question (sec).</p>
         <p>Minimum: 2 options (A and B) and one correct answer per question.</p>
       </div>

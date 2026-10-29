@@ -17,7 +17,7 @@ const variants = {
   danger: "bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400",
   info: "bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-400",
   purple:
-    "bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-400",
+    "bg-accent-50 dark:bg-accent-950/50 text-accent-700 dark:text-accent-400",
 };
 
 const sizeStyles = {

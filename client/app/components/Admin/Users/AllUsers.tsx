@@ -50,12 +50,12 @@ const AllUsers = ({ isTeam }: Props) => {
     }
     if (isSuccess) {
       refetch();
-      toast.success("User role updated successfully");
+      toast.success("User role updated.");
       setActive(false);
     }
     if (deleteSuccess) {
       refetch();
-      toast.success("Delete user successfully!");
+      toast.success("User deleted.");
       setOpen(false);
     }
     if (deleteError) {
@@ -110,7 +110,7 @@ const AllUsers = ({ isTeam }: Props) => {
               className="px-5 py-2.5 rounded-xl text-[14px] font-Poppins font-medium text-white bg-brand-600 hover:bg-brand-700 transition-colors"
               onClick={() => setActive(true)}
             >
-              Add New Member
+              Add Team Member
             </button>
           </div>
         )}
@@ -119,13 +119,13 @@ const AllUsers = ({ isTeam }: Props) => {
           <div className="p-4 border-b border-surface-100 dark:border-surface-800">
             <input
               type="text"
-              placeholder="Search users..."
+              placeholder="Search users…"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="w-full sm:w-72 px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 focus:border-brand-500 outline-none transition-colors"
+              className="w-full sm:w-72 px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-navy focus:border-brand-500 outline-none transition-colors"
             />
           </div>
 
@@ -169,7 +169,7 @@ const AllUsers = ({ isTeam }: Props) => {
                       key={row.id}
                       className="border-b border-surface-50 dark:border-surface-800/60 hover:bg-surface-50 dark:hover:bg-surface-800/30 transition-colors"
                     >
-                      <td className="px-4 py-3 text-[13.5px] font-Poppins font-medium text-surface-900 dark:text-white">
+                      <td className="px-4 py-3 text-[13.5px] font-Poppins font-medium text-navy dark:text-white">
                         {row.name}
                       </td>
                       <td className="px-4 py-3 text-[13.5px] font-Poppins text-surface-500 dark:text-surface-400">
@@ -179,7 +179,7 @@ const AllUsers = ({ isTeam }: Props) => {
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold uppercase ${
                             row.role === "admin"
-                              ? "bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300"
+                              ? "bg-accent-100 text-accent-700 dark:bg-accent-950/50 dark:text-accent-300"
                               : "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
                           }`}
                         >
@@ -246,7 +246,7 @@ const AllUsers = ({ isTeam }: Props) => {
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="px-3 py-1.5 rounded-lg text-[13px] font-Poppins font-medium text-surface-500 hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-40 transition-colors"
               >
-                Prev
+                Previous
               </button>
               <span className="px-3 py-1.5 text-[13px] font-Poppins text-surface-500">
                 {page}/{totalPages}
@@ -264,19 +264,19 @@ const AllUsers = ({ isTeam }: Props) => {
       </div>
 
       {/* Add Member Modal */}
-      <Modal open={active} onClose={() => setActive(false)} title="Add New Member">
+      <Modal open={active} onClose={() => setActive(false)} title="Add Team Member">
         <div className="space-y-4">
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Enter email..."
-            className="w-full px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 focus:border-brand-500 outline-none transition-colors"
+            placeholder="Enter email…"
+            className="w-full px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-navy focus:border-brand-500 outline-none transition-colors"
           />
           <select
             value={role}
             onChange={(e) => setRole(e.target.value)}
-            className="w-full px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 focus:border-brand-500 outline-none transition-colors"
+            className="w-full px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-navy focus:border-brand-500 outline-none transition-colors"
           >
             <option value="admin">Admin</option>
             <option value="user">User</option>

@@ -17,16 +17,16 @@ const DashboardPage: FC<Props> = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Protected>
-        <Heading title="Dashboard - Super100" description="Track your exam preparation progress" keywords="Dashboard,Analytics" />
+        <Heading title="Dashboard" description="Track your study progress and recent activity." keywords="Dashboard,Analytics" />
         <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
 
         <main className="container-main py-8">
           <div className="mb-8">
-            <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-surface-900 dark:text-white">
+            <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-navy dark:text-white">
               Welcome back, <span className="text-gradient">{user?.name?.split(" ")[0] || "Student"}</span>!
             </h1>
             <p className="mt-1 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
-              Your exam preparation at a glance. Keep pushing forward.
+              Your preparation at a glance.
             </p>
           </div>
 

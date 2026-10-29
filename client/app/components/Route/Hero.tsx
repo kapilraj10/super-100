@@ -125,7 +125,7 @@ const Hero: FC<Props> = ({ isLoggedIn, onGetStarted }) => {
                   placeholder="Search courses…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full h-12 pl-11 pr-24 text-sm font-Poppins bg-white/80 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 rounded-xl outline-none transition-all focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 text-surface-900 dark:text-white placeholder:text-surface-400"
+                  className="w-full h-12 pl-11 pr-24 text-sm font-Poppins bg-white/80 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 rounded-xl outline-none transition-all focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 text-navy dark:text-white placeholder:text-surface-400"
                 />
                 <button
                   type="submit"
@@ -218,7 +218,7 @@ const DashboardPreview = () => {
                 <FiClock size={18} />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-navy dark:text-white font-Poppins truncate">Timed mock test</p>
+                <p className="text-xs font-semibold text-navy dark:text-white font-Poppins truncate">Timed quiz</p>
                 <p className="text-[11px] text-surface-500 font-Poppins truncate">Exam-style · auto-scored</p>
               </div>
             </div>

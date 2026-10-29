@@ -100,11 +100,11 @@ const DashboardWidgets: FC<Props> = ({ open }) => {
             <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center mb-3">
               <BiBorderLeft className="text-emerald-600 text-[22px]" />
             </div>
-            <h5 className="font-Poppins font-bold text-surface-900 dark:text-white text-[24px]">
+            <h5 className="font-Poppins font-bold text-navy dark:text-white text-[24px]">
               {ordersComparePercentage?.currentMonth ?? 0}
             </h5>
             <p className="font-Poppins text-sm text-surface-500 dark:text-surface-400 mt-0.5">
-              Sales Obtained
+              Total sales
             </p>
           </div>
           {ordersComparePercentage && (
@@ -117,11 +117,11 @@ const DashboardWidgets: FC<Props> = ({ open }) => {
             <div className="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-950/40 flex items-center justify-center mb-3">
               <PiUsersFourLight className="text-brand-600 text-[22px]" />
             </div>
-            <h5 className="font-Poppins font-bold text-surface-900 dark:text-white text-[24px]">
+            <h5 className="font-Poppins font-bold text-navy dark:text-white text-[24px]">
               {userComparePercentage?.currentMonth ?? 0}
             </h5>
             <p className="font-Poppins text-sm text-surface-500 dark:text-surface-400 mt-0.5">
-              New Users
+              New users
             </p>
           </div>
           {userComparePercentage && (
@@ -145,8 +145,8 @@ const DashboardWidgets: FC<Props> = ({ open }) => {
           <OrdersAnalytics isDashboard={true} />
         </div>
         <div className="rounded-3xl border border-surface-100 dark:border-surface-800 p-5">
-          <h5 className="font-Poppins font-semibold text-surface-900 dark:text-white text-[16px] pb-3">
-            Recent Transactions
+          <h5 className="font-Poppins font-semibold text-navy dark:text-white text-[16px] pb-3">
+            Recent transactions
           </h5>
           <AllInvoices isDashboard={true} />
         </div>

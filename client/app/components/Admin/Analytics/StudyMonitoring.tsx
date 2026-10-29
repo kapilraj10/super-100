@@ -13,9 +13,9 @@ import {
 
 // series colours — validated for colour-blind separation in light & dark
 const SERIES = [
-  { key: "videoSeconds", label: "Video lessons", color: "#208AEF" },
-  { key: "quizSeconds", label: "MCQ practice", color: "#D9781F" },
-  { key: "selfStudySeconds", label: "Self-study", color: "#1B7F4D" },
+  { key: "videoSeconds", label: "Video lessons", color: "#1597d4" },
+  { key: "quizSeconds", label: "Quiz practice", color: "#f21d2f" },
+  { key: "selfStudySeconds", label: "Self-study", color: "#0f527b" },
 ] as const;
 
 const RANGES = [
@@ -59,7 +59,7 @@ const td = "px-4 py-3 text-[13.5px] font-Poppins whitespace-nowrap";
 const Tile = ({ value, label, hint }: { value: string; label: string; hint?: string }) => (
   <div className={`${card} p-4`}>
     <p className="text-[12.5px] font-Poppins text-surface-500 dark:text-surface-400">{label}</p>
-    <p className="text-[24px] font-Poppins font-semibold text-surface-900 dark:text-white mt-1">
+    <p className="text-[24px] font-Poppins font-semibold text-navy dark:text-white mt-1">
       {value}
     </p>
     {hint ? <p className="text-[12px] font-Poppins text-surface-400 mt-0.5">{hint}</p> : null}
@@ -74,7 +74,7 @@ const ModeBadge = ({ mode }: { mode: string }) => (
         : "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
     }`}
   >
-    {mode === "app" ? "With Super100 (timer)" : "Without Super100 (manual)"}
+    {mode === "app" ? "With Super 100 (timer)" : "Without Super 100 (manual)"}
   </span>
 );
 
@@ -127,7 +127,7 @@ const DailyChart = ({ daily }: { daily: any[] }) => {
         </div>
         {focus ? (
           <div className="absolute top-0 right-0 rounded-xl bg-white dark:bg-surface-800 ring-1 ring-surface-200 dark:ring-surface-700 shadow-soft px-3 py-2 text-[12.5px] font-Poppins min-w-[190px]">
-            <p className="font-semibold text-surface-900 dark:text-white mb-1">
+            <p className="font-semibold text-navy dark:text-white mb-1">
               {shortDate(focus.date)} · {focus.students} student{focus.students === 1 ? "" : "s"}
             </p>
             {SERIES.map((s) => (
@@ -136,12 +136,12 @@ const DailyChart = ({ daily }: { daily: any[] }) => {
                   <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: s.color }} />
                   {s.label}
                 </span>
-                <span className="font-medium text-surface-900 dark:text-white">
+                <span className="font-medium text-navy dark:text-white">
                   {formatDuration(focus[s.key] ?? 0)}
                 </span>
               </p>
             ))}
-            <p className="flex justify-between mt-1 pt-1 border-t border-surface-100 dark:border-surface-700 font-semibold text-surface-900 dark:text-white">
+            <p className="flex justify-between mt-1 pt-1 border-t border-surface-100 dark:border-surface-700 font-semibold text-navy dark:text-white">
               <span>Total</span>
               <span>{formatDuration(focus.totalSeconds)}</span>
             </p>
@@ -221,8 +221,8 @@ const StudyMonitoring = () => {
         {/* header + range filter */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-[22px] font-Poppins font-semibold text-surface-900 dark:text-white">
-              Study Monitoring
+            <h1 className="text-[22px] font-Poppins font-semibold text-navy dark:text-white">
+              Study monitoring
             </h1>
             <p className="text-[13.5px] font-Poppins text-surface-500 dark:text-surface-400">
               How long every student studies — videos, MCQs, and study time tracked with or without the app.
@@ -261,12 +261,12 @@ const StudyMonitoring = () => {
             value={formatDuration(summary.averageSecondsPerActiveStudent ?? 0)}
           />
           <Tile
-            label="With Super100 (timer)"
+            label="With Super 100 (timer)"
             value={formatDuration(summary.appSeconds ?? 0)}
             hint="stopwatch sessions"
           />
           <Tile
-            label="Without Super100"
+            label="Without Super 100"
             value={formatDuration(summary.manualSeconds ?? 0)}
             hint="added manually"
           />
@@ -274,7 +274,7 @@ const StudyMonitoring = () => {
 
         {/* daily trend */}
         <div className={`${card} p-5`}>
-          <p className="text-[15px] font-Poppins font-semibold text-surface-900 dark:text-white mb-4">
+          <p className="text-[15px] font-Poppins font-semibold text-navy dark:text-white mb-4">
             Daily study time — all students{range === "all" ? " (last 30 days)" : ""}
           </p>
           <DailyChart daily={data?.daily ?? []} />
@@ -283,18 +283,18 @@ const StudyMonitoring = () => {
         {/* per-student table */}
         <div className={`${card} overflow-hidden`}>
           <div className="p-4 border-b border-surface-100 dark:border-surface-800 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[15px] font-Poppins font-semibold text-surface-900 dark:text-white">
+            <p className="text-[15px] font-Poppins font-semibold text-navy dark:text-white">
               Students
             </p>
             <input
               type="text"
-              placeholder="Search students..."
+              placeholder="Search students…"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="w-full sm:w-72 px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 focus:border-brand-500 outline-none transition-colors"
+              className="w-full sm:w-72 px-4 py-2.5 rounded-xl text-[14px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-navy focus:border-brand-500 outline-none transition-colors"
             />
           </div>
           <div className="overflow-x-auto">
@@ -326,10 +326,10 @@ const StudyMonitoring = () => {
                       className="border-b border-surface-50 dark:border-surface-800/60 hover:bg-surface-50 dark:hover:bg-surface-800/30 transition-colors"
                     >
                       <td className={td}>
-                        <p className="font-medium text-surface-900 dark:text-white">{s.name}</p>
+                        <p className="font-medium text-navy dark:text-white">{s.name}</p>
                         <p className="text-[12px] text-surface-400">{s.email}</p>
                       </td>
-                      <td className={`${td} text-right font-semibold ${s.totalSeconds > 0 ? "text-surface-900 dark:text-white" : "text-surface-300 dark:text-surface-600"}`}>
+                      <td className={`${td} text-right font-semibold ${s.totalSeconds > 0 ? "text-navy dark:text-white" : "text-surface-300 dark:text-surface-600"}`}>
                         {formatDuration(s.totalSeconds)}
                       </td>
                       <td className={`${td} text-right text-surface-600 dark:text-surface-300`}>{formatDuration(s.videoSeconds)}</td>
@@ -379,7 +379,7 @@ const StudyMonitoring = () => {
         {/* session feed */}
         <div className={`${card} overflow-hidden`}>
           <div className="p-4 border-b border-surface-100 dark:border-surface-800 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[15px] font-Poppins font-semibold text-surface-900 dark:text-white">
+            <p className="text-[15px] font-Poppins font-semibold text-navy dark:text-white">
               Recent study sessions
             </p>
             <select
@@ -388,11 +388,11 @@ const StudyMonitoring = () => {
                 setSessionMode(e.target.value);
                 setSessionPage(1);
               }}
-              className="px-3 py-2 rounded-xl text-[13.5px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-surface-900 outline-none"
+              className="px-3 py-2 rounded-xl text-[13.5px] font-Poppins bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 dark:text-white text-navy outline-none"
             >
               <option value="">All sessions</option>
-              <option value="app">With Super100 (timer)</option>
-              <option value="manual">Without Super100 (manual)</option>
+              <option value="app">With Super 100 (timer)</option>
+              <option value="manual">Without Super 100 (manual)</option>
             </select>
           </div>
           <div className={`overflow-x-auto ${sessionsLoading ? "opacity-60" : ""}`}>
@@ -420,7 +420,7 @@ const StudyMonitoring = () => {
                       <td className={td}>
                         <button
                           onClick={() => setStudyUserId(s.userId)}
-                          className="font-medium text-surface-900 dark:text-white hover:text-brand-600 text-left"
+                          className="font-medium text-navy dark:text-white hover:text-brand-600 text-left"
                         >
                           {s.userName}
                         </button>
@@ -433,7 +433,7 @@ const StudyMonitoring = () => {
                         {s.subject || <span className="text-surface-400">—</span>}
                         {s.note ? <p className="text-[12px] text-surface-400">{s.note}</p> : null}
                       </td>
-                      <td className={`${td} text-right font-semibold text-surface-900 dark:text-white`}>
+                      <td className={`${td} text-right font-semibold text-navy dark:text-white`}>
                         {formatDuration(s.durationSeconds)}
                       </td>
                       <td className={`${td} text-surface-500`}>{shortDate(s.date)}</td>

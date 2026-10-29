@@ -9,7 +9,7 @@ const Loader = () => {
           <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-brand-600 animate-spin" />
         </div>
         <span className="font-Poppins text-sm font-medium text-surface-400 animate-pulse">
-          Loading...
+          Loading…
         </span>
       </div>
     </div>

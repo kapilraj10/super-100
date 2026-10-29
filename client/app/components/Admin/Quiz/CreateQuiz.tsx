@@ -142,7 +142,7 @@ const CreateQuiz: FC<Props> = () => {
 
   React.useEffect(() => {
     if (isSuccess) {
-      toast.success("Quiz created successfully");
+      toast.success("Quiz created.");
       refetchAdmin();
       router.push("/admin/quizzes");
     }
@@ -154,10 +154,10 @@ const CreateQuiz: FC<Props> = () => {
 
   return (
     <div className="w-full max-w-4xl mx-auto p-6">
-      <h1 className={`${styles.heading3}`}>Create New Quiz</h1>
+      <h1 className={`${styles.heading3}`}>Create quiz</h1>
       <p className="pb-5 text-[15px] text-black dark:text-white">
         Build a quiz manually, then choose Free or Paid (premium) &amp; Active.
-        For many questions at once use the Excel import page instead.
+        To add many questions at once, use Excel import instead.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4 pb-8">
@@ -193,7 +193,7 @@ const CreateQuiz: FC<Props> = () => {
             />
           </div>
           <div>
-            <label className={`${styles.label}`}>Quiz Type</label>
+            <label className={`${styles.label}`}>Quiz type</label>
             <select
               name="type"
               className={`${styles.input}`}
@@ -206,7 +206,7 @@ const CreateQuiz: FC<Props> = () => {
             </select>
           </div>
           <div>
-            <label className={`${styles.label}`}>Exam Type</label>
+            <label className={`${styles.label}`}>Exam type</label>
             <input
               name="examType"
               className={`${styles.input}`}
@@ -256,7 +256,7 @@ const CreateQuiz: FC<Props> = () => {
                 checked={quizMeta.negativeMarking}
                 onChange={handleMetaChange}
               />
-              Negative Marking
+              Negative marking
             </label>
             <label className="flex items-center gap-2 text-black dark:text-white">
               <input
@@ -280,7 +280,7 @@ const CreateQuiz: FC<Props> = () => {
           {questions.map((q, index) => (
             <div
               key={index}
-              className="border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-4"
+              className="border border-surface-200 dark:border-surface-700 rounded-lg p-4 mb-4"
             >
               <div className="flex items-center justify-between mb-2">
                 <p className="font-semibold text-black dark:text-white">
@@ -294,7 +294,7 @@ const CreateQuiz: FC<Props> = () => {
                   Remove
                 </button>
               </div>
-              <label className={`${styles.label}`}>Question Text *</label>
+              <label className={`${styles.label}`}>Question text *</label>
               <input
                 className={`${styles.input}`}
                 value={q.questionText}
@@ -377,7 +377,7 @@ const CreateQuiz: FC<Props> = () => {
                     onChange={(e) =>
                       handleQuestionChange(index, "explanation", e.target.value)
                     }
-                    placeholder="Shown after quiz"
+                    placeholder="Shown to students after they submit"
                   />
                 </div>
               </div>
@@ -387,7 +387,7 @@ const CreateQuiz: FC<Props> = () => {
           <button
             type="button"
             onClick={addQuestion}
-            className="bg-[#2190ff] text-white px-4 py-2 rounded text-[14px] font-Poppins"
+            className="bg-brand-600 text-white px-4 py-2 rounded text-[14px] font-Poppins"
           >
             + Add Question
           </button>
@@ -395,7 +395,7 @@ const CreateQuiz: FC<Props> = () => {
 
         <input
           type="submit"
-          value={isLoading ? "Creating..." : "Create Quiz"}
+          value={isLoading ? "Creating…" : "Create Quiz"}
           className={`${styles.button} cursor-pointer mt-4`}
         />
       </form>

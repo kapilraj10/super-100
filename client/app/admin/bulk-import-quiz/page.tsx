@@ -13,8 +13,8 @@ const page = (props: Props) => {
     <div>
       <AdminProtected>
         <Heading
-          title="Bulk Quiz Import - Admin"
-          description="Import multiple quizzes from an Excel template"
+          title="Bulk quiz import · Admin"
+          description="Import multiple quizzes from an Excel template."
           keywords="quiz,import,excel,admin"
         />
         <div className="flex min-h-screen">

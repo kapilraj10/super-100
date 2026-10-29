@@ -15,9 +15,9 @@ const Page = (props: Props) => {
   return (
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Heading
-        title="FAQ - Super100"
-        description="Frequently asked questions about Super100 medical entrance preparation."
-        keywords="FAQ,help,Super100"
+        title="Frequently asked questions"
+        description="Answers to common questions about Super 100 courses, quizzes, payments and your account."
+        keywords="FAQ,help,Super 100"
       />
       <Header open={open} setOpen={setOpen} activeItem={activeItem} setRoute={setRoute} route={route} />
       <FAQ />

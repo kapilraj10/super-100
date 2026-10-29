@@ -13,8 +13,8 @@ const page = ({params}:any) => {
   return (
     <div>
         <Heading
-         title="Super100 - Admin"
-         description="Super100 admin panel for medical entrance preparation."
+         title="Edit course · Admin"
+         description="Edit course details and content."
          keywords="Prograaming,MERN,Redux,Machine Learning"
         />
         <div className="flex">

@@ -112,8 +112,8 @@ const KhaltiPaymentCallbackPage = () => {
 
         toast.success(
           isSubscription
-            ? "Subscription activated!"
-            : "Payment successful. Redirecting to your course...",
+            ? "Subscription activated."
+            : "Payment successful. Taking you to your course…",
         );
         if (isMounted && !isSubscription) {
           router.replace(`/course-access/${courseId}`);
@@ -164,7 +164,7 @@ const KhaltiPaymentCallbackPage = () => {
             <path d="M15 9l-6 6M9 9l6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
         </div>
-        <h1 className="text-2xl font-bold font-Josefin text-surface-900 dark:text-white">
+        <h1 className="text-2xl font-bold font-Josefin text-navy dark:text-white">
           Payment could not be confirmed
         </h1>
         <p className="mt-2 text-sm text-surface-500 dark:text-surface-400 font-Poppins leading-relaxed">
@@ -177,21 +177,21 @@ const KhaltiPaymentCallbackPage = () => {
               href="/plans"
               className="inline-block rounded-xl bg-brand-600 hover:bg-brand-700 px-6 py-2.5 font-Poppins text-sm font-semibold text-white transition-all shadow-brand hover:shadow-brand-lg"
             >
-              Back to plans
+              Back to Plans
             </Link>
           ) : courseId ? (
             <Link
               href={`/course/${courseId}`}
               className="inline-block rounded-xl bg-brand-600 hover:bg-brand-700 px-6 py-2.5 font-Poppins text-sm font-semibold text-white transition-all shadow-brand hover:shadow-brand-lg"
             >
-              Back to course
+              Back to Course
             </Link>
           ) : (
             <Link
               href="/courses"
               className="inline-block rounded-xl bg-brand-600 hover:bg-brand-700 px-6 py-2.5 font-Poppins text-sm font-semibold text-white transition-all shadow-brand hover:shadow-brand-lg"
             >
-              Browse courses
+              Browse Courses
             </Link>
           )}
         </div>

@@ -47,11 +47,11 @@ const AdminLiveClasses: FC<Props> = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!topic.trim() || !startLocal) {
-      toast.error("Topic and start time are required");
+      toast.error("Enter a topic and start time.");
       return;
     }
     if (audience === "courses" && courseIds.length === 0) {
-      toast.error("Pick at least one course, or make the class free");
+      toast.error("Select at least one course, or make the class free.");
       return;
     }
     try {
@@ -63,7 +63,7 @@ const AdminLiveClasses: FC<Props> = () => {
         audience,
         courseIds: audience === "courses" ? courseIds : [],
       }).unwrap();
-      toast.success("Zoom meeting created!");
+      toast.success("Live class created.");
       setTopic("");
       setDescription("");
       setStartLocal("");
@@ -81,7 +81,7 @@ const AdminLiveClasses: FC<Props> = () => {
     setDeletingId(id);
     try {
       await deleteMeeting(id).unwrap();
-      toast.success("Meeting deleted");
+      toast.success("Live class deleted.");
       refetch();
     } catch (error) {
       toast.error(apiErrorMessage(error, "Could not delete the meeting"));
@@ -93,7 +93,7 @@ const AdminLiveClasses: FC<Props> = () => {
   const handleStatus = async (id: string, status: string) => {
     try {
       await updateMeeting({ id, status }).unwrap();
-      toast.success("Status updated");
+      toast.success("Status updated.");
       refetch();
     } catch (error) {
       toast.error(apiErrorMessage(error, "Could not update the status"));
@@ -110,7 +110,7 @@ const AdminLiveClasses: FC<Props> = () => {
 
   return (
     <div className="w-full max-w-3xl mx-auto p-4 sm:p-6">
-      <h1 className={`${styles.heading3}`}>Live Classes</h1>
+      <h1 className={`${styles.heading3}`}>Live classes</h1>
       <p className="pb-5 text-[15px] text-black dark:text-white">
         Schedule Zoom meetings for your students. Students join inside the app;
         you start the class as the host with the Start button.
@@ -181,9 +181,9 @@ const AdminLiveClasses: FC<Props> = () => {
             </label>
           </div>
           {audience === "courses" && (
-            <div className="mt-3 border border-slate-200 dark:border-slate-700 rounded-lg p-3 max-h-[220px] overflow-y-auto space-y-2">
+            <div className="mt-3 border border-surface-200 dark:border-surface-700 rounded-lg p-3 max-h-[220px] overflow-y-auto space-y-2">
               {paidCourses.length === 0 ? (
-                <p className="text-[14px] text-slate-500">No paid courses yet.</p>
+                <p className="text-[14px] text-surface-500">No paid courses yet.</p>
               ) : (
                 paidCourses.map((c) => (
                   <label
@@ -196,13 +196,13 @@ const AdminLiveClasses: FC<Props> = () => {
                       onChange={() => toggleCourse(c._id)}
                     />
                     <span className="flex-1">{c.name}</span>
-                    <span className="text-slate-500">Rs. {c.price}</span>
+                    <span className="text-surface-500">Rs. {c.price}</span>
                   </label>
                 ))
               )}
             </div>
           )}
-          <p className="text-[13px] text-slate-500 pt-2">
+          <p className="text-[13px] text-surface-500 pt-2">
             Students get a notification when the class is created, 10 minutes
             before it starts, and when it starts.
           </p>
@@ -216,23 +216,23 @@ const AdminLiveClasses: FC<Props> = () => {
       </form>
 
       <h2 className="text-[20px] font-Poppins font-semibold pb-3 text-black dark:text-white">
-        Scheduled meetings
+        Scheduled classes
       </h2>
 
       {isLoading ? (
-        <p className="text-black dark:text-white">Loading...</p>
+        <p className="text-black dark:text-white">Loading…</p>
       ) : meetings.length === 0 ? (
-        <p className="text-black dark:text-white">No meetings yet.</p>
+        <p className="text-black dark:text-white">No live classes yet.</p>
       ) : (
         <ul className="space-y-3">
           {meetings.map((m) => (
             <li
               key={m._id}
-              className="border border-slate-200 dark:border-slate-700 rounded-lg p-4 flex items-center gap-3 flex-wrap"
+              className="border border-surface-200 dark:border-surface-700 rounded-lg p-4 flex items-center gap-3 flex-wrap"
             >
               <div className="flex-1 min-w-[200px]">
                 <p className="font-semibold text-black dark:text-white">{m.title}</p>
-                <p className="text-[13px] text-slate-500">
+                <p className="text-[13px] text-surface-500">
                   {formatWhen(m.scheduledAt)} · {m.durationMinutes} min ·{" "}
                   <span
                     className={
@@ -247,7 +247,7 @@ const AdminLiveClasses: FC<Props> = () => {
                   </span>
                   {m.zoomMeetingId ? ` · Zoom ${m.zoomMeetingId}` : " · no Zoom meeting"}
                 </p>
-                <p className="text-[13px] text-slate-500">
+                <p className="text-[13px] text-surface-500">
                   {m.courseIds?.length
                     ? `For: ${m.courseIds.map(courseName).join(", ")}`
                     : "Free — all students"}
@@ -256,7 +256,7 @@ const AdminLiveClasses: FC<Props> = () => {
               <select
                 value={m.status}
                 onChange={(e) => handleStatus(m._id, e.target.value)}
-                className="border rounded px-2 py-1 bg-transparent text-black dark:text-white dark:bg-slate-800"
+                className="border rounded px-2 py-1 bg-transparent text-black dark:text-white dark:bg-surface-800"
               >
                 <option value="scheduled">scheduled</option>
                 <option value="live">live</option>
@@ -266,7 +266,7 @@ const AdminLiveClasses: FC<Props> = () => {
               {m.hasMeeting && m.status !== "cancelled" && (
                 <Link
                   href={`/meeting/${m._id}`}
-                  className="bg-[#2190ff] text-white px-3 py-1.5 rounded text-[14px]"
+                  className="bg-brand-600 text-white px-3 py-1.5 rounded text-[14px]"
                 >
                   Start
                 </Link>

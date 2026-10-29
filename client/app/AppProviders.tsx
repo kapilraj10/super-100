@@ -16,7 +16,21 @@ const AppProviders: FC<Props> = ({ children }) => {
       <AuthBootstrap />
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
         {children}
-        <Toaster position="top-center" reverseOrder={false} />
+        <Toaster
+          position="top-center"
+          reverseOrder={false}
+          toastOptions={{
+            className: "font-Poppins text-sm",
+            style: {
+              borderRadius: "12px",
+              border: "1px solid rgb(226 232 240)",
+              color: "#102a43",
+              boxShadow: "0 12px 32px -12px rgb(16 42 67 / 0.25)",
+            },
+            success: { iconTheme: { primary: "#0b7cb8", secondary: "#fff" } },
+            error: { iconTheme: { primary: "#d41224", secondary: "#fff" } },
+          }}
+        />
       </ThemeProvider>
     </Providers>
   );

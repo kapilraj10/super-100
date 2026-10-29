@@ -11,9 +11,9 @@ type Props = {
 };
 
 const schema = Yup.object().shape({
-  name: Yup.string().required("Please enter your name!"),
-  email: Yup.string().email("Invalid email!").required("Please enter your email!"),
-  password: Yup.string().required("Please enter your password!").min(6),
+  name: Yup.string().required("Enter your full name."),
+  email: Yup.string().email("Enter a valid email address.").required("Enter your email address."),
+  password: Yup.string().required("Enter your password.").min(6, "Password must be at least 6 characters."),
 });
 
 const SignUp: FC<Props> = ({ setRoute }) => {
@@ -22,11 +22,11 @@ const SignUp: FC<Props> = ({ setRoute }) => {
 
   useEffect(() => {
     if (isSuccess) {
-      toast.success(data?.message || "Registration successful! Please check your email.");
+      toast.success(data?.message || "Account created. Check your email for a verification code.");
       setRoute("Verification");
     }
     if (error && "data" in error) {
-      toast.error((error as any).data?.message || "Registration failed");
+      toast.error((error as any).data?.message || "Couldn't create your account. Please try again.");
     }
   }, [isSuccess, error]);
 
@@ -43,28 +43,28 @@ const SignUp: FC<Props> = ({ setRoute }) => {
   return (
     <div className="w-full">
       <div className="text-center mb-6">
-        <h2 className="text-2xl font-bold text-surface-900 dark:text-white font-Poppins">
+        <h2 className="text-2xl font-bold text-navy dark:text-white font-Poppins">
           Create your account
         </h2>
         <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins mt-1">
-          Start your medical entrance preparation today
+          Start your CEE preparation today
         </p>
       </div>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 font-Poppins mb-1.5">
-            Full Name
+            Full name
           </label>
           <input
             type="text"
             name="name"
             value={values.name}
             onChange={handleChange}
-            placeholder="John Doe"
+            placeholder="Your full name"
             className={`w-full h-11 px-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${errors.name && touched.name
                 ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
                 : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-              } text-surface-900 dark:text-white placeholder:text-surface-400`}
+              } text-navy dark:text-white placeholder:text-surface-400`}
           />
           {errors.name && touched.name && (
             <p className="mt-1 text-xs text-red-500 font-Poppins">{errors.name}</p>
@@ -83,7 +83,7 @@ const SignUp: FC<Props> = ({ setRoute }) => {
             className={`w-full h-11 px-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${errors.email && touched.email
                 ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
                 : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-              } text-surface-900 dark:text-white placeholder:text-surface-400`}
+              } text-navy dark:text-white placeholder:text-surface-400`}
           />
           {errors.email && touched.email && (
             <p className="mt-1 text-xs text-red-500 font-Poppins">{errors.email}</p>
@@ -99,11 +99,11 @@ const SignUp: FC<Props> = ({ setRoute }) => {
               name="password"
               value={values.password}
               onChange={handleChange}
-              placeholder="Min 6 characters"
+              placeholder="At least 6 characters"
               className={`w-full h-11 px-4 pr-10 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${errors.password && touched.password
                   ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
                   : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-                } text-surface-900 dark:text-white placeholder:text-surface-400`}
+                } text-navy dark:text-white placeholder:text-surface-400`}
             />
             <button
               type="button"
@@ -125,7 +125,7 @@ const SignUp: FC<Props> = ({ setRoute }) => {
           {isLoading ? (
             <>
               <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              <span className="ml-2">Creating account...</span>
+              <span className="ml-2">Creating account…</span>
             </>
           ) : (
             "Create Account"

@@ -28,7 +28,7 @@ const DeleteAccount = (props: Props) => {
   return (
     <div className="bg-white dark:bg-surface-900">
       <main className="container-main py-12">
-        <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white mb-2">
+        <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-navy dark:text-white mb-2">
           Request Account{" "}
           <span className="text-red-600">Deletion</span>
         </h1>
@@ -49,7 +49,7 @@ const DeleteAccount = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-lg font-bold font-Josefin text-surface-900 dark:text-white mb-2">
+            <h2 className="text-lg font-bold font-Josefin text-navy dark:text-white mb-2">
               What you need to do
             </h2>
             <ol className="list-decimal pl-6 space-y-2">
@@ -60,7 +60,7 @@ const DeleteAccount = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-lg font-bold font-Josefin text-surface-900 dark:text-white mb-2">
+            <h2 className="text-lg font-bold font-Josefin text-navy dark:text-white mb-2">
               What will be deleted
             </h2>
             <ul className="list-disc pl-6 space-y-2">
@@ -85,7 +85,7 @@ const DeleteAccount = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-lg font-bold font-Josefin text-surface-900 dark:text-white mb-2">
+            <h2 className="text-lg font-bold font-Josefin text-navy dark:text-white mb-2">
               What may be retained
             </h2>
             <p className="mb-2">
@@ -115,7 +115,7 @@ const DeleteAccount = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-lg font-bold font-Josefin text-surface-900 dark:text-white mb-2">
+            <h2 className="text-lg font-bold font-Josefin text-navy dark:text-white mb-2">
               Data retention period
             </h2>
             <p>
@@ -128,7 +128,7 @@ const DeleteAccount = (props: Props) => {
           </div>
 
           <div>
-            <h2 className="text-lg font-bold font-Josefin text-surface-900 dark:text-white mb-2">
+            <h2 className="text-lg font-bold font-Josefin text-navy dark:text-white mb-2">
               How to submit your request
             </h2>
 
@@ -136,7 +136,7 @@ const DeleteAccount = (props: Props) => {
               <div className="rounded-2xl border border-surface-200 dark:border-surface-800 p-6 space-y-4">
                 <p>
                   You are signed in as{" "}
-                  <strong className="text-surface-900 dark:text-white">
+                  <strong className="text-navy dark:text-white">
                     {user.email}
                   </strong>
                   . To confirm you understand this action is permanent, type
@@ -174,7 +174,7 @@ const DeleteAccount = (props: Props) => {
                   }
                 >
                   {isLoading
-                    ? "Deleting..."
+                    ? "Deleting…"
                     : isSuccess
                       ? "Account deleted"
                       : "Delete my account permanently"}

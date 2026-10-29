@@ -38,8 +38,8 @@ const CourseDetailsPage = ({ id }: Props) => {
       ) : (
         <>
           <Heading
-            title={`${data?.course?.name ?? "Course"} - Super100`}
-            description="Premium medical entrance preparation courses"
+            title={data?.course?.name ?? "Course"}
+            description="Course overview, curriculum and student reviews."
             keywords={data?.course?.tags}
           />
           <Header route={route} setRoute={setRoute} open={open} setOpen={setOpen} activeItem={1} />

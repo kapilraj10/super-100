@@ -13,9 +13,9 @@ const page = (props: Props) => {
     <div>
       <AdminProtected>
         <Heading
-          title="Super100 - Admin"
-          description="Super100 admin panel for medical entrance preparation."
-          keywords="Super100,admin,medical entrance"
+          title="Team · Admin"
+          description="Manage admin team members."
+          keywords="Super 100,admin,medical entrance"
         />
         <div className="flex min-h-screen">
           <div className="flex-shrink-0">

@@ -41,8 +41,8 @@ const PlansPage: FC<Props> = () => {
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Protected>
         <Heading
-          title="Plans - Super100"
-          description="Unlock all premium quizzes"
+          title="Plans"
+          description="Choose a plan to unlock premium quizzes."
           keywords="Plans,Premium,Subscription"
         />
         <Header open={open} setOpen={setOpen} activeItem={8} setRoute={setRoute} route={route} />
@@ -53,8 +53,8 @@ const PlansPage: FC<Props> = () => {
               <FiZap size={14} />
               Go Premium
             </div>
-            <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white">
-              Choose your <span className="text-gradient">Plan</span>
+            <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-navy dark:text-white">
+              Choose your <span className="text-gradient">plan</span>
             </h1>
             <p className="mt-3 text-surface-500 dark:text-surface-400 font-Poppins">
               Get unlimited access to every quiz, including premium sets.
@@ -62,7 +62,7 @@ const PlansPage: FC<Props> = () => {
           </div>
 
           {isActive && (
-            <div className="mx-auto max-w-md rounded-2xl bg-gradient-to-r from-brand-600 to-purple-600 text-white p-6 mb-10 flex items-center gap-4 shadow-brand-lg">
+            <div className="mx-auto max-w-md rounded-2xl bg-gradient-to-r from-brand-600 to-accent-600 text-white p-6 mb-10 flex items-center gap-4 shadow-brand-lg">
               <div className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
                 <FiAward size={22} />
               </div>
@@ -93,18 +93,18 @@ const PlansPage: FC<Props> = () => {
                     }`}
                   >
                     {popular && (
-                      <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-to-r from-brand-600 to-purple-600 text-white text-[11px] font-Poppins font-bold uppercase tracking-wide shadow-brand">
+                      <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-to-r from-brand-600 to-accent-600 text-white text-[11px] font-Poppins font-bold uppercase tracking-wide shadow-brand">
                         Most Popular
                       </span>
                     )}
                     <div className="flex items-center justify-between mb-1">
-                      <h3 className="font-Poppins font-bold text-surface-900 dark:text-white text-lg">
+                      <h3 className="font-Poppins font-bold text-navy dark:text-white text-lg">
                         {plan.name}
                       </h3>
                       {popular && <FiAward className="text-amber-500" size={18} />}
                     </div>
                     <div className="py-3 flex items-end gap-1.5">
-                      <span className="font-Poppins font-extrabold text-surface-900 dark:text-white text-[34px] leading-none">
+                      <span className="font-Poppins font-extrabold text-navy dark:text-white text-[34px] leading-none">
                         Rs. {plan.price}
                       </span>
                       <span className="font-Poppins text-surface-400 text-[13px] pb-1.5">

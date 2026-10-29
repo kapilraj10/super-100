@@ -10,9 +10,9 @@ type Props = {
 
 const TypeBadge = ({ type }: { type: string }) => {
   const colors: Record<string, string> = {
-    Weekly: "bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300",
-    Course: "bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300",
-    Mock: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+    Weekly: "bg-brand-100 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300",
+    Course: "bg-accent-100 text-accent-700 dark:bg-accent-950/40 dark:text-accent-300",
+    Mock: "bg-surface-100 text-surface-700 dark:bg-surface-800 dark:text-surface-300",
   };
   return (
     <span
@@ -74,7 +74,7 @@ const UserStudyModal = ({ userId, data, isLoading }: Props) => {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-[15px] font-Poppins font-semibold text-surface-900 dark:text-white">
+        <p className="text-[15px] font-Poppins font-semibold text-navy dark:text-white">
           {user?.name}
         </p>
         <p className="text-[12.5px] font-Poppins text-surface-400">{user?.email}</p>
@@ -90,8 +90,8 @@ const UserStudyModal = ({ userId, data, isLoading }: Props) => {
           label="Video"
         />
         <StatCell value={`${totals.quizHours ?? 0}h`} label="Quiz" />
-        <StatCell value={formatDuration(selfStudy.appSeconds)} label="With Super100 (timer)" />
-        <StatCell value={formatDuration(selfStudy.manualSeconds)} label="Without Super100" />
+        <StatCell value={formatDuration(selfStudy.appSeconds)} label="With Super 100 (timer)" />
+        <StatCell value={formatDuration(selfStudy.manualSeconds)} label="Without Super 100" />
         <StatCell value={analytics?.streakDays ?? 0} label="Day streak" />
       </div>
 
@@ -104,7 +104,7 @@ const UserStudyModal = ({ userId, data, isLoading }: Props) => {
                 <tr className="bg-surface-50 dark:bg-surface-800/60 text-surface-400">
                   <th className="text-left px-3 py-2 font-semibold">Day</th>
                   <th className="text-right px-3 py-2 font-semibold">Video</th>
-                  <th className="text-right px-3 py-2 font-semibold">MCQ</th>
+                  <th className="text-right px-3 py-2 font-semibold">Quizzes</th>
                   <th className="text-right px-3 py-2 font-semibold">Self-study</th>
                   <th className="text-right px-3 py-2 font-semibold">Total</th>
                 </tr>
@@ -125,7 +125,7 @@ const UserStudyModal = ({ userId, data, isLoading }: Props) => {
                       <td className="px-3 py-2 text-right">{formatDuration(d.videoSeconds ?? 0)}</td>
                       <td className="px-3 py-2 text-right">{formatDuration(d.quizSeconds ?? 0)}</td>
                       <td className="px-3 py-2 text-right">{formatDuration(d.selfStudySeconds ?? 0)}</td>
-                      <td className={`px-3 py-2 text-right font-semibold ${total > 0 ? "text-surface-900 dark:text-white" : "text-surface-300 dark:text-surface-600"}`}>
+                      <td className={`px-3 py-2 text-right font-semibold ${total > 0 ? "text-navy dark:text-white" : "text-surface-300 dark:text-surface-600"}`}>
                         {formatDuration(total)}
                       </td>
                     </tr>
@@ -151,8 +151,8 @@ const UserStudyModal = ({ userId, data, isLoading }: Props) => {
                 className="flex items-center justify-between gap-3 bg-surface-50 dark:bg-surface-800/60 rounded-xl px-3 py-2.5"
               >
                 <div className="min-w-0">
-                  <p className="text-[13px] font-Poppins font-medium text-surface-900 dark:text-white truncate">
-                    {s.subject || (s.mode === "app" ? "Studied with Super100" : "Studied without Super100")}
+                  <p className="text-[13px] font-Poppins font-medium text-navy dark:text-white truncate">
+                    {s.subject || (s.mode === "app" ? "Studied with Super 100" : "Studied without Super 100")}
                   </p>
                   <p className="text-[11.5px] font-Poppins text-surface-400 truncate">
                     {new Date(`${s.date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
@@ -195,7 +195,7 @@ const UserStudyModal = ({ userId, data, isLoading }: Props) => {
                   <span className="text-[12.5px] font-Poppins text-surface-500 dark:text-surface-400">
                     {row.attempts} attempt{row.attempts === 1 ? "" : "s"}
                   </span>
-                  <span className="text-[13px] font-Poppins font-medium text-surface-900 dark:text-white">
+                  <span className="text-[13px] font-Poppins font-medium text-navy dark:text-white">
                     avg {row.averagePercentage}%
                   </span>
                   <span className="text-[13px] font-Poppins font-semibold text-brand-600 dark:text-brand-400">
@@ -210,11 +210,11 @@ const UserStudyModal = ({ userId, data, isLoading }: Props) => {
 
       <div>
         <p className="text-[13px] font-Poppins font-semibold uppercase tracking-wider text-surface-400 mb-2">
-          Course study (kati padyo)
+          Course progress
         </p>
         {courseStudy.length === 0 ? (
           <p className="text-[13px] font-Poppins text-surface-400">
-            Not studying any courses yet.
+            Not enrolled in any courses yet.
           </p>
         ) : (
           <div className="space-y-2">
@@ -224,7 +224,7 @@ const UserStudyModal = ({ userId, data, isLoading }: Props) => {
                 className="bg-surface-50 dark:bg-surface-800/60 rounded-xl px-3 py-2.5 space-y-1.5"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[13.5px] font-Poppins font-medium text-surface-900 dark:text-white">
+                  <span className="text-[13.5px] font-Poppins font-medium text-navy dark:text-white">
                     {course.courseName}
                   </span>
                   <span className="text-[12.5px] font-Poppins text-surface-500 dark:text-surface-400">

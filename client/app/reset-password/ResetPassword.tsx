@@ -15,11 +15,11 @@ type Props = {
 
 const schema = Yup.object().shape({
   password: Yup.string()
-    .min(6, "Password must be at least 6 characters")
-    .required("Please enter a new password!"),
+    .min(6, "Password must be at least 6 characters.")
+    .required("Enter a new password."),
   confirmPassword: Yup.string()
-    .oneOf([Yup.ref("password")], "Passwords do not match")
-    .required("Please confirm your password!"),
+    .oneOf([Yup.ref("password")], "Passwords don't match.")
+    .required("Confirm your new password."),
 });
 
 const inputClass = (hasError: boolean) =>
@@ -27,7 +27,7 @@ const inputClass = (hasError: boolean) =>
     hasError
       ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
       : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-  } text-surface-900 dark:text-white placeholder:text-surface-400`;
+  } text-navy dark:text-white placeholder:text-surface-400`;
 
 const ResetPassword: FC<Props> = ({ onLogin, onRequestNew }) => {
   const token = useSearchParams()?.get("token") || "";
@@ -43,7 +43,7 @@ const ResetPassword: FC<Props> = ({ onLogin, onRequestNew }) => {
         await resetPassword({ token, password }).unwrap();
         setDone(true);
       } catch (error: any) {
-        toast.error(error?.data?.message || "Could not reset password");
+        toast.error(error?.data?.message || "Couldn't reset your password. Please try again.");
       }
     },
   });
@@ -55,11 +55,11 @@ const ResetPassword: FC<Props> = ({ onLogin, onRequestNew }) => {
     content = (
       <div className="text-center">
         <FiAlertCircle className="mx-auto mb-4 text-red-500" size={40} />
-        <h1 className="text-2xl font-bold text-surface-900 dark:text-white font-Poppins">
+        <h1 className="text-2xl font-bold text-navy dark:text-white font-Poppins">
           Invalid reset link
         </h1>
         <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins mt-2">
-          This link is missing its reset token. Please request a new one.
+          This reset link is incomplete or has expired. Request a new one to continue.
         </p>
         <button
           onClick={onRequestNew}
@@ -73,7 +73,7 @@ const ResetPassword: FC<Props> = ({ onLogin, onRequestNew }) => {
     content = (
       <div className="text-center">
         <FiCheckCircle className="mx-auto mb-4 text-green-500" size={40} />
-        <h1 className="text-2xl font-bold text-surface-900 dark:text-white font-Poppins">
+        <h1 className="text-2xl font-bold text-navy dark:text-white font-Poppins">
           Password updated
         </h1>
         <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins mt-2">
@@ -92,11 +92,11 @@ const ResetPassword: FC<Props> = ({ onLogin, onRequestNew }) => {
     content = (
       <>
         <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-surface-900 dark:text-white font-Poppins">
+          <h1 className="text-2xl font-bold text-navy dark:text-white font-Poppins">
             Set a new password
           </h1>
           <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins mt-1">
-            Choose a password you haven&apos;t used before
+            Choose a strong password you haven&apos;t used before.
           </p>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -134,7 +134,7 @@ const ResetPassword: FC<Props> = ({ onLogin, onRequestNew }) => {
             disabled={isLoading}
             className="w-full h-11 rounded-xl bg-brand-600 text-white text-sm font-semibold font-Poppins hover:bg-brand-700 transition-all active:scale-[0.98] disabled:opacity-50"
           >
-            {isLoading ? "Saving..." : "Reset Password"}
+            {isLoading ? "Saving…" : "Reset Password"}
           </button>
         </form>
       </>

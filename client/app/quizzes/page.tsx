@@ -40,8 +40,8 @@ const QuizzesPage: FC<Props> = () => {
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Protected>
         <Heading
-          title="Mock Tests - Super100"
-          description="Practice quizzes for your medical entrance exam preparation"
+          title="Quizzes"
+          description="Timed practice quizzes for CEE medical entrance preparation."
           keywords="Quiz,Practice,CEE,NEET,MBBS"
         />
         <Header open={open} setOpen={setOpen} activeItem={5} setRoute={setRoute} route={route} />
@@ -49,13 +49,13 @@ const QuizzesPage: FC<Props> = () => {
           <div className="text-center mb-8">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-400 text-xs font-semibold font-Poppins mb-4">
               <FiTarget size={14} />
-              Practice & Improve
+              Practice
             </div>
-            <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-surface-900 dark:text-white">
-              Mock Tests & <span className="text-gradient">Quizzes</span>
+            <h1 className="text-3xl sm:text-4xl font-bold font-Josefin text-navy dark:text-white">
+              <span className="text-gradient">Quizzes</span>
             </h1>
             <p className="mt-3 text-surface-500 dark:text-surface-400 font-Poppins max-w-xl mx-auto">
-              Test your knowledge with subject-wise quizzes and realistic exam simulations
+              Test your knowledge with subject-wise quizzes and timed, exam-style mock tests.
             </p>
           </div>
 
@@ -78,7 +78,7 @@ const QuizzesPage: FC<Props> = () => {
 
           {isError ? (
             <ErrorState
-              title="Failed to load quizzes"
+              title="Couldn't load quizzes"
               description={(error as any)?.data?.message || "Could not reach the server. Check your connection and try again."}
               onRetry={refetch}
             />
@@ -92,7 +92,7 @@ const QuizzesPage: FC<Props> = () => {
             <EmptyState
               icon={<FiTarget size={28} />}
               title="No quizzes found"
-              description="No quizzes found in this category yet. Try another category."
+              description="There are no quizzes in this category yet. Try another category."
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pb-8">

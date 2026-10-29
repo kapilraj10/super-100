@@ -68,7 +68,7 @@ const CourseInformation: FC<Props> = ({
 
   const startDemoUpload = (file: File) => {
     if (!file.type.startsWith("video/")) {
-      toast.error("Please choose a video file");
+      toast.error("Please choose a video file.");
       return;
     }
     demoUploadRef.current?.xhr.abort();
@@ -79,7 +79,7 @@ const CourseInformation: FC<Props> = ({
     done
       .then((url) => {
         setCourseInfo((info: any) => ({ ...info, demoUrl: url }));
-        toast.success("Demo video uploaded");
+        toast.success("Demo video uploaded.");
       })
       .catch((err: Error) => {
         if (err.message !== "Upload cancelled") toast.error(err.message);
@@ -96,11 +96,11 @@ const CourseInformation: FC<Props> = ({
   const handleSubmit = (e: any) => {
     e.preventDefault();
     if (demoUpload) {
-      toast.error("Please wait for the demo video upload to finish");
+      toast.error("Wait for the demo video to finish uploading.");
       return;
     }
     if (!courseInfo.demoUrl) {
-      toast.error("Please upload a demo video");
+      toast.error("Upload a demo video.");
       return;
     }
     setActive(active + 1);
@@ -145,7 +145,7 @@ const CourseInformation: FC<Props> = ({
     <div className="w-[80%] m-auto mt-24">
       <form onSubmit={handleSubmit} className={`${styles.label}`}>
         <div>
-          <label htmlFor="">Course Name</label>
+          <label htmlFor="">Course name</label>
           <input
             type="name"
             name=""
@@ -155,20 +155,20 @@ const CourseInformation: FC<Props> = ({
               setCourseInfo({ ...courseInfo, name: e.target.value })
             }
             id="name"
-            placeholder="MERN stack LMS platform with next 13"
+            placeholder="e.g. CEE Biology Complete Course"
             className={`
             ${styles.input}`}
           />
         </div>
         <br />
         <div className="mb-5">
-          <label className={`${styles.label}`}>Course Description</label>
+          <label className={`${styles.label}`}>Course description</label>
           <textarea
             name=""
             id=""
             cols={30}
             rows={8}
-            placeholder="Write something amazing..."
+            placeholder="Describe what the course covers and who it's for"
             className={`${styles.input} !h-min !py-2`}
             value={courseInfo.description}
             onChange={(e: any) =>
@@ -179,7 +179,7 @@ const CourseInformation: FC<Props> = ({
         <br />
         <div className="w-full flex justify-between">
           <div className="w-[45%]">
-            <label className={`${styles.label}`}>Course Price</label>
+            <label className={`${styles.label}`}>Course price (Rs.)</label>
             <input
               type="number"
               name=""
@@ -196,7 +196,7 @@ const CourseInformation: FC<Props> = ({
           </div>
           <div className="w-[50%]">
             <label className={`${styles.label} w-[50%]`}>
-              Estimated Price (optional)
+              Original price (optional)
             </label>
             <input
               type="number"
@@ -216,7 +216,7 @@ const CourseInformation: FC<Props> = ({
         <div className="w-full flex justify-between">
           <div className="w-[45%]">
             <label className={`${styles.label}`} htmlFor="email">
-              Course Tags
+              Course tags
             </label>
             <input
               type="text"
@@ -227,14 +227,14 @@ const CourseInformation: FC<Props> = ({
                 setCourseInfo({ ...courseInfo, tags: e.target.value })
               }
               id="tags"
-              placeholder="MERN,Next 13,Socket io,tailwind css,LMS"
+              placeholder="e.g. Biology, CEE, MBBS"
               className={`
             ${styles.input}`}
             />
           </div>
           <div className="w-[50%]">
             <label className={`${styles.label} w-[50%]`}>
-              Course Categories
+              Course category
             </label>
             <select
               name=""
@@ -246,7 +246,7 @@ const CourseInformation: FC<Props> = ({
               }
             >
               <option className="dark:bg-[#000] text-[#fff]" value="">
-                Select Category
+                Select a category
               </option>
               {categories &&
                 categories.map((item: any) => (
@@ -264,7 +264,7 @@ const CourseInformation: FC<Props> = ({
         <br />
         <div className="w-full">
           <div className="w-full">
-            <label className={`${styles.label}`}>Course Level</label>
+            <label className={`${styles.label}`}>Course level</label>
             <input
               type="text"
               name=""
@@ -274,7 +274,7 @@ const CourseInformation: FC<Props> = ({
                 setCourseInfo({ ...courseInfo, level: e.target.value })
               }
               id="level"
-              placeholder="Beginner/Intermediate/Expert"
+              placeholder="e.g. Beginner, Intermediate or Advanced"
               className={`
             ${styles.input}`}
             />
@@ -300,7 +300,7 @@ const CourseInformation: FC<Props> = ({
           <label
             htmlFor="file"
             className={`w-full min-h-[10vh] dark:border-white border-[#00000026] p-3 border flex items-center justify-center ${
-              dragging ? "bg-blue-500" : "bg-transparent"
+              dragging ? "bg-brand-500" : "bg-transparent"
             }`}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
@@ -324,7 +324,7 @@ const CourseInformation: FC<Props> = ({
           <input
             type="submit"
             value="Next"
-            className="w-full 800px:w-[180px] h-[40px] bg-[#37a39a] text-center text-[#fff] rounded mt-8 cursor-pointer"
+            className="w-full md:w-[180px] h-[40px] bg-brand-600 text-center text-[#fff] rounded mt-8 cursor-pointer"
           />
         </div>
         <br />

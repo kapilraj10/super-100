@@ -35,11 +35,11 @@ const Verification: FC<Props> = ({ setRoute }) => {
 
   useEffect(() => {
     if (isSuccess) {
-      toast.success("Account activated successfully!");
+      toast.success("Your account is verified. You can now sign in.");
       setRoute("Login");
     }
     if (error && "data" in error) {
-      toast.error((error as any).data?.message || "Verification failed");
+      toast.error((error as any).data?.message || "Verification failed. Check the code and try again.");
       setInvalidError(true);
     }
   }, [isSuccess, error]);
@@ -108,7 +108,7 @@ const Verification: FC<Props> = ({ setRoute }) => {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
           </svg>
         </div>
-        <h2 className="text-2xl font-bold text-surface-900 dark:text-white font-Poppins">
+        <h2 className="text-2xl font-bold text-navy dark:text-white font-Poppins">
           Verify your email
         </h2>
         <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins mt-1">
@@ -124,7 +124,7 @@ const Verification: FC<Props> = ({ setRoute }) => {
             className={`w-14 h-14 text-center text-xl font-bold font-Poppins bg-surface-50 dark:bg-surface-800/50 border-2 rounded-xl outline-none transition-all ${
               invalidError
                 ? "animate-pulse border-red-500 text-red-500"
-                : "border-surface-200 dark:border-surface-700 text-surface-900 dark:text-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
+                : "border-surface-200 dark:border-surface-700 text-navy dark:text-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
             }`}
             maxLength={1}
             value={verifyNumber[key as keyof VerifyNumber]}
@@ -147,7 +147,7 @@ const Verification: FC<Props> = ({ setRoute }) => {
           className="font-semibold text-brand-600 hover:text-brand-700 disabled:cursor-not-allowed disabled:text-surface-400"
         >
           {isResending
-            ? "Sending..."
+            ? "Sending…"
             : cooldown > 0
               ? `Resend in ${cooldown}s`
               : "Resend code"}

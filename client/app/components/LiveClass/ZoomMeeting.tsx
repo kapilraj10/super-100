@@ -28,18 +28,18 @@ const describeJoinError = (error: any): string => {
     case 3001:
       return "This meeting no longer exists.";
     case 3004:
-      return "The meeting passcode is wrong. Ask the admin to recreate the class.";
+      return "The meeting passcode is incorrect. Please contact your instructor.";
     case 3712:
     case 3713:
-      return "Your join link expired. Please go back and join again.";
+      return "Your join link has expired. Go back and join again.";
     case 3000:
     case 200:
-      return "Could not reach Zoom. Check your connection and try again.";
+      return "Couldn't reach Zoom. Check your connection and try again.";
     default:
       return (
         error?.reason ||
         error?.message ||
-        "Could not join the meeting. Please try again."
+        "Couldn't join the meeting. Please try again."
       );
   }
 };

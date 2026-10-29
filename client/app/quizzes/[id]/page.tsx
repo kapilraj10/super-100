@@ -30,7 +30,7 @@ const QuizDetailsPage: FC<Props> = ({ params }) => {
       await startAttempt(params.id).unwrap();
       router.push(`/quizzes/${params.id}/take`);
     } catch (err: any) {
-      toast.error(err?.data?.message || "Could not start the quiz.");
+      toast.error(err?.data?.message || "Couldn't start the quiz. Please try again.");
     }
   };
 
@@ -38,8 +38,8 @@ const QuizDetailsPage: FC<Props> = ({ params }) => {
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Protected>
         <Heading
-          title={`${quiz?.title ?? "Quiz"} - Super100`}
-          description="Quiz details and instructions"
+          title={quiz?.title ?? "Quiz"}
+          description="Quiz details, rules and instructions."
           keywords="Quiz,Practice"
         />
         <Header open={open} setOpen={setOpen} activeItem={5} setRoute={setRoute} route={route} />
@@ -73,7 +73,7 @@ const QuizDetailsPage: FC<Props> = ({ params }) => {
                     </Badge>
                   )}
                 </div>
-                <h1 className="text-3xl font-bold font-Poppins text-surface-900 dark:text-white mb-3">
+                <h1 className="text-3xl font-bold font-Poppins text-navy dark:text-white mb-3">
                   {quiz.title}
                 </h1>
                 <p className="text-surface-500 dark:text-surface-400 font-Poppins mb-8">
@@ -103,7 +103,7 @@ const QuizDetailsPage: FC<Props> = ({ params }) => {
                 </div>
 
                 <div className="mb-8">
-                  <h2 className="text-lg font-semibold text-surface-900 dark:text-white font-Poppins mb-3">
+                  <h2 className="text-lg font-semibold text-navy dark:text-white font-Poppins mb-3">
                     Instructions
                   </h2>
                   <ul className="space-y-2 font-Poppins text-sm text-surface-600 dark:text-surface-400">
@@ -128,7 +128,7 @@ const QuizDetailsPage: FC<Props> = ({ params }) => {
                   className="inline-flex items-center justify-center gap-2 w-full sm:w-auto h-12 px-8 bg-brand-600 text-white text-sm font-semibold font-Poppins rounded-xl hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <FiPlay size={16} />
-                  {starting ? "Starting..." : "Start Quiz"}
+                  {starting ? "Starting…" : "Start Quiz"}
                 </button>
               </div>
             </div>

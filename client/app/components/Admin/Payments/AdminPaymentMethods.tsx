@@ -56,16 +56,16 @@ const AdminPaymentMethods: FC = () => {
   const handleFile = (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("image/"))
-      return toast.error("QR must be an image");
+      return toast.error("The QR code must be an image.");
     if (file.size > 5 * 1024 * 1024)
-      return toast.error("Image must be under 5MB");
+      return toast.error("The image must be smaller than 5 MB.");
     const reader = new FileReader();
     reader.onloadend = () => setQrBase64(reader.result as string);
     reader.readAsDataURL(file);
   };
 
   const handleSave = async () => {
-    if (!form.name.trim()) return toast.error("Method name is required");
+    if (!form.name.trim()) return toast.error("Enter a method name.");
     try {
       if (editingId) {
         await updateMethod({
@@ -73,11 +73,11 @@ const AdminPaymentMethods: FC = () => {
           ...form,
           ...(qrBase64 ? { qrImage: qrBase64 } : {}),
         }).unwrap();
-        toast.success("Payment method updated");
+        toast.success("Payment method updated.");
       } else {
-        if (!qrBase64) return toast.error("QR image is required");
+        if (!qrBase64) return toast.error("Upload a QR code image.");
         await createMethod({ ...form, qrImage: qrBase64 }).unwrap();
-        toast.success("Payment method created");
+        toast.success("Payment method created.");
       }
       setFormOpen(false);
       refetch();
@@ -100,7 +100,7 @@ const AdminPaymentMethods: FC = () => {
     if (!window.confirm(`Delete "${m.name}"? This cannot be undone.`)) return;
     try {
       await deleteMethod(m._id).unwrap();
-      toast.success("Deleted");
+      toast.success("Payment method deleted.");
       refetch();
     } catch (error: any) {
       toast.error(error?.data?.message || "Could not delete");
@@ -113,20 +113,20 @@ const AdminPaymentMethods: FC = () => {
     <div className="w-[90%] m-auto mt-8">
       <div className="flex items-center justify-between">
         <h1 className="text-[25px] font-Poppins font-[500] text-black dark:text-white">
-          Payment QR Methods
+          Payment methods
         </h1>
         <button
           onClick={openCreate}
-          className="bg-[#2190ff] hover:bg-[#147dd8] text-white px-4 py-2 rounded-lg text-[14px] font-semibold"
+          className="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg text-[14px] font-semibold"
         >
           + New Method
         </button>
       </div>
 
       {isLoading ? (
-        <p className="text-slate-500 mt-6">Loading...</p>
+        <p className="text-surface-500 mt-6">Loading…</p>
       ) : methods.length === 0 ? (
-        <p className="text-slate-500 dark:text-slate-400 mt-6">
+        <p className="text-surface-500 dark:text-surface-400 mt-6">
           No payment methods yet. Create one so students can pay via QR.
         </p>
       ) : (
@@ -134,7 +134,7 @@ const AdminPaymentMethods: FC = () => {
           {methods.map((m: any) => (
             <div
               key={m._id}
-              className="border border-slate-200 dark:border-slate-700 rounded-xl p-4 bg-white dark:bg-slate-900"
+              className="border border-surface-200 dark:border-surface-700 rounded-xl p-4 bg-white dark:bg-surface-900"
             >
               <div className="flex items-start gap-4">
                 {m.qrImage?.url && (
@@ -154,19 +154,19 @@ const AdminPaymentMethods: FC = () => {
                       className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                         m.isActive
                           ? "bg-green-100 text-green-700"
-                          : "bg-slate-200 text-slate-600"
+                          : "bg-surface-200 text-surface-600"
                       }`}
                     >
                       {m.isActive ? "Active" : "Hidden"}
                     </span>
                   </div>
                   {m.accountName && (
-                    <p className="text-[13px] text-slate-500 truncate">
+                    <p className="text-[13px] text-surface-500 truncate">
                       {m.accountName}
                     </p>
                   )}
                   {m.accountNumber && (
-                    <p className="text-[13px] text-slate-500 truncate">
+                    <p className="text-[13px] text-surface-500 truncate">
                       {m.accountNumber}
                     </p>
                   )}
@@ -175,7 +175,7 @@ const AdminPaymentMethods: FC = () => {
               <div className="flex flex-wrap gap-2 mt-3">
                 <button
                   onClick={() => openEdit(m)}
-                  className="text-[13px] px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-black dark:text-white"
+                  className="text-[13px] px-3 py-1.5 rounded-lg border border-surface-300 dark:border-surface-600 text-black dark:text-white"
                 >
                   Edit
                 </button>
@@ -203,7 +203,7 @@ const AdminPaymentMethods: FC = () => {
 
       {formOpen && (
         <div className="fixed inset-0 z-[999] bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
+          <div className="bg-white dark:bg-surface-900 rounded-xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
             <h2 className="text-[18px] font-semibold text-black dark:text-white pb-4">
               {editingId ? "Edit" : "New"} Payment Method
             </h2>
@@ -215,7 +215,7 @@ const AdminPaymentMethods: FC = () => {
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="e.g. eSewa / Khalti / FonePay"
-              className="w-full mb-3 border rounded-lg px-3 py-2 text-[14px] bg-transparent text-black dark:text-white border-slate-300 dark:border-slate-600"
+              className="w-full mb-3 border rounded-lg px-3 py-2 text-[14px] bg-transparent text-black dark:text-white border-surface-300 dark:border-surface-600"
             />
 
             <label className="block text-[13px] font-medium text-black dark:text-white pb-1">
@@ -226,8 +226,8 @@ const AdminPaymentMethods: FC = () => {
               onChange={(e) =>
                 setForm({ ...form, accountName: e.target.value })
               }
-              placeholder="e.g. Super100 Pvt. Ltd."
-              className="w-full mb-3 border rounded-lg px-3 py-2 text-[14px] bg-transparent text-black dark:text-white border-slate-300 dark:border-slate-600"
+              placeholder="e.g. Super 100 Pvt. Ltd."
+              className="w-full mb-3 border rounded-lg px-3 py-2 text-[14px] bg-transparent text-black dark:text-white border-surface-300 dark:border-surface-600"
             />
 
             <label className="block text-[13px] font-medium text-black dark:text-white pb-1">
@@ -239,7 +239,7 @@ const AdminPaymentMethods: FC = () => {
                 setForm({ ...form, accountNumber: e.target.value })
               }
               placeholder="e.g. 9800000000"
-              className="w-full mb-3 border rounded-lg px-3 py-2 text-[14px] bg-transparent text-black dark:text-white border-slate-300 dark:border-slate-600"
+              className="w-full mb-3 border rounded-lg px-3 py-2 text-[14px] bg-transparent text-black dark:text-white border-surface-300 dark:border-surface-600"
             />
 
             <label className="block text-[13px] font-medium text-black dark:text-white pb-1">
@@ -252,7 +252,7 @@ const AdminPaymentMethods: FC = () => {
               }
               rows={2}
               placeholder="Scan with your app and pay the exact amount"
-              className="w-full mb-3 border rounded-lg px-3 py-2 text-[14px] bg-transparent text-black dark:text-white border-slate-300 dark:border-slate-600"
+              className="w-full mb-3 border rounded-lg px-3 py-2 text-[14px] bg-transparent text-black dark:text-white border-surface-300 dark:border-surface-600"
             />
 
             <label className="block text-[13px] font-medium text-black dark:text-white pb-1">
@@ -263,20 +263,20 @@ const AdminPaymentMethods: FC = () => {
               type="file"
               accept="image/*"
               onChange={(e) => handleFile(e.target.files?.[0])}
-              className="block w-full text-[14px] file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-[#2190ff] file:text-white file:cursor-pointer cursor-pointer mb-2"
+              className="block w-full text-[14px] file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-brand-600 file:text-white file:cursor-pointer cursor-pointer mb-2"
             />
 
             <div className="flex gap-2 mt-4">
               <button
                 disabled={creating}
                 onClick={handleSave}
-                className="flex-1 bg-[#2190ff] hover:bg-[#147dd8] disabled:opacity-60 text-white py-2.5 rounded-lg font-semibold text-[14px]"
+                className="flex-1 bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white py-2.5 rounded-lg font-semibold text-[14px]"
               >
-                {creating ? "Saving..." : "Save"}
+                {creating ? "Saving…" : "Save"}
               </button>
               <button
                 onClick={() => setFormOpen(false)}
-                className="flex-1 border border-slate-300 dark:border-slate-600 text-black dark:text-white py-2.5 rounded-lg font-semibold text-[14px]"
+                className="flex-1 border border-surface-300 dark:border-surface-600 text-black dark:text-white py-2.5 rounded-lg font-semibold text-[14px]"
               >
                 Cancel
               </button>

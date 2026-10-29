@@ -41,7 +41,7 @@ const ResultPage: FC<Props> = ({ params }) => {
     return (
       <div className="min-h-screen bg-white dark:bg-surface-900">
         <Protected>
-          <Heading title="Result - Super100" description="Quiz result" keywords="Result" />
+          <Heading title="Quiz result" description="Your quiz result and answer review." keywords="Result" />
           <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
           <div className="container-narrow py-10 space-y-6">
             <Skeleton className="h-80 w-full rounded-2xl" />
@@ -56,7 +56,7 @@ const ResultPage: FC<Props> = ({ params }) => {
     return (
       <div className="min-h-screen bg-white dark:bg-surface-900">
         <Protected>
-          <Heading title="Result - Super100" description="Quiz result" keywords="Result" />
+          <Heading title="Quiz result" description="Your quiz result and answer review." keywords="Result" />
           <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
           <div className="container-narrow py-24 text-center font-Poppins text-surface-500">
             This attempt has not been completed yet.
@@ -82,8 +82,8 @@ const ResultPage: FC<Props> = ({ params }) => {
     <div className="min-h-screen bg-white dark:bg-surface-900">
       <Protected>
         <Heading
-          title={`Result - ${attempt.quiz?.title ?? "Quiz"} | Super100`}
-          description="Your quiz result"
+          title={`Result: ${attempt.quiz?.title ?? "Quiz"}`}
+          description="Your quiz result and answer review."
           keywords="Result"
         />
         <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
@@ -116,7 +116,7 @@ const ResultPage: FC<Props> = ({ params }) => {
               <FiAward size={14} />
               {attempt.quiz?.title}
             </div>
-            <h1 className="text-2xl font-bold text-surface-900 dark:text-white font-Poppins mb-2">
+            <h1 className="text-2xl font-bold text-navy dark:text-white font-Poppins mb-2">
               {passed ? "Well done! Keep it up." : "Keep practicing to improve."}
             </h1>
             <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins">
@@ -131,13 +131,13 @@ const ResultPage: FC<Props> = ({ params }) => {
                 { icon: <FiAward size={16} />, label: "Score", value: `${attempt.score}/${attempt.totalMarks}`, color: "text-brand-600 bg-brand-50 dark:bg-brand-950/50" },
                 { icon: <FiCheckCircle size={16} />, label: "Correct", value: attempt.correctCount, color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50" },
                 { icon: <FiXCircle size={16} />, label: "Wrong", value: attempt.wrongCount, color: "text-red-600 bg-red-50 dark:bg-red-950/50" },
-                { icon: <FiClock size={16} />, label: "Time", value: `${minutes}m ${seconds}s`, color: "text-purple-600 bg-purple-50 dark:bg-purple-950/50" },
+                { icon: <FiClock size={16} />, label: "Time", value: `${minutes}m ${seconds}s`, color: "text-accent-600 bg-accent-50 dark:bg-accent-950/50" },
               ].map((item, i) => (
                 <div key={i} className="rounded-xl bg-surface-50 dark:bg-surface-800/50 p-4">
                   <div className={`inline-flex items-center justify-center w-8 h-8 rounded-lg ${item.color} mb-2`}>
                     {item.icon}
                   </div>
-                  <div className="font-Poppins font-bold text-surface-900 dark:text-white text-lg">
+                  <div className="font-Poppins font-bold text-navy dark:text-white text-lg">
                     {item.value}
                   </div>
                   <div className="text-[11px] font-Poppins text-surface-500 dark:text-surface-400">
@@ -169,16 +169,16 @@ const ResultPage: FC<Props> = ({ params }) => {
               className="inline-flex items-center justify-center gap-2 h-11 px-6 border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 text-sm font-semibold font-Poppins rounded-xl hover:bg-surface-50 dark:hover:bg-surface-800 transition-all"
             >
               <FiTrendingUp size={16} />
-              View Dashboard
+              Go to Dashboard
             </Link>
           </div>
 
           {/* Review section */}
           {showReview && questions.length > 0 && (
             <div className="space-y-4 pb-8">
-              <h2 className="text-lg font-bold text-surface-900 dark:text-white font-Poppins flex items-center gap-2">
+              <h2 className="text-lg font-bold text-navy dark:text-white font-Poppins flex items-center gap-2">
                 <FiTrendingUp size={18} className="text-brand-600" />
-                Answer Review
+                Answer review
               </h2>
               {questions.map((q, qi) => {
                 const selected = answersByIndex[qi];
@@ -200,7 +200,7 @@ const ResultPage: FC<Props> = ({ params }) => {
                       >
                         {qi + 1}
                       </span>
-                      <p className="font-Poppins font-medium text-surface-900 dark:text-white whitespace-pre-wrap">
+                      <p className="font-Poppins font-medium text-navy dark:text-white whitespace-pre-wrap">
                         {q.questionText}
                       </p>
                     </div>
