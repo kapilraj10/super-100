@@ -99,12 +99,6 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
     const picker = ImagePicker;
     if (!picker) return;
     try {
-      const permission =
-        await picker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        setError("Photo library permission is needed to attach your proof.");
-        return;
-      }
       const result = await picker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         quality: 0.7,

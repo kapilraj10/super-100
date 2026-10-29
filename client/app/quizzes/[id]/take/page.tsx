@@ -20,7 +20,9 @@ const QuizTakePage: FC = () => {
   const params: any = useParams();
   const quizId = params?.id as string;
 
-  const { data, isLoading } = useGetQuizQuery(quizId);
+  const { data, isLoading } = useGetQuizQuery(quizId, {
+    skip: !quizId,
+  });
   const [startAttempt] = useStartAttemptMutation();
   const [submitAttempt, { isLoading: submitting }] = useSubmitAttemptMutation();
 

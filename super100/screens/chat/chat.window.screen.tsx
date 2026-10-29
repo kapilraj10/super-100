@@ -134,11 +134,6 @@ export default function ChatWindowScreen() {
     const picker = ImagePicker;
     if (!picker || !conversationId) return;
     try {
-      const permission = await picker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        setError("Photo library permission is needed to send a photo.");
-        return;
-      }
       const result = await picker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         // keeps phone photos to a few hundred KB so the upload is quick
