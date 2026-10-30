@@ -1549,6 +1549,13 @@ interface ConversationEnvelope extends ApiEnvelope {
 
 interface MessagesEnvelope extends ApiEnvelope {
   messages?: ChatMessage[];
+  participants?: ChatParticipant[];
+}
+
+// the mentor students chat with (name + photo for the chat card)
+export async function fetchChatMentor(): Promise<ChatParticipant | null> {
+  const data = await request("/chat-mentor", { method: "GET", auth: true });
+  return (data as ApiEnvelope & { mentor?: ChatParticipant | null }).mentor ?? null;
 }
 
 interface SentMessageEnvelope {
@@ -1578,11 +1585,22 @@ export async function startConversation(payload: {
 export async function fetchConversationMessages(
   conversationId: string
 ): Promise<ChatMessage[]> {
+  return (await fetchConversationThread(conversationId)).messages;
+}
+
+// messages plus the conversation's participants (to show who you're chatting with)
+export async function fetchConversationThread(
+  conversationId: string
+): Promise<{ messages: ChatMessage[]; participants: ChatParticipant[] }> {
   const data = await request(`/conversation/${conversationId}/messages`, {
     method: "GET",
     auth: true,
   });
-  return (data as MessagesEnvelope).messages ?? [];
+  const envelope = data as MessagesEnvelope;
+  return {
+    messages: envelope.messages ?? [],
+    participants: envelope.participants ?? [],
+  };
 }
 
 export async function sendChatMessage(payload: {

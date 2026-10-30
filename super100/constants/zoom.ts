@@ -8,8 +8,9 @@ export type ZoomMobileMode = "native" | "webview";
 
 const configuredMode = process.env.EXPO_PUBLIC_ZOOM_MOBILE_MODE;
 
+// defaults to the WebView: the native SDK is no longer bundled (app size)
 export const ZOOM_MOBILE_MODE: ZoomMobileMode =
-  configuredMode === "webview" ? "webview" : "native";
+  configuredMode === "native" ? "native" : "webview";
 
 // the web app that serves /mobile-meeting/[id] for the WebView fallback
 export const WEB_APP_URL = (

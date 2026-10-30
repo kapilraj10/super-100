@@ -2,6 +2,14 @@ import { apiSlice } from "../api/apiSlice";
 
 export const chatApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
+    // the mentor students chat with (name + photo)
+    getChatMentor: builder.query<any, void>({
+      query: () => ({
+        url: "chat-mentor",
+        method: "GET",
+        credentials: "include" as const,
+      }),
+    }),
     getConversations: builder.query({
       query: () => ({
         url: "conversations",
@@ -53,6 +61,7 @@ export const chatApi = apiSlice.injectEndpoints({
 });
 
 export const {
+  useGetChatMentorQuery,
   useGetConversationsQuery,
   useGetOrCreateConversationMutation,
   useGetConversationMessagesQuery,

@@ -1,5 +1,6 @@
 "use client";
 import React, { FC, useState } from "react";
+import Link from "next/link";
 import Heading from "../utils/Heading";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -53,6 +54,12 @@ const LeaderboardPage: FC<Props> = () => {
           <p className="mt-3 text-surface-500 dark:text-surface-400 font-Poppins">
             Points are the sum of your best score in each quiz.
           </p>
+          <Link
+            href="/cee-rankers"
+            className="inline-flex items-center gap-1.5 mt-3 text-sm font-Poppins font-medium text-brand-600 hover:underline"
+          >
+            <FiAward size={14} /> See our CEE rankers
+          </Link>
         </div>
 
         {/* Category filters */}

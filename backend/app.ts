@@ -12,6 +12,7 @@ import notificationRouter from "./routes/notification.route";
 import myNotificationRouter from "./routes/notificationUser.route";
 import analyticsRouter from "./routes/analytics.route";
 import layoutRouter from "./routes/layout.route";
+import popupRouter from "./routes/popup.route";
 import meetingRouter from "./routes/meeting.route";
 import paymentRouter from "./routes/payment.route";
 import quizRouter from "./routes/quiz.route";
@@ -105,6 +106,7 @@ app.use(
   myNotificationRouter,
   analyticsRouter,
   layoutRouter,
+  popupRouter,
   meetingRouter,
   paymentRouter,
   chatRouter,

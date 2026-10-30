@@ -4,10 +4,7 @@ import SafeImage from "../../utils/SafeImage";
 import { toast } from "react-hot-toast";
 import socketIO from "socket.io-client";
 import { format } from "timeago.js";
-import {
-  FcConferenceCall,
-  FcPlanner,
-} from "react-icons/fc";
+import { FcPlanner } from "react-icons/fc";
 import {
   FiSend,
   FiImage,
@@ -16,6 +13,7 @@ import {
   FiLoader,
 } from "react-icons/fi";
 import {
+  useGetChatMentorQuery,
   useGetConversationsQuery,
   useGetOrCreateConversationMutation,
   useGetConversationMessagesQuery,
@@ -50,6 +48,8 @@ const Messages: FC<Props> = ({ user }) => {
   ] = useGetOrCreateConversationMutation();
 
   const [sendMessage, { isLoading: sending }] = useSendMessageMutation();
+  const { data: mentorData } = useGetChatMentorQuery(undefined, { skip: isAdmin });
+  const mentor = mentorData?.mentor;
 
   const {
     data: messagesData,
@@ -184,14 +184,32 @@ const Messages: FC<Props> = ({ user }) => {
                 Messages
               </div>
               {!isAdmin && (
+                <>
                 <button
                   onClick={chatWithMentor}
                   disabled={creatingConversation}
-                  className="mt-3 w-full flex items-center justify-center gap-2 h-9 text-xs font-semibold font-Poppins rounded-xl bg-brand-600 text-white hover:bg-brand-700 transition-all active:scale-[0.98] disabled:opacity-60"
+                  className="mt-3 w-full flex items-center gap-3 p-2.5 text-left rounded-xl border border-surface-200 dark:border-surface-700 hover:border-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/30 transition-all active:scale-[0.98] disabled:opacity-60"
                 >
-                  <FcConferenceCall size={15} />
-                  {creatingConversation ? "Opening…" : "Message a Mentor"}
+                  <SafeImage
+                    src={mentor?.avatar}
+                    alt=""
+                    width={40}
+                    height={40}
+                    className="w-10 h-10 rounded-full object-cover shrink-0"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-semibold font-Poppins text-navy dark:text-white truncate">
+                      {mentor?.name || "Mentor"}
+                    </span>
+                    <span className="block text-[11px] font-Poppins text-brand-600 dark:text-brand-400">
+                      {creatingConversation ? "Opening…" : "Message your mentor"}
+                    </span>
+                  </span>
                 </button>
+                <p className="mt-2 text-[10.5px] leading-snug text-surface-400 font-Poppins">
+                  Private — only you and your mentor can see this chat.
+                </p>
+                </>
               )}
             </div>
 

@@ -7,6 +7,9 @@ import ChangePassword from "./ChangePassword";
 import CourseCard from "../Course/CourseCard";
 import MyAnalytics from "./MyAnalytics";
 import Messages from "./Messages";
+import MyRoutine from "./MyRoutine";
+import StudyTracker from "./StudyTracker";
+import MockTests from "./MockTests";
 import { useGetUsersAllCoursesQuery } from "@/redux/features/courses/coursesApi";
 import EmptyState from "../ui/EmptyState";
 import DashboardSection from "./DashboardSection";
@@ -119,6 +122,10 @@ const Profile: FC<Props> = ({ user }) => {
         {active === 4 && <MyAnalytics user={user} />}
 
         {active === 5 && <Messages user={user} />}
+
+        {active === 7 && <MyRoutine />}
+        {active === 8 && <StudyTracker />}
+        {active === 9 && <MockTests />}
       </div>
     </div>
   );

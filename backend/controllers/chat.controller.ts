@@ -17,6 +17,27 @@ async function uploadChatImage(image: string): Promise<{
   return { public_id: myCloud.public_id, url: myCloud.secure_url };
 }
 
+const PUBLIC_USER_FIELDS = "name avatar role";
+// admins see student emails; students only see name/photo
+const populateFields = (req: Request) =>
+  (req.user as any)?.role === "admin" ? "name email avatar role" : PUBLIC_USER_FIELDS;
+
+// the mentor students chat with: the first admin account (stable order)
+const findMentor = () =>
+  userModel.findOne({ role: "admin" }).sort({ createdAt: 1 }).select(PUBLIC_USER_FIELDS).lean();
+
+// mentor's public profile for the "Chat with mentor" card
+export const getChatMentor = CatchAsyncError(
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const mentor = await findMentor();
+      res.status(200).json({ success: true, mentor: mentor ?? null });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
 function isValidObjectId(id: any): boolean {
   return id && String(id).match(/^[0-9a-fA-F]{24}$/) !== null;
 }
@@ -33,14 +54,23 @@ export const getOrCreateConversation = CatchAsyncError(
         mentor?: boolean;
       };
 
+      const isAdmin = (req.user as any)?.role === "admin";
       let otherUserId: string | null = null;
       if (mentor) {
-        const mentorUser = await userModel.findOne({ role: "admin" }).lean();
+        const mentorUser = await findMentor();
         if (!mentorUser) {
           return next(new ErrorHandler("Mentor is not available yet", 404));
         }
         otherUserId = String(mentorUser._id);
       } else if (recipientId && isValidObjectId(recipientId)) {
+        // students may only message mentors (admins); chats stay private
+        // between the student and the mentor team
+        if (!isAdmin) {
+          const recipient = await userModel.findById(recipientId).select("role").lean();
+          if (recipient?.role !== "admin") {
+            return next(new ErrorHandler("You can only message your mentor", 403));
+          }
+        }
         otherUserId = recipientId;
       } else {
         return next(new ErrorHandler("Please provide a recipient", 400));
@@ -53,7 +83,7 @@ export const getOrCreateConversation = CatchAsyncError(
       // find existing conversation (order of participants does not matter)
       let conversation = await ConversationModel.findOne({
         participants: { $all: [userId, otherUserId] },
-      }).populate({ path: "participants", model: "User", select: "name email avatar role" });
+      }).populate({ path: "participants", model: "User", select: populateFields(req) });
 
       if (!conversation) {
         conversation = await ConversationModel.create({
@@ -62,7 +92,7 @@ export const getOrCreateConversation = CatchAsyncError(
         });
         conversation = await (
           conversation as any
-        ).populate({ path: "participants", model: "User", select: "name email avatar role" });
+        ).populate({ path: "participants", model: "User", select: populateFields(req) });
       }
 
       res.status(200).json({ success: true, conversation });
@@ -82,13 +112,13 @@ export const getConversations = CatchAsyncError(
       let conversations;
       if (user?.role === "admin") {
         conversations = await ConversationModel.find({})
-          .populate({ path: "participants", model: "User", select: "name email avatar role" })
+          .populate({ path: "participants", model: "User", select: populateFields(req) })
           .sort({ updatedAt: -1 });
       } else {
         conversations = await ConversationModel.find({
           participants: { $in: [userId] },
         })
-          .populate({ path: "participants", model: "User", select: "name email avatar role" })
+          .populate({ path: "participants", model: "User", select: populateFields(req) })
           .sort({ updatedAt: -1 });
       }
 
@@ -110,13 +140,17 @@ export const getConversationMessages = CatchAsyncError(
         return next(new ErrorHandler("Invalid conversation id", 400));
       }
 
-      const conversation = await ConversationModel.findById(conversationId);
+      const conversation = await ConversationModel.findById(conversationId).populate({
+        path: "participants",
+        model: "User",
+        select: populateFields(req),
+      });
       if (!conversation) {
         return next(new ErrorHandler("Conversation not found", 404));
       }
 
       const isParticipant = conversation.participants.some(
-        (p: any) => String(p) === userId
+        (p: any) => String(p?._id ?? p) === userId
       );
       if (!isParticipant && user?.role !== "admin") {
         return next(
@@ -125,7 +159,7 @@ export const getConversationMessages = CatchAsyncError(
       }
 
       const messages = await MessageModel.find({ conversationId })
-        .populate({ path: "sender", model: "User", select: "name email avatar role" })
+        .populate({ path: "sender", model: "User", select: populateFields(req) })
         .sort({ createdAt: 1 });
 
       // mark incoming messages as read
@@ -138,7 +172,11 @@ export const getConversationMessages = CatchAsyncError(
         { $set: { read: true } }
       );
 
-      res.status(200).json({ success: true, messages });
+      res.status(200).json({
+        success: true,
+        messages,
+        participants: conversation.participants,
+      });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
     }
@@ -206,7 +244,7 @@ export const sendMessage = CatchAsyncError(
 
       const populatedMessage = await (
         newMessage as any
-      ).populate({ path: "sender", model: "User", select: "name email avatar role" });
+      ).populate({ path: "sender", model: "User", select: populateFields(req) });
 
       // realtime to both participants, plus every admin (any admin can
       // answer from the dashboard)
