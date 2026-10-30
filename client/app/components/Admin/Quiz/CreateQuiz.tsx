@@ -7,38 +7,19 @@ import {
   useGetAdminQuizzesQuery,
 } from "@/redux/features/quiz/quizzesApi";
 import { useRouter } from "next/navigation";
-
-interface Question {
-  questionText: string;
-  optionA: string;
-  optionB: string;
-  optionC: string;
-  optionD: string;
-  correctAnswer: string;
-  explanation: string;
-  marks: number;
-  timePerQuestion: number;
-}
-
-const emptyQuestion = (): Question => ({
-  questionText: "",
-  optionA: "",
-  optionB: "",
-  optionC: "",
-  optionD: "",
-  correctAnswer: "A",
-  explanation: "",
-  marks: 1,
-  timePerQuestion: 30,
-});
-
-const ANSWER_INDEX: Record<string, number> = { A: 0, B: 1, C: 2, D: 3 };
-const OPTION_KEYS = ["optionA", "optionB", "optionC", "optionD"] as const;
+import { useQuizCategories } from "./quizCategories";
+import QuestionsEditor, {
+  FormQuestion,
+  emptyQuestion,
+  toPayloadQuestions,
+  validateQuestions,
+} from "./QuestionsEditor";
 
 type Props = {};
 
 const CreateQuiz: FC<Props> = () => {
   const router = useRouter();
+  const categories = useQuizCategories();
   const [createQuiz, { isLoading, isSuccess, error }] =
     useCreateQuizMutation();
   const { refetch: refetchAdmin } = useGetAdminQuizzesQuery(undefined, {
@@ -57,7 +38,7 @@ const CreateQuiz: FC<Props> = () => {
     negativeMarking: false,
     isActive: true,
   });
-  const [questions, setQuestions] = useState<Question[]>([emptyQuestion()]);
+  const [questions, setQuestions] = useState<FormQuestion[]>([emptyQuestion()]);
 
   const handleMetaChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -72,43 +53,12 @@ const CreateQuiz: FC<Props> = () => {
     }));
   };
 
-  const handleQuestionChange = (
-    index: number,
-    field: keyof Question,
-    value: string | number
-  ) => {
-    setQuestions((prev) =>
-      prev.map((q, i) => (i === index ? { ...q, [field]: value } : q))
-    );
-  };
-
-  const addQuestion = () => {
-    setQuestions((prev) => [...prev, emptyQuestion()]);
-  };
-
-  const removeQuestion = (index: number) => {
-    setQuestions((prev) =>
-      prev.length > 1 ? prev.filter((_, i) => i !== index) : prev
-    );
-  };
-
   const validate = (): string | null => {
     if (!quizMeta.title.trim()) return "Quiz title is required";
     if (!quizMeta.description.trim()) return "Description is required";
-    if (!quizMeta.category.trim()) return "Category is required";
-
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      if (!q.questionText.trim())
-        return `Question ${i + 1}: question text is required`;
-      if (!q.optionA.trim() || !q.optionB.trim())
-        return `Question ${i + 1}: at least Option A and Option B are required`;
-      const present = OPTION_KEYS.filter((k) => q[k].trim());
-      const correctIdx = ANSWER_INDEX[q.correctAnswer];
-      if (correctIdx >= present.length)
-        return `Question ${i + 1}: correct answer "${q.correctAnswer}" needs its option filled in`;
-    }
-    return null;
+    if (!categories.includes(quizMeta.category))
+      return "Please select a category";
+    return validateQuestions(questions);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -122,19 +72,7 @@ const CreateQuiz: FC<Props> = () => {
     const payload = {
       ...quizMeta,
       durationMinutes: Number(quizMeta.durationMinutes),
-      questions: questions.map((q) => {
-        const options = OPTION_KEYS.filter((k) => q[k].trim()).map(
-          (k) => q[k].trim()
-        );
-        return {
-          questionText: q.questionText.trim(),
-          options,
-          correctIndex: ANSWER_INDEX[q.correctAnswer],
-          explanation: q.explanation.trim() || undefined,
-          marks: Number(q.marks) || 1,
-          timePerQuestion: Number(q.timePerQuestion) || 30,
-        };
-      }),
+      questions: toPayloadQuestions(questions),
     };
 
     await createQuiz(payload);
@@ -184,13 +122,19 @@ const CreateQuiz: FC<Props> = () => {
           </div>
           <div>
             <label className={`${styles.label}`}>Category *</label>
-            <input
+            <select
               name="category"
               className={`${styles.input}`}
               value={quizMeta.category}
               onChange={handleMetaChange}
-              placeholder="e.g. Physics, GK, Math"
-            />
+            >
+              <option value="">Select category</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label className={`${styles.label}`}>Quiz type</label>
@@ -270,128 +214,7 @@ const CreateQuiz: FC<Props> = () => {
           </div>
         </div>
 
-        <div className="pt-6">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-[20px] font-Poppins font-semibold text-black dark:text-white">
-              Questions ({questions.length})
-            </h2>
-          </div>
-
-          {questions.map((q, index) => (
-            <div
-              key={index}
-              className="border border-surface-200 dark:border-surface-700 rounded-lg p-4 mb-4"
-            >
-              <div className="flex items-center justify-between mb-2">
-                <p className="font-semibold text-black dark:text-white">
-                  Question {index + 1}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => removeQuestion(index)}
-                  className="bg-red-500 text-white px-3 py-1 rounded text-[13px]"
-                >
-                  Remove
-                </button>
-              </div>
-              <label className={`${styles.label}`}>Question text *</label>
-              <input
-                className={`${styles.input}`}
-                value={q.questionText}
-                onChange={(e) =>
-                  handleQuestionChange(index, "questionText", e.target.value)
-                }
-                placeholder="Enter the question"
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                {(["A", "B", "C", "D"] as const).map((opt) => (
-                  <div key={opt}>
-                    <label className={`${styles.label} !text-[14px]`}>
-                      Option {opt}
-                      {opt === "A" || opt === "B" ? " *" : ""}
-                    </label>
-                    <input
-                      className={`${styles.input}`}
-                      value={q[`option${opt}`]}
-                      onChange={(e) =>
-                        handleQuestionChange(
-                          index,
-                          `option${opt}`,
-                          e.target.value
-                        )
-                      }
-                      placeholder={`Option ${opt}`}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-3">
-                <div>
-                  <label className={`${styles.label} !text-[14px]`}>
-                    Correct Answer *
-                  </label>
-                  <select
-                    className={`${styles.input}`}
-                    value={q.correctAnswer}
-                    onChange={(e) =>
-                      handleQuestionChange(index, "correctAnswer", e.target.value)
-                    }
-                  >
-                    <option value="A">A</option>
-                    <option value="B">B</option>
-                    <option value="C">C</option>
-                    <option value="D">D</option>
-                  </select>
-                </div>
-                <div>
-                  <label className={`${styles.label} !text-[14px]`}>Marks</label>
-                  <input
-                    type="number"
-                    min={1}
-                    className={`${styles.input}`}
-                    value={q.marks}
-                    onChange={(e) =>
-                      handleQuestionChange(index, "marks", Number(e.target.value))
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={`${styles.label} !text-[14px]`}>Time (sec)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    className={`${styles.input}`}
-                    value={q.timePerQuestion}
-                    onChange={(e) =>
-                      handleQuestionChange(index, "timePerQuestion", Number(e.target.value))
-                    }
-                  />
-                </div>
-                <div className="sm:col-span-1">
-                  <label className={`${styles.label} !text-[14px]`}>
-                    Explanation
-                  </label>
-                  <input
-                    className={`${styles.input}`}
-                    value={q.explanation}
-                    onChange={(e) =>
-                      handleQuestionChange(index, "explanation", e.target.value)
-                    }
-                    placeholder="Shown to students after they submit"
-                  />
-                </div>
-              </div>
-            </div>
-          ))}
-
-          <button
-            type="button"
-            onClick={addQuestion}
-            className="bg-brand-600 text-white px-4 py-2 rounded text-[14px] font-Poppins"
-          >
-            + Add Question
-          </button>
-        </div>
+        <QuestionsEditor questions={questions} setQuestions={setQuestions} />
 
         <input
           type="submit"

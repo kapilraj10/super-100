@@ -38,6 +38,8 @@ type Props = {
   refetch: any;
   slides?: any[];
   notes?: any[];
+  // flat indexes Previous/Next walk through (the chosen subject); all lessons when omitted
+  lessonIndexes?: number[];
 };
 
 const CourseContentMedia = ({
@@ -45,6 +47,7 @@ const CourseContentMedia = ({
   id,
   activeVideo,
   setActiveVideo,
+  lessonIndexes,
   user,
   refetch,
   slides = [],
@@ -238,6 +241,12 @@ const CourseContentMedia = ({
 
   const tabs = ["Overview", "Resources", "Q&A", "Reviews"];
 
+  const order: number[] = lessonIndexes ?? data.map((_: any, i: number) => i);
+  const position = order.indexOf(activeVideo);
+  const prevIndex: number | undefined = position > 0 ? order[position - 1] : undefined;
+  const nextIndex: number | undefined =
+    position !== -1 && position < order.length - 1 ? order[position + 1] : undefined;
+
   return (
     <div className="w-full">
       <div className="rounded-2xl overflow-hidden ring-1 ring-surface-100 dark:ring-surface-800 shadow-soft dark:shadow-none">
@@ -250,30 +259,22 @@ const CourseContentMedia = ({
       <div className="flex items-center justify-between gap-3 mt-5">
         <button
           className={`flex items-center gap-2 text-[13.5px] font-Poppins font-medium px-5 py-2.5 rounded-xl transition-colors ${
-            activeVideo === 0
+            prevIndex === undefined
               ? "cursor-not-allowed opacity-40 bg-surface-100 dark:bg-surface-800 text-surface-400"
               : "bg-brand-600 hover:bg-brand-700 text-white"
           }`}
-          onClick={() =>
-            setActiveVideo(activeVideo === 0 ? 0 : activeVideo - 1)
-          }
+          onClick={() => prevIndex !== undefined && setActiveVideo(prevIndex)}
         >
           <AiOutlineArrowLeft />
           Previous Lesson
         </button>
         <button
           className={`flex items-center gap-2 text-[13.5px] font-Poppins font-medium px-5 py-2.5 rounded-xl transition-colors ${
-            data.length - 1 === activeVideo
+            nextIndex === undefined
               ? "cursor-not-allowed opacity-40 bg-surface-100 dark:bg-surface-800 text-surface-400"
               : "bg-brand-600 hover:bg-brand-700 text-white"
           }`}
-          onClick={() =>
-            setActiveVideo(
-              data && data.length - 1 === activeVideo
-                ? activeVideo
-                : activeVideo + 1,
-            )
-          }
+          onClick={() => nextIndex !== undefined && setActiveVideo(nextIndex)}
         >
           Next Lesson
           <AiOutlineArrowRight />

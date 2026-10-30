@@ -2,13 +2,21 @@ import { NextFunction, Request, Response } from "express";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import QuizModel, { IQuiz } from "../models/quiz.model";
+import {
+  categoryError,
+  getAllowedCategories,
+  matchCategory,
+} from "../utils/categories";
 import mongoose from "mongoose";
 import ExcelJS from "exceljs";
+import { uploadMedia } from "../utils/media";
 
 // public shape of a question — never leaks correctIndex/explanation
 const toPublicQuestion = (q: IQuiz["questions"][number]) => ({
   questionText: q.questionText,
+  image: q.image ?? "",
   options: q.options,
+  optionImages: q.optionImages ?? [],
   marks: q.marks,
   timePerQuestion: q.timePerQuestion,
 });
@@ -50,7 +58,9 @@ interface ICreateQuizBody {
   courseId?: string;
   questions: Array<{
     questionText: string;
+    image?: string;
     options: string[];
+    optionImages?: string[];
     correctIndex: number;
     explanation?: string;
     marks?: number;
@@ -58,27 +68,58 @@ interface ICreateQuizBody {
   }>;
 }
 
+const isImageUrl = (v: unknown) =>
+  typeof v === "string" && /^https?:\/\//i.test(v.trim());
+
+// validates admin-submitted questions and normalises images in place; returns
+// an error message or null. An option (and the question itself) may be text,
+// an image, or both.
+const prepareQuestions = (questions: ICreateQuizBody["questions"]): string | null => {
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i];
+    const n = `Question ${i + 1}`;
+    if (!q || !Array.isArray(q.options)) return `${n} needs at least 2 options`;
+    q.questionText = String(q.questionText ?? "").trim();
+    q.image = isImageUrl(q.image) ? q.image!.trim() : "";
+    if (!q.questionText && !q.image) return `${n} needs text or an image`;
+
+    q.options = q.options.map((o) => String(o ?? "").trim());
+    const images = Array.isArray(q.optionImages) ? q.optionImages : [];
+    q.optionImages = q.options.map((_, j) => (isImageUrl(images[j]) ? images[j].trim() : ""));
+    if (q.options.length < 2) return `${n} needs at least 2 options`;
+    const empty = q.options.findIndex((o, j) => !o && !q.optionImages![j]);
+    if (empty !== -1) return `${n}: option ${String.fromCharCode(65 + empty)} needs text or an image`;
+
+    if (
+      typeof q.correctIndex !== "number" ||
+      q.correctIndex < 0 ||
+      q.correctIndex >= q.options.length
+    ) {
+      return `${n} has an invalid correct option index`;
+    }
+  }
+  return null;
+};
+
 export const uploadQuiz = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const data = req.body as ICreateQuizBody;
 
+      const allowed = await getAllowedCategories();
+      const category = matchCategory(data.category, allowed);
+      if (!category) {
+        return next(new ErrorHandler(categoryError(allowed), 400));
+      }
+      data.category = category;
+
       if (!data.questions || !Array.isArray(data.questions) || data.questions.length === 0) {
         return next(new ErrorHandler("A quiz must contain at least one question", 400));
       }
 
-      for (let i = 0; i < data.questions.length; i++) {
-        const q = data.questions[i];
-        if (!q.questionText || !q.options || q.options.length < 2) {
-          return next(new ErrorHandler(`Question ${i + 1} needs text and at least 2 options`, 400));
-        }
-        if (
-          typeof q.correctIndex !== "number" ||
-          q.correctIndex < 0 ||
-          q.correctIndex >= q.options.length
-        ) {
-          return next(new ErrorHandler(`Question ${i + 1} has an invalid correct option index`, 400));
-        }
+      const questionError = prepareQuestions(data.questions);
+      if (questionError) {
+        return next(new ErrorHandler(questionError, 400));
       }
 
       if (data.courseId && !mongoose.Types.ObjectId.isValid(data.courseId)) {
@@ -111,7 +152,14 @@ export const editQuiz = CatchAsyncError(
       const data = req.body as Partial<ICreateQuizBody>;
       if (data.title !== undefined) quiz.title = data.title;
       if (data.description !== undefined) quiz.description = data.description;
-      if (data.category !== undefined) quiz.category = data.category;
+      if (data.category !== undefined) {
+        const allowed = await getAllowedCategories();
+        const category = matchCategory(data.category, allowed);
+        if (!category) {
+          return next(new ErrorHandler(categoryError(allowed), 400));
+        }
+        quiz.category = category;
+      }
       if (data.type !== undefined) quiz.type = data.type;
       if (data.examType !== undefined) quiz.examType = data.examType!;
       if (data.difficulty !== undefined) quiz.difficulty = data.difficulty!;
@@ -126,18 +174,12 @@ export const editQuiz = CatchAsyncError(
             : null;
       }
       if (data.questions !== undefined && Array.isArray(data.questions)) {
-        for (let i = 0; i < data.questions.length; i++) {
-          const q = data.questions[i];
-          if (!q.questionText || !q.options || q.options.length < 2) {
-            return next(new ErrorHandler(`Question ${i + 1} needs text and at least 2 options`, 400));
-          }
-          if (
-            typeof q.correctIndex !== "number" ||
-            q.correctIndex < 0 ||
-            q.correctIndex >= q.options.length
-          ) {
-            return next(new ErrorHandler(`Question ${i + 1} has an invalid correct option index`, 400));
-          }
+        if (data.questions.length === 0) {
+          return next(new ErrorHandler("A quiz must contain at least one question", 400));
+        }
+        const questionError = prepareQuestions(data.questions);
+        if (questionError) {
+          return next(new ErrorHandler(questionError, 400));
         }
         quiz.questions = data.questions as IQuiz["questions"];
       }
@@ -267,6 +309,10 @@ export const getQuizCategories = CatchAsyncError(
 export const downloadQuizTemplate = CatchAsyncError(
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
+      const allowed = await getAllowedCategories();
+      // Excel caps an inline dropdown list at 255 chars and splits on commas
+      const categoryList = allowed.filter((c) => !c.includes(",")).join(",");
+
       const workbook = new ExcelJS.Workbook();
       workbook.creator = "Super100";
       workbook.created = new Date();
@@ -308,27 +354,38 @@ export const downloadQuizTemplate = CatchAsyncError(
 
       // Add sample row
       sheet.addRow({
-        quizTitle: "General Knowledge - Sample",
+        quizTitle: "Sample Quiz",
         description: "A sample quiz to demonstrate the template format",
-        category: "GK",
+        category: allowed[0] ?? "",
         examType: "CEE",
         difficulty: "medium",
         durationMinutes: 15,
         isPremium: false,
         negativeMarking: false,
-        questionText: "What is the capital of Nepal?",
-        optionA: "Kathmandu",
-        optionB: "Pokhara",
-        optionC: "Lalitpur",
-        optionD: "Biratnagar",
+        questionText: "What is the SI unit of force?",
+        optionA: "Newton",
+        optionB: "Joule",
+        optionC: "Watt",
+        optionD: "Pascal",
         correctAnswer: "A",
-        explanation: "Kathmandu is the capital city of Nepal.",
+        explanation: "Force is measured in newtons (N).",
         marks: 1,
         timePerQuestion: 30,
       });
 
       // Add data validation on Difficulty column (E)
       for (let row = 2; row <= 1002; row++) {
+        // Category dropdown (C) — the categories managed on the website
+        if (categoryList && categoryList.length <= 255) {
+          sheet.getCell(`C${row}`).dataValidation = {
+            type: "list",
+            allowBlank: false,
+            formulae: [`"${categoryList}"`],
+            showErrorMessage: true,
+            errorTitle: "Invalid category",
+            error: categoryError(allowed),
+          };
+        }
         sheet.getCell(`E${row}`).dataValidation = {
           type: "list",
           allowBlank: true,
@@ -372,7 +429,7 @@ export const downloadQuizTemplate = CatchAsyncError(
       const instructions = [
         { field: "Quiz Title*", required: "Yes", description: "Title of the quiz. Rows with the same title are grouped into one quiz." },
         { field: "Description*", required: "Yes", description: "Short description of the quiz." },
-        { field: "Category*", required: "Yes", description: "Quiz category (e.g. GK, Science, Math)." },
+        { field: "Category*", required: "Yes", description: `Pick from the dropdown. Allowed: ${allowed.join(", ")}. Manage the list under Customization → Categories.` },
         { field: "Exam Type", required: "No", description: "Exam type. Default: CEE." },
         { field: "Difficulty", required: "No", description: "easy, medium, or hard. Default: medium." },
         { field: "Duration (min)", required: "No", description: "Quiz duration in minutes. Default: 15." },
@@ -453,6 +510,7 @@ export const bulkImportQuiz = CatchAsyncError(
       }
 
       // Parse rows (skip header row 1)
+      const allowed = await getAllowedCategories();
       const rows: IExcelRow[] = [];
       const errors: string[] = [];
 
@@ -461,7 +519,8 @@ export const bulkImportQuiz = CatchAsyncError(
 
         const quizTitle = String(row.getCell(1).text || "").trim();
         const description = String(row.getCell(2).text || "").trim();
-        const category = String(row.getCell(3).text || "").trim();
+        const categoryRaw = String(row.getCell(3).text || "").trim();
+        const category = matchCategory(categoryRaw, allowed);
         const questionText = String(row.getCell(9).text || "").trim();
         const optionA = String(row.getCell(10).text || "").trim();
         const optionB = String(row.getCell(11).text || "").trim();
@@ -489,8 +548,12 @@ export const bulkImportQuiz = CatchAsyncError(
           errors.push(`Row ${rowNumber}: Description is required`);
           return;
         }
-        if (!category) {
+        if (!categoryRaw) {
           errors.push(`Row ${rowNumber}: Category is required`);
+          return;
+        }
+        if (!category) {
+          errors.push(`Row ${rowNumber}: "${categoryRaw}" is not allowed. ${categoryError(allowed)}`);
           return;
         }
         if (!questionText) {
@@ -629,6 +692,28 @@ export const bulkImportQuiz = CatchAsyncError(
           questionCount: q.questions.length,
         })),
       });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// upload one question/option image (admin) — returns its hosted url
+export const uploadQuizImage = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const file = req.file;
+      if (!file) {
+        return next(new ErrorHandler("Please choose an image", 400));
+      }
+      if (!file.mimetype.startsWith("image/")) {
+        return next(new ErrorHandler("Only image files are allowed", 400));
+      }
+      const media = await uploadMedia(file.buffer, {
+        folder: "quiz",
+        mimeType: file.mimetype,
+      });
+      res.status(201).json({ success: true, url: media.secure_url });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
     }

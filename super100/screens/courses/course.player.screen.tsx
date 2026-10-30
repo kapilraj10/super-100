@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import {
+  BackHandler,
   Modal,
   Pressable,
   ScrollView,
@@ -178,10 +179,24 @@ export default function CoursePlayerScreen() {
     return result;
   }, [content]);
 
+  // courses with several subjects open on a subject picker; tapping one shows
+  // only that subject's chapters and videos
+  const hasSubjectPicker =
+    subjects.length >= 2 && subjects.some((x) => x.name);
+  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
+  const visibleSubjects = useMemo(
+    () =>
+      hasSubjectPicker
+        ? subjects.filter((x) => x.name === selectedSubject)
+        : subjects,
+    [subjects, hasSubjectPicker, selectedSubject],
+  );
+  const showingPicker = hasSubjectPicker && selectedSubject === null;
+
   // flat (section, lectures) list for the bottom sheet
   const sections = useMemo(
     () =>
-      subjects.flatMap((subject) =>
+      visibleSubjects.flatMap((subject) =>
         subject.sections.map(
           (section) =>
             [
@@ -191,7 +206,7 @@ export default function CoursePlayerScreen() {
             ] as const,
         ),
       ),
-    [subjects],
+    [visibleSubjects],
   );
 
   const persistProgress = useCallback(
@@ -339,6 +354,12 @@ export default function CoursePlayerScreen() {
         const result = await fetchCourseContent(courseId!);
         if (cancelled) return;
         setContent(result.content);
+        // a deep link to a lesson (history, progress) skips the subject
+        // picker and opens that lesson's subject
+        const linked = result.content.find(
+          (l) => l._id === (params.lectureId as string),
+        );
+        if (linked) setSelectedSubject((linked.subject ?? "").trim());
         setProgress(result.progress);
         setSlides(result.slides);
         setNotes(result.notes);
@@ -360,17 +381,43 @@ export default function CoursePlayerScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [courseId]);
 
-  // auto-select first lecture once content loads
+  // auto-select the first lecture of what is on screen (whole course, or the
+  // chosen subject) once content loads / a subject is picked
   useEffect(() => {
-    if (!loading && content.length > 0 && !activeLectureId) {
-      const target =
-        content.find((l) => l._id === (params.lectureId as string)) ??
-        content.find((l) => l.videoUrl) ??
-        content[0];
-      if (target?.videoUrl) void startLecture(target);
-    }
+    if (loading || showingPicker || activeLectureId) return;
+    const lectures = visibleSubjects.flatMap((x) =>
+      x.sections.flatMap((sec) => sec.lectures),
+    );
+    if (lectures.length === 0) return;
+    const target =
+      lectures.find((l) => l._id === (params.lectureId as string)) ??
+      lectures.find((l) => l.videoUrl) ??
+      lectures[0];
+    if (target?.videoUrl) void startLecture(target);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, content]);
+  }, [loading, content, showingPicker, visibleSubjects]);
+
+  // leave the current subject: stop playback and go back to the subject list
+  const backToSubjects = useCallback(() => {
+    if (player.playing) player.pause();
+    usingWebRef.current = false;
+    setWebSource(null);
+    setPlaybackFailed(false);
+    setPlaybackErrorMsg(null);
+    setActiveLectureId(null);
+    setSheetVisible(false);
+    setSelectedSubject(null);
+  }, [player]);
+
+  // Android back button returns to the subject list before leaving the screen
+  useEffect(() => {
+    if (!hasSubjectPicker || selectedSubject === null) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      backToSubjects();
+      return true;
+    });
+    return () => sub.remove();
+  }, [hasSubjectPicker, selectedSubject, backToSubjects]);
 
   // detect load errors + apply pending seek/play once the source is ready
   useEffect(() => {
@@ -448,12 +495,15 @@ export default function CoursePlayerScreen() {
       watchedAccumulatorRef.current = 0;
       void persistProgress(lectureId, { completed: true, watchedSeconds: watched });
       // advance to the next unfinished lecture
-      const currentIndex = content.findIndex((l) => l._id === lectureId);
-      const next = content
+      const lectures = visibleSubjects.flatMap((x) =>
+        x.sections.flatMap((sec) => sec.lectures),
+      );
+      const currentIndex = lectures.findIndex((l) => l._id === lectureId);
+      const next = lectures
         .slice(currentIndex + 1)
         .find((l) => l.videoUrl);
       if (next) void startLecture(next);
-  }, [content, persistProgress, startLecture]);
+  }, [visibleSubjects, persistProgress, startLecture]);
 
   useEffect(() => {
     const timeSub = player.addListener("timeUpdate", (event) =>
@@ -537,12 +587,68 @@ export default function CoursePlayerScreen() {
         ? trackLabel(adaptiveTracks[adaptiveTracks.length - 1])
         : "Auto";
 
+  if (showingPicker) {
+    const done = new Set(progress?.completedLectureIds ?? []);
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader
+          title="Subjects"
+          subtitle={progress ? `${progress.percentage}% complete` : "Course"}
+          onBack={() => router.back()}
+        />
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.subjectGrid,
+            { paddingBottom: insets.bottom + 24 },
+          ]}
+        >
+          {subjects.map((subject) => {
+            const lectures = subject.sections.flatMap((sec) => sec.lectures);
+            const completed = lectures.filter((l) => done.has(l._id)).length;
+            const pct = lectures.length
+              ? Math.round((completed / lectures.length) * 100)
+              : 0;
+            return (
+              <Pressable
+                key={subject.name || "_"}
+                style={styles.subjectCard}
+                onPress={() => setSelectedSubject(subject.name)}
+              >
+                <View style={styles.subjectIcon}>
+                  <Ionicons name="book-outline" size={22} color={Colors.primary} />
+                </View>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={styles.subjectCardTitle} numberOfLines={2}>
+                    {subject.name || "General"}
+                  </Text>
+                  <Text style={styles.subjectCardMeta}>
+                    {subject.sections.length}{" "}
+                    {subject.sections.length === 1 ? "chapter" : "chapters"} ·{" "}
+                    {lectures.length} {lectures.length === 1 ? "video" : "videos"}
+                  </Text>
+                  <View style={styles.progressRow}>
+                    <View style={styles.track}>
+                      <View style={[styles.fill, { width: `${pct}%` }]} />
+                    </View>
+                    <Text style={styles.pct}>{pct}%</Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
       <ScreenHeader
-        title="Now Learning"
+        title={hasSubjectPicker ? selectedSubject || "General" : "Now Learning"}
         subtitle={progress ? `${progress.percentage}% complete` : "Course"}
-        onBack={() => router.back()}
+        onBack={hasSubjectPicker ? backToSubjects : () => router.back()}
         right={
           notes.length > 0 || slides.length > 0 ? (
             <Pressable
@@ -670,9 +776,9 @@ export default function CoursePlayerScreen() {
 
         {/* lecture sections */}
         <View style={styles.sectionList}>
-          {subjects.map((subject) => (
+          {visibleSubjects.map((subject) => (
           <View key={subject.name || "_"}>
-          {subject.name ? (
+          {subject.name && !hasSubjectPicker ? (
             <Text style={styles.subjectName}>{subject.name}</Text>
           ) : null}
           {subject.sections.map(({ key, unit, name: sectionName, lectures }) => (
@@ -802,7 +908,9 @@ export default function CoursePlayerScreen() {
       <Modal visible={sheetVisible} transparent animationType="slide">
         <Pressable style={styles.sheetBackdrop} onPress={() => setSheetVisible(false)}>
           <Pressable style={styles.sheet} onPress={() => undefined}>
-            <Text style={styles.sheetTitle}>All lessons</Text>
+            <Text style={styles.sheetTitle}>
+              {hasSubjectPicker ? `${selectedSubject || "General"} lessons` : "All lessons"}
+            </Text>
             <ScrollView style={{ maxHeight: 420 }}>
               {sections.map(([key, sectionName, lectures]) => (
                 <View key={key}>
@@ -1021,6 +1129,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     gap: 16,
+  },
+  subjectGrid: {
+    padding: 16,
+    gap: 12,
+  },
+  subjectCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    backgroundColor: Colors.background,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  subjectIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: Colors.chipBackground,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  subjectCardTitle: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 16.5,
+    color: Colors.textPrimary,
+  },
+  subjectCardMeta: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 12.5,
+    color: Colors.textMuted,
   },
   sectionBlock: {
     backgroundColor: Colors.background,

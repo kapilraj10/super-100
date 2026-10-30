@@ -208,6 +208,14 @@ const QuizTakePage: FC = () => {
               <h2 className="font-Poppins font-semibold text-navy dark:text-white text-lg sm:text-xl leading-relaxed mb-8 whitespace-pre-wrap">
                 {question?.questionText}
               </h2>
+              {question?.image && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={question.image}
+                  alt=""
+                  className="max-h-[320px] max-w-full rounded-xl border border-surface-100 dark:border-surface-800 bg-white -mt-4 mb-8"
+                />
+              )}
 
               <div className="space-y-3">
                 {(question?.options ?? []).map((opt: string, i: number) => {
@@ -232,6 +240,14 @@ const QuizTakePage: FC = () => {
                         {LETTERS[i]}
                       </span>
                       {opt}
+                      {question?.optionImages?.[i] && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={question.optionImages[i]}
+                          alt={`Option ${LETTERS[i]}`}
+                          className="block mt-2 ml-10 max-h-[160px] max-w-[calc(100%-2.5rem)] rounded-lg bg-white"
+                        />
+                      )}
                     </button>
                   );
                 })}

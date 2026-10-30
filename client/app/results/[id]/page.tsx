@@ -204,6 +204,14 @@ const ResultPage: FC<Props> = ({ params }) => {
                         {q.questionText}
                       </p>
                     </div>
+                    {q.image && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={q.image}
+                        alt=""
+                        className="ml-10 mb-3 max-h-[240px] max-w-[calc(100%-2.5rem)] rounded-xl border border-surface-100 dark:border-surface-800 bg-white"
+                      />
+                    )}
                     <div className="space-y-1.5 pl-10 mb-2">
                       {(q.options ?? []).map((opt: string, oi: number) => (
                         <div
@@ -218,6 +226,14 @@ const ResultPage: FC<Props> = ({ params }) => {
                         >
                           <span className="font-bold mr-2">{LETTERS[oi]}.</span>
                           {opt}
+                          {q.optionImages?.[oi] && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={q.optionImages[oi]}
+                              alt={`Option ${LETTERS[oi]}`}
+                              className="block mt-2 max-h-[120px] max-w-full rounded-lg bg-white"
+                            />
+                          )}
                         </div>
                       ))}
                       {selected === undefined && (

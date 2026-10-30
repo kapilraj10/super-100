@@ -5,7 +5,7 @@ import { getAccessToken } from "@utils/storage";
 
 const API_URL =
   (process.env.EXPO_PUBLIC_API_URL as string | undefined) ??
-  "https://apilms.kapilrajkc.com.np/api/v1";
+  "https://api.super100.online/api/v1";
 // socket.io lives on the server root, not under /api/v1
 const SOCKET_URL = API_URL.replace(/\/api\/v\d+\/?$/, "");
 

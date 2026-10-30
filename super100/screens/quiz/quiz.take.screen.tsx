@@ -17,6 +17,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -262,7 +263,16 @@ export default function QuizTakeScreen() {
 
       {/* question */}
       <ScrollView contentContainerStyle={styles.questionArea} showsVerticalScrollIndicator={false}>
-        <Text style={styles.questionText}>{question.questionText}</Text>
+        {question.questionText ? (
+          <Text style={styles.questionText}>{question.questionText}</Text>
+        ) : null}
+        {question.image ? (
+          <Image
+            source={{ uri: question.image }}
+            style={styles.questionImage}
+            contentFit="contain"
+          />
+        ) : null}
         <View style={styles.optionsWrap}>
           {question.options.map((option, index) => {
             const selected = selections[current] === index;
@@ -289,14 +299,26 @@ export default function QuizTakeScreen() {
                     {String.fromCharCode(65 + index)}
                   </Text>
                 </View>
-                <Text
-                  style={[
-                    styles.optionText,
-                    selected && styles.optionTextSelected,
-                  ]}
-                >
-                  {option}
-                </Text>
+                <View style={styles.optionBody}>
+                  {option ? (
+                    <Text
+                      style={[
+                        styles.optionText,
+                        selected && styles.optionTextSelected,
+                      ]}
+                    >
+                      {option}
+                    </Text>
+                  ) : null}
+                  {question.optionImages?.[index] ? (
+                    <Image
+                      source={{ uri: question.optionImages[index] }}
+                      style={styles.optionImage}
+                      contentFit="contain"
+                      contentPosition="left"
+                    />
+                  ) : null}
+                </View>
               </Pressable>
             );
           })}
@@ -484,8 +506,23 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     color: Colors.textPrimary,
   },
+  questionImage: {
+    width: "100%",
+    height: 220,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+  },
   optionsWrap: {
     gap: 11,
+  },
+  optionBody: {
+    flex: 1,
+    gap: 8,
+  },
+  optionImage: {
+    width: "100%",
+    height: 120,
+    borderRadius: 8,
   },
   option: {
     flexDirection: "row",

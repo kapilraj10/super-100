@@ -7,8 +7,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://apilms.kapilrajkc.com.np/api/v1",
-        "EXPO_PUBLIC_WEB_URL": "https://lms.kapilrajkc.com.np",
+        "EXPO_PUBLIC_API_URL": "https://api.super100.online/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://super100.online",
         "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "native"
       }
     },
@@ -18,8 +18,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://apilms.kapilrajkc.com.np/api/v1",
-        "EXPO_PUBLIC_WEB_URL": "https://lms.kapilrajkc.com.np",
+        "EXPO_PUBLIC_API_URL": "https://api.super100.online/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://super100.online",
         "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "native"
       }
     },
@@ -29,8 +29,8 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://apilms.kapilrajkc.com.np/api/v1",
-        "EXPO_PUBLIC_WEB_URL": "https://lms.kapilrajkc.com.np",
+        "EXPO_PUBLIC_API_URL": "https://api.super100.online/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://super100.online",
         "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "native"
       }
     }

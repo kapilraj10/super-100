@@ -4,7 +4,9 @@ export type QuizType = "Weekly" | "Course" | "Mock";
 
 export interface IQuizQuestion {
   questionText: string;
+  image?: string;
   options: string[];
+  optionImages?: string[]; // parallel to options; "" where an option has no image
   correctIndex: number;
   explanation?: string;
   marks: number;
@@ -30,9 +32,14 @@ export interface IQuiz extends Document {
 
 const questionSchema = new Schema<IQuizQuestion>(
   {
+    // text may be empty when the question is an image
     questionText: {
       type: String,
-      required: [true, "Question text is required"],
+      default: "",
+    },
+    image: {
+      type: String,
+      default: "",
     },
     options: {
       type: [String],
@@ -41,6 +48,10 @@ const questionSchema = new Schema<IQuizQuestion>(
         validator: (options: string[]) => options.length >= 2,
         message: "A question must have at least 2 options",
       },
+    },
+    optionImages: {
+      type: [String],
+      default: [],
     },
     correctIndex: {
       type: Number,

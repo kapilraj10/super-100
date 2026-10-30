@@ -11,6 +11,7 @@ import {
   getQuizCategories,
   getSingleQuiz,
   uploadQuiz,
+  uploadQuizImage,
 } from "../controllers/quiz.controller";
 
 const quizRouter = express.Router();
@@ -35,6 +36,19 @@ quizRouter.get(
   isAutheticated,
   authorizeRoles("admin"),
   getAdminQuizzes
+);
+
+// admin — question/option images
+const imageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
+quizRouter.post(
+  "/upload-quiz-image",
+  isAutheticated,
+  authorizeRoles("admin"),
+  imageUpload.single("image"),
+  uploadQuizImage
 );
 
 // admin — bulk import

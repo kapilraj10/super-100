@@ -2,6 +2,7 @@ import { EmptyState, ErrorState, LoadingView } from "@components/common/states";
 import { Colors } from "@constants/Colors";
 import React, { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -93,7 +94,16 @@ export default function QuizReviewScreen() {
                 <Ionicons name={statusIcon} size={20} color={statusColor} />
               </View>
 
-              <Text style={styles.questionText}>{item.questionText}</Text>
+              {item.questionText ? (
+                <Text style={styles.questionText}>{item.questionText}</Text>
+              ) : null}
+              {item.image ? (
+                <Image
+                  source={{ uri: item.image }}
+                  style={styles.questionImage}
+                  contentFit="contain"
+                />
+              ) : null}
 
               <View style={styles.optionsWrap}>
                 {item.options.map((option, index) => {
@@ -127,15 +137,27 @@ export default function QuizReviewScreen() {
                         >
                           {String.fromCharCode(65 + index)}
                         </Text>
-                        <Text
-                          style={[
-                            styles.optionText,
-                            (isSelected || isCorrectOption) &&
-                              styles.optionTextHighlight,
-                          ]}
-                        >
-                          {option}
-                        </Text>
+                        <View style={styles.optionBody}>
+                          {option ? (
+                            <Text
+                              style={[
+                                styles.optionText,
+                                (isSelected || isCorrectOption) &&
+                                  styles.optionTextHighlight,
+                              ]}
+                            >
+                              {option}
+                            </Text>
+                          ) : null}
+                          {item.optionImages?.[index] ? (
+                            <Image
+                              source={{ uri: item.optionImages[index] }}
+                              style={styles.optionImage}
+                              contentFit="contain"
+                              contentPosition="left"
+                            />
+                          ) : null}
+                        </View>
                       </View>
                       {isSelected && !isCorrectOption ? (
                         <Text style={styles.tagWrong}>Your pick</Text>
@@ -196,8 +218,24 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: Colors.textPrimary,
   },
+  questionImage: {
+    width: "100%",
+    height: 180,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
+  },
   optionsWrap: {
     gap: 8,
+  },
+  optionBody: {
+    flexShrink: 1,
+    flexGrow: 1,
+    gap: 6,
+  },
+  optionImage: {
+    width: "100%",
+    height: 90,
+    borderRadius: 6,
   },
   option: {
     flexDirection: "row",
