@@ -19,6 +19,8 @@ import { Colors } from "@constants/Colors";
 import { useAuth } from "@hooks/useAuth";
 import {
   ChatConversation,
+  ChatParticipant,
+  fetchChatMentor,
   fetchConversations,
   startConversation,
 } from "@utils/api";
@@ -54,6 +56,7 @@ export default function ChatListScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  const [mentor, setMentor] = useState<ChatParticipant | null>(null);
 
   const peerOf = (conversation: ChatConversation) =>
     conversation.participants?.find((p) => String(p._id) !== currentUserId) ??
@@ -62,15 +65,19 @@ export default function ChatListScreen() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const data = await fetchConversations();
+      const [data, mentorProfile] = await Promise.all([
+        fetchConversations(),
+        isAdmin ? Promise.resolve(null) : fetchChatMentor().catch(() => null),
+      ]);
       setConversations(data);
+      if (mentorProfile) setMentor(mentorProfile);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load chats.");
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   // live: any new message (incoming or our own) refreshes the list order and
   // previews while this screen is open
@@ -166,13 +173,21 @@ export default function ChatListScreen() {
           onPress={() => void chatWithMentor()}
           disabled={opening}
         >
-          <View style={styles.mentorIconWrap}>
-            <Ionicons name="school" size={19} color="#FFFFFF" />
-          </View>
+          {mentor?.avatar?.url ? (
+            <Image source={{ uri: mentor.avatar.url }} style={styles.mentorAvatar} />
+          ) : (
+            <View style={styles.mentorIconWrap}>
+              <Ionicons name="school" size={19} color="#FFFFFF" />
+            </View>
+          )}
           <View style={{ flex: 1 }}>
-            <Text style={styles.mentorTitle}>Chat with Mentor</Text>
+            <Text style={styles.mentorTitle} numberOfLines={1}>
+              {mentor?.name ? `${mentor.name} · Mentor` : "Chat with Mentor"}
+            </Text>
             <Text style={styles.mentorSubtitle}>
-              {opening ? "Opening..." : "Ask doubts and get guidance"}
+              {opening
+                ? "Opening..."
+                : "Ask doubts privately — only you and your mentor see this chat"}
             </Text>
           </View>
           <Ionicons
@@ -272,6 +287,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
+  },
+  mentorAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: Colors.chipBackground,
   },
   mentorTitle: {
     fontFamily: "Nunito_700Bold",

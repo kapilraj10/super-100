@@ -4,7 +4,7 @@ import { RiLockPasswordLine } from "react-icons/ri";
 import { SiCoursera } from "react-icons/si";
 import { AiOutlineBarChart, AiOutlineLogout } from "react-icons/ai";
 import { MdOutlineAdminPanelSettings } from "react-icons/md";
-import { FiGrid, FiMessageSquare } from "react-icons/fi";
+import { FiCalendar, FiClipboard, FiClock, FiGrid, FiMessageSquare } from "react-icons/fi";
 import Link from "next/link";
 
 type Props = {
@@ -41,6 +41,10 @@ const SideBarProfile: FC<Props> = ({
     { id: 3, icon: <SiCoursera size={20} />, label: "Enrolled Courses" },
     { id: 4, icon: <AiOutlineBarChart size={20} />, label: "My Analytics" },
     { id: 5, icon: <FiMessageSquare size={20} />, label: "Messages" },
+    // 6 is the admin dashboard link below
+    { id: 7, icon: <FiCalendar size={20} />, label: "Routine" },
+    { id: 8, icon: <FiClock size={20} />, label: "Study Tracker" },
+    { id: 9, icon: <FiClipboard size={20} />, label: "Mock Tests" },
   ];
 
   return (

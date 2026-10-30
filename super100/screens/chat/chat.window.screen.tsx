@@ -26,7 +26,7 @@ import { Colors } from "@constants/Colors";
 import { useAuth } from "@hooks/useAuth";
 import {
   ChatMessage,
-  fetchConversationMessages,
+  fetchConversationThread,
   sendChatMessage,
 } from "@utils/api";
 import { setActiveConversation, subscribeToChat } from "@utils/socket";
@@ -68,14 +68,14 @@ export default function ChatWindowScreen() {
     if (!conversationId) return;
     setError(null);
     try {
-      const data = await fetchConversationMessages(conversationId);
-      const senderOf = (m: ChatMessage) =>
-        typeof m.sender === "string" ? m.sender : m.sender?._id;
-      const peer = data.find((m) => senderOf(m) !== currentUserId);
-      const peerSender = peer && typeof peer.sender !== "string" ? peer.sender : null;
-      if (peerSender) {
-        setPeerName(peerSender.name);
-        setPeerAvatar(peerSender.avatar?.url ?? null);
+      const { messages: data, participants } =
+        await fetchConversationThread(conversationId);
+      // the other person in the chat (for a student: the mentor), known even
+      // before they have replied
+      const peer = participants.find((p) => String(p._id) !== currentUserId);
+      if (peer) {
+        setPeerName(peer.name);
+        setPeerAvatar(peer.avatar?.url ?? null);
       }
       setMessages(data);
     } catch (err) {

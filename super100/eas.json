@@ -9,7 +9,7 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.super100.online/api/v1",
         "EXPO_PUBLIC_WEB_URL": "https://super100.online",
-        "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "native"
+        "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "webview"
       }
     },
     "preview": {
@@ -20,7 +20,7 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.super100.online/api/v1",
         "EXPO_PUBLIC_WEB_URL": "https://super100.online",
-        "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "native"
+        "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "webview"
       }
     },
     "production": {
@@ -31,7 +31,7 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.super100.online/api/v1",
         "EXPO_PUBLIC_WEB_URL": "https://super100.online",
-        "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "native"
+        "EXPO_PUBLIC_ZOOM_MOBILE_MODE": "webview"
       }
     }
   }

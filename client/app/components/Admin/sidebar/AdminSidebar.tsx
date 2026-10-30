@@ -19,6 +19,7 @@ import {
   FiGlobe,
   FiBookOpen,
   FiTag,
+  FiBell,
   FiSliders,
   FiAward,
   FiBarChart2,
@@ -217,6 +218,7 @@ const Sidebar = () => {
           <Item title="Hero Banner" to="/admin/hero" icon={<FiGlobe />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="FAQ" to="/admin/faq" icon={<FiBookOpen />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Categories" to="/admin/categories" icon={<FiTag />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Popups" to="/admin/popups" icon={<FiBell />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
 
           <SectionLabel expanded={!isCollapsed || mobileOpen}>Management</SectionLabel>
           <Item title="Team" to="/admin/team" icon={<FiSliders />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />

@@ -9,6 +9,7 @@ import Reviews from "./components/Route/Reviews";
 import CTA from "./components/Route/CTA";
 import FAQ from "./components/FAQ/FAQ";
 import Footer from "./components/Footer";
+import HomePopup from "./components/Route/HomePopup";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
 
 const Home = () => {
@@ -49,6 +50,7 @@ const Home = () => {
         <FAQ />
       </main>
       <Footer />
+      <HomePopup />
     </div>
   );
 };
