@@ -17,8 +17,8 @@ services:
     build:
       context: ./client
       args:
-        NEXT_PUBLIC_SERVER_URI: ${NEXT_PUBLIC_SERVER_URI:-https://apilms.kapilrajkc.com.np/api/v1}
-        NEXT_PUBLIC_SOCKET_SERVER_URI: ${NEXT_PUBLIC_SOCKET_SERVER_URI:-https://apilms.kapilrajkc.com.np/}
+        NEXT_PUBLIC_SERVER_URI: ${NEXT_PUBLIC_SERVER_URI:-https://api.super100.online/api/v1}
+        NEXT_PUBLIC_SOCKET_SERVER_URI: ${NEXT_PUBLIC_SOCKET_SERVER_URI:-https://api.super100.online}
     container_name: elearning-client
     restart: unless-stopped
     env_file:

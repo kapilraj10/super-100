@@ -37,6 +37,9 @@ jobs:
           context: ./client
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/super100-client:development
+          build-args: |
+            NEXT_PUBLIC_SERVER_URI=https://api.super100.online/api/v1
+            NEXT_PUBLIC_SOCKET_SERVER_URI=https://api.super100.online
 
   deploy:
     needs: build-and-push
