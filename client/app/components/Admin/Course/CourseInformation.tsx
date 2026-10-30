@@ -287,6 +287,9 @@ const CourseInformation: FC<Props> = ({
           upload={demoUpload}
           onUploadFile={startDemoUpload}
           onCancelUpload={() => demoUploadRef.current?.xhr.abort()}
+          onLinkChange={(url) =>
+            setCourseInfo((info: any) => ({ ...info, demoUrl: url }))
+          }
         />
         <br />
         <div className="w-full">

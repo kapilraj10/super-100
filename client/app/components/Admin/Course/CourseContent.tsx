@@ -574,6 +574,7 @@ const VideoFields = ({
       upload={upload}
       onUploadFile={onUploadFile}
       onCancelUpload={onCancelUpload}
+      onLinkChange={(url) => onChange({ videoUrl: url })}
       onDurationDetected={(minutes) =>
         !item.videoLength && onChange({ videoLength: String(minutes) })
       }
