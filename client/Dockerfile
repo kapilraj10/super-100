@@ -13,8 +13,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 # NEXT_PUBLIC_* vars are inlined at build time — must be present during npm run build
-ARG NEXT_PUBLIC_SERVER_URI=https://apilms.kapilrajkc.com.np/api/v1
-ARG NEXT_PUBLIC_SOCKET_SERVER_URI=https://apilms.kapilrajkc.com.np/
+ARG NEXT_PUBLIC_SERVER_URI=https://api.super100.online/api/v1
+ARG NEXT_PUBLIC_SOCKET_SERVER_URI=https://api.super100.online
 ENV NEXT_PUBLIC_SERVER_URI=$NEXT_PUBLIC_SERVER_URI \
     NEXT_PUBLIC_SOCKET_SERVER_URI=$NEXT_PUBLIC_SOCKET_SERVER_URI
 

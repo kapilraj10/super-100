@@ -30,6 +30,7 @@ import { assertZoomConfig } from "./services/zoom.service";
 assertZoomConfig();
 
 const allowedOrigins = [
+  "https://super100.online",
   "https://apilms.kapilrajkc.com.np",
   "http://localhost:3000",
   ...(process.env.ORIGIN
