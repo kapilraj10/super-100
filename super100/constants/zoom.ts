@@ -14,7 +14,7 @@ export const ZOOM_MOBILE_MODE: ZoomMobileMode =
 // the web app that serves /mobile-meeting/[id] for the WebView fallback
 export const WEB_APP_URL = (
   (process.env.EXPO_PUBLIC_WEB_URL as string | undefined) ??
-  "https://lms.kapilrajkc.com.np"
+  "https://super100.online"
 ).replace(/\/+$/, "");
 
 // the native module is missing in Expo Go / web — fall back to the WebView

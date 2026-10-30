@@ -2,6 +2,7 @@
 import React, { FC, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { styles } from "@/app/styles/style";
+import { useQuizCategories } from "./quizCategories";
 import {
   useBulkImportQuizMutation,
   useLazyDownloadQuizTemplateQuery,
@@ -10,6 +11,7 @@ import {
 type Props = {};
 
 const QuizImport: FC<Props> = () => {
+  const categories = useQuizCategories();
   const [triggerDownload, { isFetching: isDownloading }] =
     useLazyDownloadQuizTemplateQuery();
   const [bulkImport, { isLoading, isSuccess, error }] =
@@ -132,6 +134,7 @@ const QuizImport: FC<Props> = () => {
 
       <div className="mt-6 text-[13px] text-surface-500 space-y-1">
         <p>Columns: Quiz Title, Description, Category, Exam Type, Difficulty, Duration (min), Is Premium, Negative Marking, Question Text, Option A-D, Correct Answer (A/B/C/D), Explanation, Marks, Time per Question (sec).</p>
+        <p>Category must be one of: {categories.join(", ")} (managed under Customization → Categories).</p>
         <p>Minimum: 2 options (A and B) and one correct answer per question.</p>
       </div>
     </div>

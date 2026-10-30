@@ -21,6 +21,8 @@ type Props = {
   activeVideo?: number;
   setActiveVideo?: any;
   isDemo?: boolean;
+  // show only this subject's chapters (subject heading hidden)
+  subject?: string;
 };
 
 const CourseContentList: FC<Props> = (props) => {
@@ -36,6 +38,8 @@ const CourseContentList: FC<Props> = (props) => {
     sections: { key: string; label: string; unit: string; videos: any[] }[];
   }[] = [];
   data.forEach((item: any) => {
+    if (props.subject !== undefined && (item.subject || "") !== props.subject)
+      return;
     const subjectName = item.subject || "";
     let subject = subjects.find((x) => x.name === subjectName);
     if (!subject)
@@ -77,7 +81,7 @@ const CourseContentList: FC<Props> = (props) => {
     >
       {subjects.map((subject) => (
         <div key={subject.name || "_"}>
-          {subject.name && (
+          {subject.name && props.subject === undefined && (
             <h3 className="text-[13px] font-Poppins font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400 mt-5 mb-2 px-1">
               {subject.name}
             </h3>

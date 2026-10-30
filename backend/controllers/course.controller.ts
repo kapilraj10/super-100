@@ -4,6 +4,11 @@ import ErrorHandler from "../utils/ErrorHandler";
 import { uploadMedia, uploadMediaFile, deleteMedia } from "../utils/media";
 import fs from "fs";
 import { createCourse, getAllCoursesService, canAccessCourse, syncCourseResources } from "../services/course.service";
+import {
+  categoryError,
+  getAllowedCategories,
+  matchCategory,
+} from "../utils/categories";
 import CourseModel, { IComment } from "../models/course.model";
 import LiveClassModel from "../models/liveclass.model";
 import QuizModel from "../models/quiz.model";
@@ -61,6 +66,12 @@ export const uploadCourse = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const data = req.body;
+      const allowed = await getAllowedCategories();
+      const category = matchCategory(data.categories, allowed);
+      if (!category) {
+        return next(new ErrorHandler(categoryError(allowed), 400));
+      }
+      data.categories = category;
       if (Array.isArray(data.courseData)) {
         data.courseData = normalizeCourseData(data.courseData);
       }
@@ -137,6 +148,14 @@ export const editCourse = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const data = req.body;
+      if (data.categories !== undefined) {
+        const allowed = await getAllowedCategories();
+        const category = matchCategory(data.categories, allowed);
+        if (!category) {
+          return next(new ErrorHandler(categoryError(allowed), 400));
+        }
+        data.categories = category;
+      }
       if (Array.isArray(data.courseData)) {
         data.courseData = normalizeCourseData(data.courseData);
       }

@@ -86,7 +86,9 @@ export const startAttempt = CatchAsyncError(
           questionCount: quiz.questions.length,
           questions: quiz.questions.map((q) => ({
             questionText: q.questionText,
+            image: q.image ?? "",
             options: q.options,
+            optionImages: q.optionImages ?? [],
             marks: q.marks,
             timePerQuestion: q.timePerQuestion,
           })),
@@ -299,7 +301,9 @@ export const getAttemptById = CatchAsyncError(
         return {
           questionIndex: index,
           questionText: question.questionText,
+          image: question.image ?? "",
           options: question.options,
+          optionImages: question.optionImages ?? [],
           selectedIndex,
           correctIndex: question.correctIndex,
           explanation: question.explanation ?? "",

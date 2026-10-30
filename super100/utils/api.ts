@@ -6,7 +6,7 @@ import {
   saveAuthSession,
 } from "@utils/storage";
 
-const BASE_URL = (process.env.EXPO_PUBLIC_API_URL as string | undefined) ?? "https://apilms.kapilrajkc.com.np/api/v1";
+const BASE_URL = (process.env.EXPO_PUBLIC_API_URL as string | undefined) ?? "https://api.super100.online/api/v1";
 
 export interface AuthUser {
   _id: string;
@@ -328,7 +328,9 @@ export interface QuizSummary {
 
 export interface QuizQuestion {
   questionText: string;
+  image?: string;
   options: string[];
+  optionImages?: string[];
   marks: number;
 }
 
@@ -371,7 +373,9 @@ export interface QuizResultSummary {
 export interface ReviewQuestion {
   questionIndex: number;
   questionText: string;
+  image?: string;
   options: string[];
+  optionImages?: string[];
   selectedIndex: number | null;
   correctIndex: number;
   explanation: string;
