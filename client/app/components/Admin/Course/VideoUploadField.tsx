@@ -1,5 +1,5 @@
 import { styles } from "@/app/styles/style";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { MdOutlineCloudUpload } from "react-icons/md";
 
 export type VideoUpload = {
@@ -46,15 +46,19 @@ export const uploadVideoFile = (
   return { xhr, done };
 };
 
-// video picker: shows upload progress, or the current video with a preview and
-// a replace option. Older courses may hold a VdoCipher id / YouTube link; those
-// are shown as-is until the admin uploads a replacement.
+const isLink = (url: string) => /^https?:\/\//i.test(url);
+const isYoutube = (url: string) => /youtu\.?be/i.test(url);
+
+// video picker with two modes: upload a file (shows progress, then a preview with
+// a replace option) or paste a link (YouTube or a direct video url). Older courses
+// may hold a bare VdoCipher id; it is shown as-is until replaced.
 const VideoUploadField = ({
   label = "Video",
   videoUrl,
   upload,
   onUploadFile,
   onCancelUpload,
+  onLinkChange,
   onDurationDetected,
 }: {
   label?: string;
@@ -62,8 +66,18 @@ const VideoUploadField = ({
   upload?: VideoUpload;
   onUploadFile: (file: File) => void;
   onCancelUpload: () => void;
+  onLinkChange: (url: string) => void;
   onDurationDetected?: (minutes: number) => void;
 }) => {
+  // a saved YouTube link opens in link mode; everything else defaults to upload
+  const [mode, setMode] = useState<"upload" | "link">(
+    isYoutube(videoUrl) ? "link" : "upload",
+  );
+  const [linkDraft, setLinkDraft] = useState(isLink(videoUrl) ? videoUrl : "");
+  useEffect(() => {
+    if (isLink(videoUrl)) setLinkDraft(videoUrl);
+  }, [videoUrl]);
+
   const pick = (file?: File) => {
     if (!file) return;
     // read the duration locally so "Video Length" can be pre-filled
@@ -92,13 +106,79 @@ const VideoUploadField = ({
       }}
     />
   );
-  const isHosted =
-    /^https?:\/\//i.test(videoUrl) && !/youtu\.?be/i.test(videoUrl);
+  const isHosted = isLink(videoUrl) && !isYoutube(videoUrl);
+  const linkInvalid = linkDraft.trim() !== "" && !isLink(linkDraft.trim());
+
+  const tab = (value: "upload" | "link", text: string) => (
+    <button
+      type="button"
+      disabled={!!upload}
+      onClick={() => setMode(value)}
+      className={`px-3 py-1 text-[13px] rounded disabled:opacity-50 ${
+        mode === value
+          ? "bg-brand-600 text-white"
+          : "dark:text-white/70 text-black/60"
+      }`}
+    >
+      {text}
+    </button>
+  );
 
   return (
     <div className="mb-3">
-      <label className={styles.label}>{label}</label>
-      {upload ? (
+      <div className="flex items-center justify-between gap-3">
+        <label className={styles.label}>{label}</label>
+        <div className="flex gap-1 border dark:border-white/20 border-black/15 rounded p-[2px]">
+          {tab("upload", "Upload file")}
+          {tab("link", "Paste link")}
+        </div>
+      </div>
+      {mode === "link" && !upload ? (
+        <div className="w-full border dark:border-white/20 border-black/15 rounded p-3 mt-1">
+          <input
+            type="url"
+            placeholder="https://youtube.com/watch?v=… or https://…/video.mp4"
+            className={styles.input}
+            value={linkDraft}
+            onChange={(e) => {
+              const url = e.target.value;
+              setLinkDraft(url);
+              if (url.trim() === "" || isLink(url.trim()))
+                onLinkChange(url.trim());
+            }}
+          />
+          {linkInvalid ? (
+            <p className="text-[12px] text-accent-600 mt-1">
+              Link must start with http:// or https://
+            </p>
+          ) : (
+            <p className="text-[12px] dark:text-white/50 text-black/50 mt-1">
+              YouTube link or a direct video file URL (MP4, WebM, M3U8)
+            </p>
+          )}
+          {videoUrl && isLink(videoUrl) && (
+            <div className="mt-2">
+              {isYoutube(videoUrl) ? (
+                <p className="text-[13px] dark:text-white/70 text-black/60 break-all">
+                  YouTube video: {videoUrl}
+                </p>
+              ) : (
+                <video
+                  src={videoUrl}
+                  controls
+                  preload="metadata"
+                  className="w-full max-h-[220px] rounded bg-black"
+                  onLoadedMetadata={(e) => {
+                    const d = e.currentTarget.duration;
+                    if (onDurationDetected && Number.isFinite(d) && d > 0)
+                      onDurationDetected(Math.max(1, Math.round(d / 60)));
+                  }}
+                />
+              )}
+            </div>
+          )}
+        </div>
+      ) : upload ? (
         <div className="w-full border dark:border-white/20 border-black/15 rounded p-3 mt-1">
           <div className="flex items-center justify-between gap-3 text-[14px] dark:text-white text-black">
             <span className="truncate">{upload.fileName}</span>
