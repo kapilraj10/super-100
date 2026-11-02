@@ -5,6 +5,7 @@ import { Toaster } from "react-hot-toast";
 import { ThemeProvider } from "./utils/theme-provider";
 import { Providers } from "./Provider";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
+import HomePopup from "./components/Route/HomePopup";
 
 type Props = {
   children: React.ReactNode;
@@ -16,6 +17,7 @@ const AppProviders: FC<Props> = ({ children }) => {
       <AuthBootstrap />
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
         {children}
+        <HomePopup />
         <Toaster
           position="top-center"
           reverseOrder={false}

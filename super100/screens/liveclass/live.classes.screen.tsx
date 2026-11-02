@@ -297,7 +297,7 @@ export default function LiveClassesScreen() {
         contentContainerStyle={{ padding: 16, gap: 12 }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
-          isAdmin ? <CreateMeetingForm onCreated={() => void load()} /> : null
+          isAdmin ? <CreateMeetingForm onCreated={() => void load()} /> : undefined
         }
         refreshControl={
           <RefreshControl

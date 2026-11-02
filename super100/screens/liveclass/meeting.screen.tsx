@@ -14,6 +14,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type Permission,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
@@ -35,7 +36,7 @@ type Stage =
 // default for students), so a denied camera does not block joining
 async function requestMeetingPermissions(): Promise<"granted" | "denied" | "blocked"> {
   if (Platform.OS !== "android") return "granted"; // iOS prompts on first use
-  const wanted = [
+  const wanted: Permission[] = [
     PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
     PermissionsAndroid.PERMISSIONS.CAMERA,
   ];

@@ -6,7 +6,7 @@ import { useAuth } from "@hooks/useAuth";
 import { resetPassword } from "@utils/api";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, type TextInputInstance } from "react-native";
 
 interface FormErrors {
   password?: string;
@@ -17,7 +17,7 @@ export default function ResetPasswordScreen() {
   const { token } = useLocalSearchParams<{ token?: string }>();
   const { status, signOut } = useAuth();
   const router = useRouter();
-  const confirmRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");

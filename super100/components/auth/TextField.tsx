@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
   type TextInputProps,
+  type TextInputInstance,
 } from "react-native";
 
 interface TextFieldProps extends TextInputProps {
@@ -15,7 +16,7 @@ interface TextFieldProps extends TextInputProps {
   error?: string | null;
   secureTextEntry?: boolean;
   icon?: keyof typeof Ionicons.glyphMap;
-  ref?: React.Ref<TextInput>;
+  ref?: React.Ref<TextInputInstance>;
 }
 
 export default function TextField({

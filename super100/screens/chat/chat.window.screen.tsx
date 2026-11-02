@@ -283,7 +283,7 @@ const mine = (message: ChatMessage) =>
                   Start the conversation below.
                 </Text>
               </View>
-            ) : null
+            ) : undefined
           }
         />
       )}

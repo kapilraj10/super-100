@@ -13,6 +13,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 
 import { MockTest, addMockTest, deleteMockTest, fetchMockTests } from "@utils/api";
@@ -120,7 +121,7 @@ function MockTestsCardInner() {
   const [range, setRange] = useState<RangeKey>("3m");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const load = useCallback(async () => {
     try {

@@ -1,6 +1,6 @@
 import { Colors } from "@constants/Colors";
 import React, { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 
 interface OtpInputProps {
   length: number;
@@ -19,7 +19,7 @@ export default function OtpInput({
   error,
   onComplete,
 }: OtpInputProps) {
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
 
   return (

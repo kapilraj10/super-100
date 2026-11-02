@@ -1,14 +1,21 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { FiX } from "react-icons/fi";
 import { useGetActivePopupQuery } from "@/redux/features/popups/popupsApi";
 
 const SEEN_KEY = "super100:seenPopup";
 
+// re-check now and then so a popup sent while someone is already browsing still appears
+const POLL_MS = 2 * 60 * 1000;
+
 // the admin's latest active popup, shown once per visitor (until a new one is sent)
+// on every page of the site except the admin panel
 const HomePopup = () => {
-  const { data } = useGetActivePopupQuery();
-  const popup = data?.popup;
+  const pathname = usePathname();
+  const isAdmin = pathname?.startsWith("/admin") ?? false;
+  const { data } = useGetActivePopupQuery(undefined, { skip: isAdmin, pollingInterval: POLL_MS });
+  const popup = isAdmin ? undefined : data?.popup;
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
