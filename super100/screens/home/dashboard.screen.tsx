@@ -29,12 +29,12 @@ const QUICK_ACTIONS: Array<{
   tint: string;
   bg: string;
 }> = [
-  { label: "Courses", icon: "play-circle", href: "/(routes)/courses", tint: "#1A5FB4", bg: "#E7F0FC" },
-  { label: "My Courses", icon: "book", href: "/(routes)/my-courses", tint: "#0B63D0", bg: "#EAF4FF" },
+  { label: "Courses", icon: "play-circle", href: "/(routes)/courses", tint: "#0A6DA3", bg: "#EEF8FE" },
+  { label: "My Courses", icon: "book", href: "/(routes)/my-courses", tint: "#0B7CB8", bg: "#EEF8FE" },
   { label: "Live", icon: "videocam", href: "/(routes)/live-classes", tint: "#D93025", bg: "#FDECEC" },
   { label: "Quizzes", icon: "grid", href: "/(tabs)/quiz", tint: "#7C3AED", bg: "#F1EAFE" },
   { label: "Routine", icon: "calendar", href: "/(routes)/routine", tint: "#0E7490", bg: "#E0F5F9" },
-  { label: "Progress", icon: "analytics", href: "/(routes)/progress", tint: "#1B7F4D", bg: "#E6F6EE" },
+  { label: "Progress", icon: "analytics", href: "/(routes)/progress", tint: "#059669", bg: "#ECFDF5" },
   { label: "History", icon: "time", href: "/(routes)/history", tint: "#B45309", bg: "#FFF4E0" },
 ];
 
@@ -181,8 +181,8 @@ export default function DashboardScreen() {
             style={({ pressed }) => [styles.quickCard, pressed && { opacity: 0.85 }]}
             onPress={() => setStudyPickerOpen(true)}
           >
-            <View style={[styles.quickIcon, { backgroundColor: "#E6F6EE" }]}>
-              <Ionicons name="stopwatch" size={20} color="#1B7F4D" />
+            <View style={[styles.quickIcon, { backgroundColor: "#ECFDF5" }]}>
+              <Ionicons name="stopwatch" size={20} color="#059669" />
             </View>
             <Text style={styles.quickLabel} numberOfLines={1}>
               Study Time
@@ -470,14 +470,14 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     backgroundColor: Colors.chipBackground,
   },
-  studyOptionPrimary: { borderColor: Colors.primary, backgroundColor: "#EEF6FF" },
+  studyOptionPrimary: { borderColor: Colors.primary, backgroundColor: "#EEF8FE" },
   studyOptionIcon: {
     width: 44,
     height: 44,
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#EAF4FF",
+    backgroundColor: "#EEF8FE",
   },
   studyOptionIconPrimary: { backgroundColor: Colors.primary },
   studyOptionTitle: { fontFamily: "Nunito_700Bold", fontSize: 15, color: Colors.textPrimary },
@@ -623,7 +623,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 13,
-    backgroundColor: "#E6F6EE",
+    backgroundColor: "#ECFDF5",
     alignItems: "center",
     justifyContent: "center",
   },

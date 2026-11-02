@@ -31,9 +31,9 @@ import { getWeeklyGoalHours, setWeeklyGoalHours } from "@utils/storage";
 import MockTestsCard from "./mock.tests.card";
 
 // chart series colors — validated for colour-blind separation (dataviz check)
-const VIDEO_COLOR = "#208AEF";
+const VIDEO_COLOR = "#1597D4";
 const QUIZ_COLOR = "#E8862A";
-const SELF_COLOR = "#1B7F4D";
+const SELF_COLOR = "#059669";
 const BAR_MAX_HEIGHT = 110;
 const GOAL_OPTIONS = [5, 10, 15, 20, 30];
 const POINTS_PER_LEVEL = 200;
@@ -745,7 +745,7 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 4,
   },
-  badgeDone: { backgroundColor: "#EAF4FF" },
+  badgeDone: { backgroundColor: "#EEF8FE" },
   badgeIcon: {
     width: 36,
     height: 36,
@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "transparent",
   },
-  goalOptionActive: { borderColor: Colors.primary, backgroundColor: "#EAF4FF" },
+  goalOptionActive: { borderColor: Colors.primary, backgroundColor: "#EEF8FE" },
   goalOptionText: { fontFamily: "Nunito_700Bold", fontSize: 14, color: Colors.textMuted },
   goalOptionTextActive: { color: Colors.primaryDark },
 });

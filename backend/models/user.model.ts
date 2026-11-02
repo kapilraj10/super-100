@@ -8,6 +8,7 @@ const emailRegexPattern: RegExp = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export interface IUser extends Document {
   name: string;
   email: string;
+  phone?: string;
   password: string;
   avatar: {
     public_id: string;
@@ -40,6 +41,13 @@ const userSchema: Schema<IUser> = new mongoose.Schema(
         message: "please enter a valid email",
       },
       unique: true,
+    },
+    // required at registration (see normalizePhone); optional in the schema
+    // so accounts created before it was collected still load and save
+    phone: {
+      type: String,
+      trim: true,
+      default: "",
     },
     password: {
       type: String,

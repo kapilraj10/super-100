@@ -8,20 +8,38 @@ import { computeLeaderboard } from "../services/leaderboard.service";
 export const getLeaderboard = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const limit = Math.min(Number(req.query.limit) || 50, 100);
       const category = (req.query.category as string) || undefined;
+      // ?page=N switches to paged mode (10 per page by default, as the app
+      // uses); without it the old "top N" response is kept for the website
+      const paged = req.query.page !== undefined;
+      const limit = Math.min(
+        Math.max(Number(req.query.limit) || (paged ? 10 : 50), 1),
+        100
+      );
 
       const entries = await computeLeaderboard(category);
 
-      const top = entries.slice(0, limit);
+      const totalPages = Math.max(1, Math.ceil(entries.length / limit));
+      const page = paged
+        ? Math.min(Math.max(Math.floor(Number(req.query.page)) || 1, 1), totalPages)
+        : 1;
+      const start = (page - 1) * limit;
+
       const userId = String(req.user?._id);
       const me = entries.find((entry) => entry.userId === userId) ?? null;
+      // the student one place above me, so the app can show "N pts to #X"
+      // even when they are on a different page
+      const ahead = me && me.rank! > 1 ? entries[me.rank! - 2] ?? null : null;
 
       res.status(200).json({
         success: true,
-        leaderboard: top,
+        leaderboard: entries.slice(start, start + limit),
         total: entries.length,
+        page,
+        limit,
+        totalPages,
         me,
+        ahead,
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));

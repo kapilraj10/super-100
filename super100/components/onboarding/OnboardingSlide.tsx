@@ -59,7 +59,7 @@ export default function OnboardingSlide({
         <View style={[styles.decorCircleSmall, compact && styles.decorCircleSmallCompact]} />
 
         <LinearGradient
-          colors={["#EAF4FF", "#D6EAFF"]}
+          colors={["#EEF8FE", "#D6EAFF"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[styles.heroCard, compact && styles.heroCardCompact]}
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     width: 232,
     height: 232,
     borderRadius: 116,
-    backgroundColor: "rgba(32, 138, 239, 0.07)",
+    backgroundColor: "rgba(21, 151, 212, 0.07)",
   },
   decorCircleSmall: {
     position: "absolute",
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     width: 84,
     height: 84,
     borderRadius: 42,
-    backgroundColor: "rgba(32, 138, 239, 0.10)",
+    backgroundColor: "rgba(21, 151, 212, 0.10)",
   },
   heroCard: {
     width: 188,

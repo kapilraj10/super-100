@@ -40,7 +40,7 @@ function formatGap(minutes: number): string {
 }
 
 // stable per-subject accent so the same subject keeps its colour all week
-const SUBJECT_COLORS = ["#208AEF", "#1B7F4D", "#7C3AED", "#E8590C", "#0E9AA7", "#D6336C", "#B7791F"];
+const SUBJECT_COLORS = ["#1597D4", "#059669", "#7C3AED", "#E8590C", "#0E9AA7", "#D6336C", "#B7791F"];
 function subjectColor(subject: string): string {
   let hash = 0;
   for (const ch of subject.toLowerCase()) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     padding: 4,
     borderRadius: 16,
-    backgroundColor: "#E7EFFA",
+    backgroundColor: "#EEF8FE",
   },
   tab: {
     flex: 1,
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
     maxWidth: 220,
   },
-  pillActive: { borderColor: Colors.primary, backgroundColor: "#EEF6FF" },
+  pillActive: { borderColor: Colors.primary, backgroundColor: "#EEF8FE" },
   pillText: { fontFamily: "Nunito_600SemiBold", fontSize: 13, color: Colors.textPrimary },
   pillTextActive: { color: Colors.primaryDark },
 
@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#EEF6FF",
+    backgroundColor: "#EEF8FE",
   },
   dayCountActive: { backgroundColor: "rgba(255,255,255,0.25)" },
   dayCountEmpty: { backgroundColor: "transparent" },

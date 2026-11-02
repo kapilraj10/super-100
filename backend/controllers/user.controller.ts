@@ -42,6 +42,7 @@ import {
   checkOtpAttemptLock,
   clearOtpAttempts,
   createActivationToken,
+  normalizePhone,
   recordFailedOtpAttempt,
   sendRestrictedActivationOtp,
   verifyActivationToken,
@@ -61,6 +62,13 @@ export const registrationUser = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { name, email, password } = req.body;
+
+      const phone = normalizePhone(req.body.phone);
+      if (!phone) {
+        return next(
+          new ErrorHandler("Please enter a valid 10-digit mobile number (98XXXXXXXX)", 400)
+        );
+      }
 
       // Check if email is valid using regex
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -110,6 +118,7 @@ export const registrationUser = CatchAsyncError(
       const user: PendingRegistrationUser = {
         name,
         email,
+        phone,
         password,
       };
 
@@ -150,7 +159,7 @@ export const activateUser = CatchAsyncError(
         await recordFailedOtpAttempt(newUser.user.email);
       }
 
-      const { name, email, password } = newUser.user;
+      const { name, email, phone, password } = newUser.user;
 
       const existUser = await userModel.findOne({ email });
 
@@ -160,6 +169,7 @@ export const activateUser = CatchAsyncError(
       const user = await userModel.create({
         name,
         email,
+        phone: phone || "",
         password,
       });
 

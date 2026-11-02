@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from "express";
+import { invalidateLeaderboardCache } from "../services/leaderboard.service";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import QuizModel, { IQuiz } from "../models/quiz.model";
@@ -214,6 +215,7 @@ export const submitAttempt = CatchAsyncError(
       attempt.submittedAt = new Date();
 
       await attempt.save();
+      await invalidateLeaderboardCache();
 
       // count the time spent on this quiz toward today's study analytics
       await recordStudyActivity(String(req.user?._id), {

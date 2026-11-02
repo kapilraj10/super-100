@@ -9,6 +9,7 @@ type RegistrationResponse = {
 type RegistrationData = {
   name: string;
   email: string;
+  phone: string;
   password: string;
 };
 

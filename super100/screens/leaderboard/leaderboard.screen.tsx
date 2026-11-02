@@ -4,11 +4,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -175,14 +177,17 @@ function TestRank({ myUserId }: { myUserId?: string }) {
   const [data, setData] = useState<LeaderboardData | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const [category, setCategory] = useState("Overall");
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
-  const load = useCallback(async (cat: string) => {
+  const load = useCallback(async (cat: string, pg: number) => {
     setError(null);
     try {
-      setData(await fetchLeaderboard(cat === "Overall" ? undefined : cat));
+      setData(await fetchLeaderboard(cat === "Overall" ? undefined : cat, pg));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the leaderboard.");
     } finally {
@@ -193,9 +198,17 @@ function TestRank({ myUserId }: { myUserId?: string }) {
   // reloads when the tab is opened and when the category changes
   useFocusEffect(
     useCallback(() => {
-      void load(category);
-    }, [category, load]),
+      void load(category, page).finally(() => setPageLoading(false));
+    }, [category, page, load]),
   );
+
+  // changing page re-runs the focus effect above, which fetches it
+  const goToPage = (next: number) => {
+    if (!data || next < 1 || next > data.totalPages || pageLoading) return;
+    setPageLoading(true);
+    setPage(next);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
 
   useEffect(() => {
     fetchQuizCategories()
@@ -205,14 +218,16 @@ function TestRank({ myUserId }: { myUserId?: string }) {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await load(category);
+    await load(category, page);
     setRefreshing(false);
   };
 
-  const top3 = data?.leaderboard.slice(0, 3) ?? [];
+  // podium only on the first page; later pages are plain rows of 10
+  const firstPage = (data?.page ?? 1) === 1;
+  const top3 = firstPage ? data?.leaderboard.slice(0, 3) ?? [] : [];
   // the student right above me, to show how many points I need to pass them
-  const nextUp = data?.me ? data.leaderboard.find((e) => e.rank === data.me!.rank - 1) : undefined;
-  const rest = data?.leaderboard.slice(3) ?? [];
+  const nextUp = data?.ahead ?? undefined;
+  const rest = firstPage ? data?.leaderboard.slice(3) ?? [] : data?.leaderboard ?? [];
 
   return (
     <>
@@ -220,16 +235,20 @@ function TestRank({ myUserId }: { myUserId?: string }) {
         items={["Overall", ...categories]}
         active={category}
         label={(c) => c}
-        onSelect={(c) => setCategory(c === category && c !== "Overall" ? "Overall" : c)}
+        onSelect={(c) => {
+          setPage(1);
+          setCategory(c === category && c !== "Overall" ? "Overall" : c);
+        }}
       />
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 90 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
       >
         {loading ? (
           <LoadingView label="Loading rankings..." />
         ) : error && !data ? (
-          <ErrorState message={error} onRetry={() => void load(category)} />
+          <ErrorState message={error} onRetry={() => void load(category, page)} />
         ) : !data || data.leaderboard.length === 0 ? (
           <EmptyState emoji="🏆" title="No rankings yet" message="Complete a quiz to appear on the leaderboard." />
         ) : (
@@ -294,7 +313,11 @@ function TestRank({ myUserId }: { myUserId?: string }) {
 
             {rest.length > 0 ? (
               <View style={styles.sectionRow}>
-                <Text style={styles.sectionTitle}>All rankings</Text>
+                <Text style={styles.sectionTitle}>
+                  {firstPage
+                    ? "All rankings"
+                    : `Rank ${data.leaderboard[0]?.rank} – ${data.leaderboard[data.leaderboard.length - 1]?.rank}`}
+                </Text>
                 <Text style={styles.sectionMeta}>{data.total} students</Text>
               </View>
             ) : null}
@@ -327,6 +350,39 @@ function TestRank({ myUserId }: { myUserId?: string }) {
                 </View>
               );
             })}
+            {data.totalPages > 1 ? (
+              <View style={styles.pager}>
+                <Pressable
+                  style={[styles.pagerBtn, data.page <= 1 && styles.pagerBtnDisabled]}
+                  disabled={data.page <= 1 || pageLoading}
+                  onPress={() => goToPage(data.page - 1)}
+                  accessibilityLabel="Previous 10"
+                >
+                  <Ionicons name="chevron-back" size={16} color={data.page <= 1 ? Colors.textMuted : Colors.primaryDark} />
+                  <Text style={[styles.pagerText, data.page <= 1 && styles.pagerTextDisabled]}>Previous</Text>
+                </Pressable>
+                {pageLoading ? (
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                ) : (
+                  <Text style={styles.pagerInfo}>
+                    Page {data.page} of {data.totalPages}
+                  </Text>
+                )}
+                <Pressable
+                  style={[styles.pagerBtn, data.page >= data.totalPages && styles.pagerBtnDisabled]}
+                  disabled={data.page >= data.totalPages || pageLoading}
+                  onPress={() => goToPage(data.page + 1)}
+                  accessibilityLabel="Next 10"
+                >
+                  <Text style={[styles.pagerText, data.page >= data.totalPages && styles.pagerTextDisabled]}>Next</Text>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={data.page >= data.totalPages ? Colors.textMuted : Colors.primaryDark}
+                  />
+                </Pressable>
+              </View>
+            ) : null}
             <Text style={styles.footnote}>Best score per quiz counts towards your points.</Text>
           </>
         )}
@@ -339,7 +395,7 @@ function MyStat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; 
   return (
     <View style={styles.myStat}>
       <View style={styles.myStatTop}>
-        <Ionicons name={icon} size={13} color="#CFE6FF" />
+        <Ionicons name={icon} size={13} color="#D7EEFC" />
         <Text style={styles.myStatValue}>{value}</Text>
       </View>
       <Text style={styles.myStatLabel}>{label}</Text>
@@ -512,7 +568,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 22,
   },
   title: { fontFamily: "Raleway_700Bold", fontSize: 24, color: "#FFFFFF" },
-  subtitle: { fontFamily: "Nunito_400Regular", fontSize: 13, color: "#DCEBFF", marginTop: 2 },
+  subtitle: { fontFamily: "Nunito_400Regular", fontSize: 13, color: "#D7EEFC", marginTop: 2 },
   segment: {
     flexDirection: "row",
     marginTop: 14,
@@ -560,6 +616,28 @@ const styles = StyleSheet.create({
   sectionRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginTop: 6 },
   sectionTitle: { fontFamily: "Raleway_700Bold", fontSize: 15, color: Colors.textPrimary, marginTop: 6 },
   sectionMeta: { fontFamily: "Nunito_600SemiBold", fontSize: 12, color: Colors.textMuted },
+  pager: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 4,
+    gap: 10,
+  },
+  pagerBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 14,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: Colors.chipBackground,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  pagerBtnDisabled: { opacity: 0.5 },
+  pagerText: { fontFamily: "Nunito_700Bold", fontSize: 13.5, color: Colors.primaryDark },
+  pagerTextDisabled: { color: Colors.textMuted },
+  pagerInfo: { fontFamily: "Nunito_600SemiBold", fontSize: 12.5, color: Colors.textMuted },
   footnote: { fontFamily: "Nunito_400Regular", fontSize: 11.5, color: Colors.textMuted, textAlign: "center", marginTop: 6 },
 
   avatarFallback: { backgroundColor: Colors.primaryDark, alignItems: "center", justifyContent: "center" },
@@ -604,10 +682,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  myRankHash: { fontFamily: "Raleway_700Bold", fontSize: 14, color: "#DCEBFF", marginTop: 4 },
+  myRankHash: { fontFamily: "Raleway_700Bold", fontSize: 14, color: "#D7EEFC", marginTop: 4 },
   myRankValue: { fontFamily: "Raleway_700Bold", fontSize: 24, color: "#FFFFFF" },
   myTitle: { fontFamily: "Raleway_700Bold", fontSize: 16, color: "#FFFFFF" },
-  mySub: { fontFamily: "Nunito_400Regular", fontSize: 12.5, color: "#DCEBFF" },
+  mySub: { fontFamily: "Nunito_400Regular", fontSize: 12.5, color: "#D7EEFC" },
   myStats: { flexDirection: "row", gap: 8 },
   myStat: {
     flex: 1,
@@ -619,7 +697,7 @@ const styles = StyleSheet.create({
   },
   myStatTop: { flexDirection: "row", alignItems: "center", gap: 4 },
   myStatValue: { fontFamily: "Raleway_700Bold", fontSize: 15, color: "#FFFFFF" },
-  myStatLabel: { fontFamily: "Nunito_600SemiBold", fontSize: 11, color: "#CFE6FF" },
+  myStatLabel: { fontFamily: "Nunito_600SemiBold", fontSize: 11, color: "#D7EEFC" },
 
   stage: {
     borderRadius: 20,
@@ -670,7 +748,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  rowMe: { borderColor: Colors.primary, backgroundColor: "#EEF6FF" },
+  rowMe: { borderColor: Colors.primary, backgroundColor: "#EEF8FE" },
   rankBadge: {
     minWidth: 32,
     height: 32,
@@ -687,7 +765,7 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   youBadge: { backgroundColor: Colors.primary, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
   youBadgeText: { fontFamily: "Nunito_700Bold", fontSize: 9.5, color: "#FFFFFF" },
-  barTrack: { height: 4, borderRadius: 2, backgroundColor: "#E7EFFA", overflow: "hidden", marginTop: 2 },
+  barTrack: { height: 4, borderRadius: 2, backgroundColor: "#EEF8FE", overflow: "hidden", marginTop: 2 },
   barFill: { height: 4, borderRadius: 2 },
   rowMeta: { fontFamily: "Nunito_400Regular", fontSize: 12, color: Colors.textMuted },
   pointsPill: {
@@ -736,7 +814,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#EAF4FF",
+    backgroundColor: "#EEF8FE",
     borderRadius: 8,
     paddingHorizontal: 7,
     paddingVertical: 2,

@@ -1,24 +1,26 @@
+// mirrors the website palette (client/tailwind.config.ts: brand / navy /
+// accent / surface) so the app and site look like one product
 export const Colors = {
-  primary: "#208AEF",
-  primaryDark: "#0B63D0",
-  primaryDeep: "#0D3B66",
-  gradient: ["#208AEF", "#0B63D0"] as const,
+  primary: "#1597D4",
+  primaryDark: "#0B7CB8",
+  primaryDeep: "#102A43",
+  gradient: ["#1597D4", "#0A6DA3"] as const,
 
   background: "#FFFFFF",
-  softBackground: "#F5F9FF",
+  softBackground: "#F5FAFF",
 
-  textPrimary: "#0B1F3A",
-  textMuted: "#5B6B7F",
+  textPrimary: "#102A43",
+  textMuted: "#526477",
   textOnPrimary: "#FFFFFF",
 
-  border: "#DCE7F5",
-  chipBackground: "#F4F8FF",
-  dotInactive: "#C9D9EC",
+  border: "#E2E8F0",
+  chipBackground: "#EEF8FE",
+  dotInactive: "#CBD5E1",
 
   // brand accent (logo red) + status colors
-  accent: "#E8262A",
-  success: "#1B7F4D",
-  successSoft: "#E6F6EE",
+  accent: "#F21D2F",
+  success: "#059669",
+  successSoft: "#ECFDF5",
   warning: "#F59E0B",
   warningSoft: "#FFF4E0",
   danger: "#E5484D",

@@ -282,7 +282,7 @@ export default function CourseDetailsScreen() {
             <Ionicons
               name="pricetag-outline"
               size={12}
-              color={isFree ? "#1B7F4D" : Colors.primaryDark}
+              color={isFree ? "#059669" : Colors.primaryDark}
             />
             <Text style={[styles.chipText, isFree && styles.chipTextFree]}>
               {isFree ? "Free" : `Rs. ${course.price}`}
@@ -302,7 +302,7 @@ export default function CourseDetailsScreen() {
             <Text style={styles.sectionTitle}>What you'll learn</Text>
             {course.benefits!.map((benefit, i) => (
               <View key={i} style={styles.listRow}>
-                <Ionicons name="checkmark-circle" size={15} color="#1B7F4D" />
+                <Ionicons name="checkmark-circle" size={15} color="#059669" />
                 <Text style={styles.listText}>{benefit.title}</Text>
               </View>
             ))}
@@ -535,7 +535,7 @@ const styles = StyleSheet.create({
     color: Colors.primaryDark,
   },
   chipTextFree: {
-    color: "#1B7F4D",
+    color: "#059669",
   },
   sectionCard: {
     backgroundColor: Colors.background,

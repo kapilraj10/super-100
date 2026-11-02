@@ -10,6 +10,7 @@ import {
 import mongoose from "mongoose";
 import ExcelJS from "exceljs";
 import { uploadMedia } from "../utils/media";
+import { cachedQuizData, invalidateQuizCache } from "../utils/quizCache";
 
 // public shape of a question — never leaks correctIndex/explanation
 const toPublicQuestion = (q: IQuiz["questions"][number]) => ({
@@ -127,6 +128,7 @@ export const uploadQuiz = CatchAsyncError(
       }
 
       const quiz = await QuizModel.create(data);
+      await invalidateQuizCache();
 
       res.status(201).json({
         success: true,
@@ -185,6 +187,7 @@ export const editQuiz = CatchAsyncError(
       }
 
       await quiz.save();
+      await invalidateQuizCache();
 
       res.status(200).json({
         success: true,
@@ -209,6 +212,7 @@ export const deleteQuiz = CatchAsyncError(
       }
 
       await quiz.deleteOne({ _id: id });
+      await invalidateQuizCache();
 
       res.status(200).json({
         success: true,
@@ -237,11 +241,14 @@ export const getAllQuizzes = CatchAsyncError(
         query.isPremium = premium === "true";
       }
 
-      const quizzes = await QuizModel.find(query).sort({ createdAt: -1 });
+      const key = `list:${JSON.stringify(query)}`;
+      const quizzes = await cachedQuizData(key, async () =>
+        (await QuizModel.find(query).sort({ createdAt: -1 })).map(toPublicQuiz),
+      );
 
       res.status(200).json({
         success: true,
-        quizzes: quizzes.map(toPublicQuiz),
+        quizzes,
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
@@ -255,15 +262,22 @@ export const getSingleQuiz = CatchAsyncError(
     try {
       const { id } = req.params;
 
-      const quiz = await QuizModel.findById(id);
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return next(new ErrorHandler("Quiz not found", 404));
+      }
 
-      if (!quiz || !quiz.isActive) {
+      const quiz = await cachedQuizData(`one:${id}`, async () => {
+        const doc = await QuizModel.findById(id);
+        return doc && doc.isActive ? toPublicQuiz(doc) : null;
+      });
+
+      if (!quiz) {
         return next(new ErrorHandler("Quiz not found", 404));
       }
 
       res.status(200).json({
         success: true,
-        quiz: toPublicQuiz(quiz),
+        quiz,
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
@@ -291,7 +305,9 @@ export const getAdminQuizzes = CatchAsyncError(
 export const getQuizCategories = CatchAsyncError(
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
-      const categories = await QuizModel.distinct("category", { isActive: true });
+      const categories = await cachedQuizData("categories", () =>
+        QuizModel.distinct("category", { isActive: true }),
+      );
 
       res.status(200).json({
         success: true,
@@ -681,6 +697,7 @@ export const bulkImportQuiz = CatchAsyncError(
         const quiz = await QuizModel.create(quizData);
         created.push(quiz);
       }
+      if (created.length) await invalidateQuizCache();
 
       res.status(201).json({
         success: true,

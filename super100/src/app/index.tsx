@@ -18,7 +18,7 @@ export default function Index() {
   if (onboarded === null || status === "initializing") {
     return (
       <View style={styles.loader}>
-        <ActivityIndicator size="large" color="#208AEF" />
+        <ActivityIndicator size="large" color="#1597D4" />
       </View>
     );
   }

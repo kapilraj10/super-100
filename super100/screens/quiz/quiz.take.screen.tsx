@@ -672,7 +672,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   gridItemAnswered: {
-    backgroundColor: "#EAF4FF",
+    backgroundColor: "#EEF8FE",
     borderColor: Colors.primary,
   },
   gridItemCurrent: {

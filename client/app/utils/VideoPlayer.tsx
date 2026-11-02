@@ -125,6 +125,10 @@ const VideoPlayer: FC<Props> = (props) => {
   const [fullscreen, setFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [flash, setFlash] = useState<string | null>(null);
+  // YouTube shows its own thumbnail + red play button before the first play
+  // and a related-videos grid at the end — keep our own cover over both
+  const [ytStarted, setYtStarted] = useState(false);
+  const [ytEnded, setYtEnded] = useState(false);
 
   const sourceKey = props.kind === "html5" ? props.src : props.youtubeId;
 
@@ -137,6 +141,8 @@ const VideoPlayer: FC<Props> = (props) => {
     setDuration(0);
     setBuffered(0);
     setMenu(null);
+    setYtStarted(false);
+    setYtEnded(false);
     const savedRate = readSavedRate();
 
     if (props.kind === "html5") {
@@ -220,6 +226,7 @@ const VideoPlayer: FC<Props> = (props) => {
       if (cancelled) return;
       player = new YT.Player(mount, {
         videoId: props.youtubeId,
+        host: "https://www.youtube-nocookie.com",
         width: "100%",
         height: "100%",
         playerVars: {
@@ -231,6 +238,8 @@ const VideoPlayer: FC<Props> = (props) => {
           iv_load_policy: 3,
           playsinline: 1,
           cc_load_policy: 0,
+          showinfo: 0,
+          origin: window.location.origin,
         },
         events: {
           onReady: () => {
@@ -292,6 +301,16 @@ const VideoPlayer: FC<Props> = (props) => {
             const S = YT.PlayerState;
             setPlaying(e.data === S.PLAYING);
             setWaiting(e.data === S.BUFFERING);
+            if (e.data === S.PLAYING) {
+              setYtStarted(true);
+              setYtEnded(false);
+            }
+            if (e.data === S.ENDED) {
+              setYtEnded(true);
+              // rewind so pressing play again restarts instead of showing the grid
+              player.seekTo(0, true);
+              player.pauseVideo();
+            }
             if (e.data === S.PLAYING) setQualityOptions(engineRef.current?.qualities() ?? []);
           },
           onPlaybackQualityChange: (e: any) => {
@@ -486,7 +505,26 @@ const VideoPlayer: FC<Props> = (props) => {
           className="absolute inset-0 w-full h-full object-contain"
         />
       ) : (
-        <div ref={ytHostRef} className="absolute inset-0 [&>iframe]:w-full [&>iframe]:h-full" />
+        <>
+          {/* the iframe is 3x taller than the frame and centred: the 16:9 video
+              stays the same size in the middle, while YouTube's title bar,
+              channel avatar, "Watch on YouTube" logo and pause "More videos"
+              strip sit in the letterbox above/below and get clipped */}
+          <div
+            ref={ytHostRef}
+            className="pointer-events-none absolute inset-x-0 top-[-100%] h-[300%] [&>iframe]:w-full [&>iframe]:h-full"
+          />
+          {(!ytStarted || ytEnded) && (
+            <div className="pointer-events-none absolute inset-0 bg-black">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`https://i.ytimg.com/vi/${props.youtubeId}/hqdefault.jpg`}
+                alt=""
+                className="w-full h-full object-cover opacity-80"
+              />
+            </div>
+          )}
+        </>
       )}
 
       {/* click layer: play/pause on click, fullscreen on double-click; also stops
