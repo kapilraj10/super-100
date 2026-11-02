@@ -13,15 +13,38 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useVideoPlayer, VideoView, VideoSource, VideoTrack } from "expo-video";
-import WebLessonPlayer, { type WebLessonSource } from "@components/courses/web.lesson.player";
+import WebLessonPlayer, {
+  type WebLessonPlayerHandle,
+  type WebLessonSource,
+} from "@components/courses/web.lesson.player";
+
+const SKIP_SECONDS = 10;
+
+// loaded lazily so an older dev build without the native module still opens
+// the player — fullscreen then just stays portrait instead of crashing
+const lockOrientation = async (landscape: boolean) => {
+  try {
+    const SO = require("expo-screen-orientation") as typeof import("expo-screen-orientation");
+    await SO.lockAsync(
+      landscape
+        ? SO.OrientationLock.LANDSCAPE
+        : SO.OrientationLock.PORTRAIT_UP,
+    );
+  } catch {
+    // native module missing — ignore
+  }
+};
 
 import {
   CourseLecture,
@@ -409,6 +432,49 @@ export default function CoursePlayerScreen() {
     setSelectedSubject(null);
   }, [player]);
 
+  // ---- fullscreen + ±10s ---------------------------------------------------
+  const webPlayerRef = useRef<WebLessonPlayerHandle>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const { width: winW, height: winH } = useWindowDimensions();
+
+  const seekBy = useCallback(
+    (seconds: number) => {
+      if (usingWebRef.current) {
+        webPlayerRef.current?.seekBy(seconds);
+        return;
+      }
+      const duration = player.duration || Infinity;
+      player.currentTime = Math.min(
+        Math.max((player.currentTime || 0) + seconds, 0),
+        duration,
+      );
+    },
+    [player],
+  );
+
+  const toggleFullscreen = useCallback(() => {
+    setFullscreen((fs) => {
+      const next = !fs;
+      if (next) scrollRef.current?.scrollTo({ y: 0, animated: false });
+      void lockOrientation(next);
+      return next;
+    });
+  }, []);
+
+  // always leave the screen in portrait
+  useEffect(() => () => void lockOrientation(false), []);
+
+  // Android back exits fullscreen first
+  useEffect(() => {
+    if (!fullscreen) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      toggleFullscreen();
+      return true;
+    });
+    return () => sub.remove();
+  }, [fullscreen, toggleFullscreen]);
+
   // Android back button returns to the subject list before leaving the screen
   useEffect(() => {
     if (!hasSubjectPicker || selectedSubject === null) return;
@@ -644,7 +710,9 @@ export default function CoursePlayerScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, fullscreen && styles.screenFullscreen]}>
+      <StatusBar hidden={fullscreen} />
+      {fullscreen ? null : (
       <ScreenHeader
         title={hasSubjectPicker ? selectedSubject || "General" : "Now Learning"}
         subtitle={progress ? `${progress.percentage}% complete` : "Course"}
@@ -667,15 +735,24 @@ export default function CoursePlayerScreen() {
           ) : undefined
         }
       />
+      )}
 
       <ScrollView
+        ref={scrollRef}
+        scrollEnabled={!fullscreen}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 90 }}
       >
-        <View style={styles.playerWrap}>
+        <View
+          style={[
+            styles.playerWrap,
+            fullscreen && [styles.playerWrapFullscreen, { width: winW, height: winH }],
+          ]}
+        >
           {webSource ? (
-            <View style={styles.player}>
+            <View style={fullscreen ? styles.playerFullscreen : styles.player}>
               <WebLessonPlayer
+                ref={webPlayerRef}
                 key={activeLectureId ?? "web"}
                 source={webSource}
                 startAt={webStartAt}
@@ -690,12 +767,51 @@ export default function CoursePlayerScreen() {
           ) : (
             <VideoView
               player={player}
-              style={styles.player}
-              fullscreenOptions={{ enable: true }}
+              style={fullscreen ? styles.playerFullscreen : styles.player}
+              // our own button below handles fullscreen (landscape + ±10s)
+              fullscreenOptions={{ enable: false }}
               allowsPictureInPicture
               contentFit="contain"
             />
           )}
+
+          {/* ±10s + fullscreen — top-right so it stays clear of the
+              player's own bottom control bar */}
+          <View
+            style={[styles.overlayBar, fullscreen && { top: 14, right: 18 }]}
+            pointerEvents="box-none"
+          >
+            <Pressable
+              style={styles.overlayBtn}
+              hitSlop={6}
+              onPress={() => seekBy(-SKIP_SECONDS)}
+              accessibilityLabel={`Back ${SKIP_SECONDS} seconds`}
+            >
+              <Ionicons name="play-back" size={15} color="#FFFFFF" />
+              <Text style={styles.overlayBtnText}>{SKIP_SECONDS}</Text>
+            </Pressable>
+            <Pressable
+              style={styles.overlayBtn}
+              hitSlop={6}
+              onPress={() => seekBy(SKIP_SECONDS)}
+              accessibilityLabel={`Forward ${SKIP_SECONDS} seconds`}
+            >
+              <Text style={styles.overlayBtnText}>{SKIP_SECONDS}</Text>
+              <Ionicons name="play-forward" size={15} color="#FFFFFF" />
+            </Pressable>
+            <Pressable
+              style={styles.overlayBtn}
+              hitSlop={6}
+              onPress={toggleFullscreen}
+              accessibilityLabel={fullscreen ? "Exit full screen" : "Full screen"}
+            >
+              <Ionicons
+                name={fullscreen ? "contract" : "expand"}
+                size={17}
+                color="#FFFFFF"
+              />
+            </Pressable>
+          </View>
         </View>
 
         {/* playback controls bar — speed + quality (the embedded VdoCipher /
@@ -819,7 +935,7 @@ export default function CoursePlayerScreen() {
                           : isActive
                             ? Colors.primary
                             : isDone
-                              ? "#1B7F4D"
+                              ? "#059669"
                               : Colors.primaryDark
                       }
                     />
@@ -931,7 +1047,7 @@ export default function CoursePlayerScreen() {
                         <Ionicons
                           name={isDone ? "checkmark-circle" : "play-circle-outline"}
                           size={18}
-                          color={isDone ? "#1B7F4D" : Colors.primaryDark}
+                          color={isDone ? "#059669" : Colors.primaryDark}
                         />
                         <Text style={styles.sheetRowText} numberOfLines={1}>
                           {lecture.title}
@@ -1010,6 +1126,42 @@ const styles = StyleSheet.create({
   },
   playerWrap: {
     backgroundColor: "#000000",
+  },
+  screenFullscreen: {
+    backgroundColor: "#000000",
+  },
+  playerWrapFullscreen: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    zIndex: 50,
+    elevation: 50,
+  },
+  playerFullscreen: {
+    flex: 1,
+  },
+  overlayBar: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    flexDirection: "row",
+    gap: 8,
+  },
+  overlayBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    height: 32,
+    minWidth: 32,
+    paddingHorizontal: 8,
+    borderRadius: 16,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    justifyContent: "center",
+  },
+  overlayBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "700",
   },
   player: {
     width: "100%",

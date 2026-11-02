@@ -7,9 +7,22 @@ import sendMail from "./sendMail";
 export interface PendingRegistrationUser {
   name: string;
   email: string;
+  phone?: string;
   password: string;
   avatar?: string;
 }
+
+// Nepali mobile numbers: 10 digits starting with 9 (98…, 97…, 96…), with an
+// optional +977 / 977 / 0 prefix and spaces or dashes. Returns the bare
+// 10-digit number, or null when it isn't a valid mobile number.
+export const normalizePhone = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  let digits = value.replace(/[\s\-()]/g, "");
+  if (digits.startsWith("+")) digits = digits.slice(1);
+  if (/^977\d{10}$/.test(digits)) digits = digits.slice(3);
+  else if (/^0\d{10}$/.test(digits)) digits = digits.slice(1);
+  return /^9\d{9}$/.test(digits) ? digits : null;
+};
 
 interface ActivationToken {
   token: string;

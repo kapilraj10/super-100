@@ -389,7 +389,7 @@ const styles = StyleSheet.create({
   },
   barQuiz: {
     width: "100%",
-    backgroundColor: "#7FB7FF",
+    backgroundColor: "#7CC6F1",
   },
   barEmpty: {
     width: 14,
@@ -420,7 +420,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   legendQuiz: {
-    backgroundColor: "#7FB7FF",
+    backgroundColor: "#7CC6F1",
   },
   legendText: {
     fontFamily: "Nunito_600SemiBold",

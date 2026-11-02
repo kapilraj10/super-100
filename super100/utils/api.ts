@@ -169,6 +169,7 @@ async function request(
 export async function registerUser(payload: {
   name: string;
   email: string;
+  phone: string;
   password: string;
 }): Promise<{ message: string; activationToken: string }> {
   const data = await request("/registration", {
@@ -459,8 +460,14 @@ export interface LeaderboardEntry {
 export interface LeaderboardData {
   leaderboard: LeaderboardEntry[];
   total: number;
+  page: number;
+  totalPages: number;
   me: LeaderboardEntry | null;
+  // the student one rank above "me" (may be on another page)
+  ahead: LeaderboardEntry | null;
 }
+
+export const LEADERBOARD_PAGE_SIZE = 10;
 
 // CEE toppers added by the admin (separate from the automatic test leaderboard)
 export interface CeeRanker {
@@ -684,19 +691,38 @@ export async function fetchDashboard(): Promise<DashboardData> {
 interface LeaderboardEnvelope extends ApiEnvelope {
   leaderboard?: LeaderboardEntry[];
   total?: number;
+  page?: number;
+  totalPages?: number;
   me?: LeaderboardEntry | null;
+  ahead?: LeaderboardEntry | null;
 }
 
 export async function fetchLeaderboard(
   category?: string,
+  page = 1,
 ): Promise<LeaderboardData> {
-  const query = category ? `?category=${encodeURIComponent(category)}` : "";
-  const data = await request(`/leaderboard${query}`, { auth: true });
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(LEADERBOARD_PAGE_SIZE),
+  });
+  if (category) params.set("category", category);
+  const data = await request(`/leaderboard?${params.toString()}`, { auth: true });
   const envelope = data as LeaderboardEnvelope;
+  const leaderboard = envelope.leaderboard ?? [];
+  const me = envelope.me ?? null;
   return {
-    leaderboard: envelope.leaderboard ?? [],
+    leaderboard,
     total: envelope.total ?? 0,
-    me: envelope.me ?? null,
+    page: envelope.page ?? page,
+    totalPages: envelope.totalPages ?? 1,
+    me,
+    // older backends don't send "ahead" — fall back to this page's rows
+    ahead:
+      envelope.ahead !== undefined
+        ? envelope.ahead
+        : me
+          ? leaderboard.find((e) => e.rank === me.rank - 1) ?? null
+          : null,
   };
 }
 

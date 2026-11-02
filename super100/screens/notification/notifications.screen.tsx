@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   },
   cardUnread: {
     backgroundColor: "#F3F9FF",
-    borderColor: "#BFDDFB",
+    borderColor: "#B0DDF8",
   },
   iconWrap: {
     width: 34,

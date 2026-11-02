@@ -13,8 +13,21 @@ type Props = {
 const schema = Yup.object().shape({
   name: Yup.string().required("Enter your full name."),
   email: Yup.string().email("Enter a valid email address.").required("Enter your email address."),
+  phone: Yup.string()
+    .required("Enter your mobile number.")
+    .test("np-mobile", "Enter a valid 10-digit mobile number (98XXXXXXXX).", (v) =>
+      /^9\d{9}$/.test(normalizePhone(v)),
+    ),
   password: Yup.string().required("Enter your password.").min(6, "Password must be at least 6 characters."),
 });
+
+// strips spaces/dashes and a +977 / 977 / 0 prefix — the backend does the same
+const normalizePhone = (v = "") => {
+  let d = v.replace(/[\s\-()]/g, "").replace(/^\+/, "");
+  if (/^977\d{10}$/.test(d)) d = d.slice(3);
+  else if (/^0\d{10}$/.test(d)) d = d.slice(1);
+  return d;
+};
 
 const SignUp: FC<Props> = ({ setRoute }) => {
   const [show, setShow] = useState(false);
@@ -31,10 +44,10 @@ const SignUp: FC<Props> = ({ setRoute }) => {
   }, [isSuccess, error]);
 
   const formik = useFormik({
-    initialValues: { name: "", email: "", password: "" },
+    initialValues: { name: "", email: "", phone: "", password: "" },
     validationSchema: schema,
-    onSubmit: async ({ name, email, password }) => {
-      await register({ name, email, password });
+    onSubmit: async ({ name, email, phone, password }) => {
+      await register({ name, email, phone: normalizePhone(phone), password });
     },
   });
 
@@ -87,6 +100,27 @@ const SignUp: FC<Props> = ({ setRoute }) => {
           />
           {errors.email && touched.email && (
             <p className="mt-1 text-xs text-red-500 font-Poppins">{errors.email}</p>
+          )}
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 font-Poppins mb-1.5">
+            Mobile number
+          </label>
+          <input
+            type="tel"
+            name="phone"
+            inputMode="tel"
+            autoComplete="tel"
+            value={values.phone}
+            onChange={handleChange}
+            placeholder="98XXXXXXXX"
+            className={`w-full h-11 px-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border rounded-xl outline-none transition-all ${errors.phone && touched.phone
+                ? "border-red-500 focus:ring-2 focus:ring-red-500/10"
+                : "border-surface-200 dark:border-surface-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
+              } text-navy dark:text-white placeholder:text-surface-400`}
+          />
+          {errors.phone && touched.phone && (
+            <p className="mt-1 text-xs text-red-500 font-Poppins">{errors.phone}</p>
           )}
         </div>
         <div>

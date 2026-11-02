@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
   },
   methodChipActive: {
     borderColor: Colors.primary,
-    backgroundColor: "#EAF4FF",
+    backgroundColor: "#EEF8FE",
   },
   methodText: {
     fontFamily: "Nunito_600SemiBold",

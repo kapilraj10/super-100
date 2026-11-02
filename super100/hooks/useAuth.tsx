@@ -33,6 +33,7 @@ interface AuthContextValue {
   beginSignUp: (
     name: string,
     email: string,
+    phone: string,
     password: string
   ) => Promise<{ activationToken: string; message: string }>;
   confirmSignUp: (activationToken: string, otp: string) => Promise<void>;
@@ -96,8 +97,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const beginSignUp = useCallback(
-    (name: string, email: string, password: string) =>
-      registerUser({ name, email, password }),
+    (name: string, email: string, phone: string, password: string) =>
+      registerUser({ name, email, phone, password }),
     []
   );
 

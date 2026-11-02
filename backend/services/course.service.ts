@@ -2,6 +2,7 @@ import { Response } from "express";
 import CourseModel from "../models/course.model";
 import LiveClassModel from "../models/liveclass.model";
 import QuizModel from "../models/quiz.model";
+import { invalidateQuizCache } from "../utils/quizCache";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 
 // a user can open course content when enrolled/purchased, the course is free,
@@ -69,6 +70,8 @@ export const syncCourseResources = async (
     );
   }
   await Promise.all(ops);
+  // public quiz payloads include courseId
+  if (Array.isArray(quizIds)) await invalidateQuizCache();
 };
 
 // create course

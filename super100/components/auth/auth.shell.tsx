@@ -37,7 +37,7 @@ export default function AuthShell({
       behavior="padding"
     >
       <LinearGradient
-        colors={["#DDEEFF", "#F5F9FF", "#FFFFFF"]}
+        colors={["#DDEEFF", "#F5FAFF", "#FFFFFF"]}
         locations={[0, 0.45, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -86,7 +86,7 @@ export function FormBanner({
 }) {
   const palette = {
     error: { bg: Colors.dangerSoft, border: "#F5B7B9" },
-    info: { bg: "#EAF4FF", border: "#BFDDFB" },
+    info: { bg: "#EEF8FE", border: "#B0DDF8" },
     success: { bg: Colors.successSoft, border: "#A7DDBF" },
   }[tone];
   return (

@@ -75,6 +75,7 @@ const AllUsers = ({ isTeam }: Props) => {
         id: item._id,
         name: item.name,
         email: item.email,
+        phone: item.phone || "",
         role: item.role,
         courses: item.courses.length,
         created_at: format(item.createdAt),
@@ -85,7 +86,8 @@ const AllUsers = ({ isTeam }: Props) => {
   const filtered = rawRows.filter(
     (r) =>
       r.name?.toLowerCase().includes(search.toLowerCase()) ||
-      r.email?.toLowerCase().includes(search.toLowerCase()),
+      r.email?.toLowerCase().includes(search.toLowerCase()) ||
+      r.phone?.includes(search.trim()),
   );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
@@ -119,7 +121,7 @@ const AllUsers = ({ isTeam }: Props) => {
           <div className="p-4 border-b border-surface-100 dark:border-surface-800">
             <input
               type="text"
-              placeholder="Search users…"
+              placeholder="Search name, email or phone…"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -140,6 +142,9 @@ const AllUsers = ({ isTeam }: Props) => {
                     Email
                   </th>
                   <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
+                    Phone
+                  </th>
+                  <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
                     Role
                   </th>
                   <th className="text-left px-4 py-3 text-[12.5px] font-Poppins font-semibold uppercase tracking-wider text-surface-400">
@@ -157,7 +162,7 @@ const AllUsers = ({ isTeam }: Props) => {
                 {rows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={7}
                       className="text-center py-12 text-surface-400 font-Poppins text-[14px]"
                     >
                       No users found.
@@ -174,6 +179,15 @@ const AllUsers = ({ isTeam }: Props) => {
                       </td>
                       <td className="px-4 py-3 text-[13.5px] font-Poppins text-surface-500 dark:text-surface-400">
                         {row.email}
+                      </td>
+                      <td className="px-4 py-3 text-[13.5px] font-Poppins text-surface-500 dark:text-surface-400 whitespace-nowrap">
+                        {row.phone ? (
+                          <a href={`tel:${row.phone}`} className="hover:text-brand-600">
+                            {row.phone}
+                          </a>
+                        ) : (
+                          <span className="text-surface-300 dark:text-surface-600">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span

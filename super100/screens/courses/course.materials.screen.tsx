@@ -26,7 +26,7 @@ type Tab = "notes" | "slides";
 
 const KIND_STYLE: Record<MaterialKind, { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }> = {
   pdf: { icon: "document-text", color: "#D93025", bg: "#FDECEC" },
-  office: { icon: "document", color: "#1A5FB4", bg: "#E7F0FC" },
+  office: { icon: "document", color: "#0A6DA3", bg: "#EEF8FE" },
   image: { icon: "image", color: "#7C3AED", bg: "#F1EAFE" },
   video: { icon: "videocam", color: "#B45309", bg: "#FFF4E0" },
   link: { icon: "link", color: Colors.primaryDark, bg: Colors.chipBackground },

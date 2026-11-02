@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   thumbActive: {
-    borderColor: "#208AEF",
+    borderColor: "#1597D4",
     opacity: 1,
   },
   thumb: {

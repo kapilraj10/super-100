@@ -10,6 +10,15 @@ import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } 
 import { Link, useRouter } from "expo-router";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// strips spaces/dashes and a +977 / 977 / 0 prefix — the backend does the same
+function normalizePhone(value: string): string {
+  let d = value.replace(/[\s\-()]/g, "").replace(/^\+/, "");
+  if (/^977\d{10}$/.test(d)) d = d.slice(3);
+  else if (/^0\d{10}$/.test(d)) d = d.slice(1);
+  return d;
+}
+const PHONE_REGEX = /^9\d{9}$/; // Nepali mobile: 98XXXXXXXX
 const MIN_PASSWORD_LENGTH = 6; // matches backend user schema
 const OTP_LENGTH = 4; // backend activation code is 4 digits
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -19,6 +28,7 @@ type Step = "form" | "otp";
 interface FormErrors {
   name?: string;
   email?: string;
+  phone?: string;
   password?: string;
   confirmPassword?: string;
   otp?: string;
@@ -91,12 +101,14 @@ export default function RegisterScreen() {
   const { beginSignUp, confirmSignUp } = useAuth();
   const router = useRouter();
   const emailRef = useRef<TextInputInstance>(null);
+  const phoneRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
   const confirmRef = useRef<TextInputInstance>(null);
 
   const [step, setStep] = useState<Step>("form");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [otp, setOtp] = useState("");
@@ -124,6 +136,7 @@ export default function RegisterScreen() {
     const result = await beginSignUp(
       name.trim(),
       email.trim().toLowerCase(),
+      normalizePhone(phone),
       password,
     );
     setActivationToken(result.activationToken);
@@ -142,6 +155,11 @@ export default function RegisterScreen() {
       nextErrors.email = "Email is required";
     } else if (!EMAIL_REGEX.test(email.trim())) {
       nextErrors.email = "Please enter a valid email address";
+    }
+    if (!phone.trim()) {
+      nextErrors.phone = "Mobile number is required";
+    } else if (!PHONE_REGEX.test(normalizePhone(phone))) {
+      nextErrors.phone = "Enter a valid 10-digit mobile number (98XXXXXXXX)";
     }
     if (!password) {
       nextErrors.password = "Password is required";
@@ -294,13 +312,33 @@ export default function RegisterScreen() {
             textContentType="emailAddress"
             returnKeyType="next"
             submitBehavior="submit"
-            onSubmitEditing={() => passwordRef.current?.focus()}
+            onSubmitEditing={() => phoneRef.current?.focus()}
             value={email}
             onChangeText={(value) => {
               setEmail(value);
               clearError("email");
             }}
             error={errors.email}
+          />
+
+          <TextField
+            ref={phoneRef}
+            label="Mobile Number"
+            icon="call-outline"
+            placeholder="98XXXXXXXX"
+            keyboardType="phone-pad"
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+            maxLength={16}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            value={phone}
+            onChangeText={(value) => {
+              setPhone(value);
+              clearError("phone");
+            }}
+            error={errors.phone}
           />
 
           <View style={styles.passwordGroup}>

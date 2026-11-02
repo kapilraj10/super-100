@@ -1,6 +1,22 @@
 import AttemptModel from "../models/attempt.model";
 import QuizModel from "../models/quiz.model";
 import userModel from "../models/user.model";
+import { redis } from "../utils/redis";
+
+// The ranked list is cached in Redis (per category) and rebuilt only when it
+// changes: a submitted quiz attempt or a quiz edit bumps the version, which
+// makes every cached leaderboard stale at once. The TTL is a safety net for
+// things that don't bump it (e.g. a student renaming themselves).
+const LEADERBOARD_TTL_SECONDS = 10 * 60;
+const LEADERBOARD_VERSION_KEY = "leaderboard:cache:version";
+
+export const invalidateLeaderboardCache = async () => {
+  try {
+    await redis.incr(LEADERBOARD_VERSION_KEY);
+  } catch {
+    // falls back to the TTL if Redis is briefly unavailable
+  }
+};
 
 export interface LeaderboardEntry {
   rank?: number;
@@ -16,6 +32,29 @@ export interface LeaderboardEntry {
 // ranking rule: for each user we take their BEST score per quiz,
 // sum those into "points", and sort descending.
 export const computeLeaderboard = async (
+  category?: string
+): Promise<LeaderboardEntry[]> => {
+  let key: string | null = null;
+  try {
+    const version = (await redis.get(LEADERBOARD_VERSION_KEY)) || "0";
+    key = `leaderboard:cache:v${version}:${category || "__overall__"}`;
+    const hit = await redis.get(key);
+    if (hit) return JSON.parse(hit) as LeaderboardEntry[];
+  } catch {
+    key = null; // Redis down — compute from MongoDB
+  }
+
+  const ranked = await buildLeaderboard(category);
+
+  if (key) {
+    redis
+      .set(key, JSON.stringify(ranked), "EX", LEADERBOARD_TTL_SECONDS)
+      .catch(() => {});
+  }
+  return ranked;
+};
+
+const buildLeaderboard = async (
   category?: string
 ): Promise<LeaderboardEntry[]> => {
   const match: Record<string, unknown> = { status: "completed" };
