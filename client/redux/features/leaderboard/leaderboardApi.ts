@@ -3,8 +3,17 @@ import { apiSlice } from "../api/apiSlice";
 export const leaderboardApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getLeaderboard: builder.query({
-      query: ({ limit, category }: { limit?: number; category?: string }) => {
+      query: ({
+        limit,
+        category,
+        page,
+      }: {
+        limit?: number;
+        category?: string;
+        page?: number;
+      }) => {
         const params = new URLSearchParams();
+        if (page) params.set("page", String(page));
         if (limit) params.set("limit", String(limit));
         if (category) params.set("category", category);
         const qs = params.toString();

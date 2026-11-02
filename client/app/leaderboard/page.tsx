@@ -12,7 +12,9 @@ import {
 import { useSelector } from "react-redux";
 import { TableSkeleton } from "../components/ui/Skeleton";
 import EmptyState from "../components/ui/EmptyState";
-import { FiAward, FiTrendingUp, FiTarget } from "react-icons/fi";
+import { FiAward, FiChevronLeft, FiChevronRight } from "react-icons/fi";
+
+const PAGE_SIZE = 10;
 
 type Props = {};
 
@@ -20,14 +22,31 @@ const LeaderboardPage: FC<Props> = () => {
   const [open, setOpen] = useState(false);
   const [route, setRoute] = useState("Login");
   const [category, setCategory] = useState("");
+  const [page, setPage] = useState(1);
   const { user } = useSelector((state: any) => state.auth);
   const { data: catData } = useGetLeaderboardCategoriesQuery(undefined, {});
-  const { data, isLoading } = useGetLeaderboardQuery(
-    category ? { category } : {},
-  );
+  const { data, isLoading, isFetching } = useGetLeaderboardQuery({
+    page,
+    limit: PAGE_SIZE,
+    ...(category ? { category } : {}),
+  });
 
   const leaderboard: any[] = data?.leaderboard ?? [];
   const myRank = data?.me;
+  const currentPage: number = data?.page ?? page;
+  const totalPages: number = data?.totalPages ?? 1;
+  const firstPage = currentPage === 1;
+  const myRankOnPage = !!myRank && leaderboard.some((e) => e.userId === myRank.userId);
+
+  const selectCategory = (cat: string) => {
+    setCategory(cat);
+    setPage(1);
+  };
+  const goToPage = (next: number) => {
+    if (next < 1 || next > totalPages || isFetching) return;
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const medal = (rank: number) =>
     rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
   const medalColor = (rank: number) =>
@@ -65,7 +84,7 @@ const LeaderboardPage: FC<Props> = () => {
         {/* Category filters */}
         <div className="flex flex-wrap gap-2 justify-center mb-8">
           <button
-            onClick={() => setCategory("")}
+            onClick={() => selectCategory("")}
             className={`px-4 py-2 rounded-full font-Poppins text-sm font-medium transition-all ${
               category === ""
                 ? "bg-brand-600 text-white shadow-brand"
@@ -77,7 +96,7 @@ const LeaderboardPage: FC<Props> = () => {
           {(catData?.categories ?? []).map((cat: string) => (
             <button
               key={cat}
-              onClick={() => setCategory(cat)}
+              onClick={() => selectCategory(cat)}
               className={`px-4 py-2 rounded-full font-Poppins text-sm font-medium transition-all ${
                 category === cat
                   ? "bg-brand-600 text-white shadow-brand"
@@ -93,8 +112,8 @@ const LeaderboardPage: FC<Props> = () => {
           <TableSkeleton rows={10} cols={4} />
         ) : (
           <>
-            {/* Top 3 podium */}
-            {leaderboard.length >= 3 && (
+            {/* Top 3 podium — first page only */}
+            {firstPage && leaderboard.length >= 3 && (
               <div className="flex items-end justify-center gap-4 mb-10 px-4">
                 {[leaderboard[1], leaderboard[0], leaderboard[2]].map((entry, i) => {
                   if (!entry) return <div key={i} />;
@@ -132,8 +151,17 @@ const LeaderboardPage: FC<Props> = () => {
               </div>
             )}
 
-            {/* Full list */}
-            <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 overflow-hidden mb-6">
+            {!firstPage && leaderboard.length > 0 && (
+              <div className="flex items-center justify-between mb-3 font-Poppins">
+                <h2 className="text-sm font-semibold text-navy dark:text-white">
+                  Rank {leaderboard[0]?.rank} – {leaderboard[leaderboard.length - 1]?.rank}
+                </h2>
+                <span className="text-xs text-surface-500">{data?.total} students</span>
+              </div>
+            )}
+
+            {/* 10 per page */}
+            <div className={`transition-opacity ${isFetching ? "opacity-60" : ""} rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 overflow-hidden mb-6`}>
               {leaderboard.length === 0 ? (
                 <EmptyState
                   icon={<FiAward size={28} />}
@@ -187,8 +215,34 @@ const LeaderboardPage: FC<Props> = () => {
               )}
             </div>
 
-            {/* My rank */}
-            {myRank && myRank.rank > (leaderboard.length || 0) && (
+            {/* pager */}
+            {totalPages > 1 && (
+              <nav
+                aria-label="Leaderboard pages"
+                className="flex items-center justify-between gap-3 mb-6 font-Poppins"
+              >
+                <button
+                  onClick={() => goToPage(currentPage - 1)}
+                  disabled={currentPage <= 1 || isFetching}
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-surface-200 dark:border-surface-700 text-sm font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-950/40 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent transition-colors"
+                >
+                  <FiChevronLeft size={16} /> Previous
+                </button>
+                <span className="text-sm text-surface-500 dark:text-surface-400">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <button
+                  onClick={() => goToPage(currentPage + 1)}
+                  disabled={currentPage >= totalPages || isFetching}
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-surface-200 dark:border-surface-700 text-sm font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-950/40 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent transition-colors"
+                >
+                  Next <FiChevronRight size={16} />
+                </button>
+              </nav>
+            )}
+
+            {/* My rank — when I'm not on the page being viewed */}
+            {myRank && !myRankOnPage && (
               <div className="rounded-2xl bg-brand-50 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-900 px-5 py-4 flex items-center justify-between font-Poppins">
                 <div className="flex items-center gap-3">
                   <span className="text-sm text-surface-600 dark:text-surface-400">Your rank</span>
