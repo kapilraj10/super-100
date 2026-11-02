@@ -236,7 +236,7 @@ export default function ChatListScreen() {
                     : "Tap “Chat with Mentor” above to start messaging."}
                 </Text>
               </View>
-            ) : null
+            ) : undefined
           }
         />
       )}

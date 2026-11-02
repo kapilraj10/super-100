@@ -33,11 +33,11 @@ export default function PrimaryButton({
   }));
 
   const handlePressIn = useCallback(() => {
-    scale.value = withSpring(0.96, { damping: 18, stiffness: 320 });
+    scale.set(withSpring(0.96, { damping: 18, stiffness: 320 }));
   }, [scale]);
 
   const handlePressOut = useCallback(() => {
-    scale.value = withSpring(1, { damping: 14, stiffness: 260 });
+    scale.set(withSpring(1, { damping: 14, stiffness: 260 }));
   }, [scale]);
 
   return (

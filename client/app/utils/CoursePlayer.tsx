@@ -1,12 +1,13 @@
 import React, { FC, useEffect, useState } from "react";
 import axios from "axios";
+import VideoPlayer from "./VideoPlayer";
 
 type Props = {
   videoUrl: string;
   title: string;
 };
 
-const CoursePlayer: FC<Props> = ({ videoUrl }) => {
+const CoursePlayer: FC<Props> = ({ videoUrl, title }) => {
   const [videoData, setVideoData] = useState({
     otp: "",
     playbackInfo: "",
@@ -51,37 +52,12 @@ const CoursePlayer: FC<Props> = ({ videoUrl }) => {
 
   return (
     <div
-      style={{ position: "relative", paddingTop: "56.25%", overflow: "hidden" }}
+      style={{ position: "relative", paddingTop: "56.25%", overflow: "hidden", background: "#000" }}
     >
       {playerType === "youtube" && youtubeId && (
-        <iframe
-          src={`https://www.youtube.com/embed/${youtubeId}`}
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: "100%",
-            height: "100%",
-            border: 0,
-          }}
-          allowFullScreen={true}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        ></iframe>
+        <VideoPlayer kind="youtube" youtubeId={youtubeId} title={title} />
       )}
-      {playerType === "html5" && (
-        <video
-          src={videoUrl}
-          controls
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: "100%",
-            height: "100%",
-            border: 0,
-          }}
-        />
-      )}
+      {playerType === "html5" && <VideoPlayer kind="html5" src={videoUrl} title={title} />}
       {playerType === "vdocipher" && videoData.otp && videoData.playbackInfo !== "" && (
         <iframe
           src={`https://player.vdocipher.com/v2/?otp=${videoData?.otp}&playbackInfo=${videoData.playbackInfo}&player=3thUX4gz2Z2U5DvN`}

@@ -10,7 +10,8 @@ import {
   Text,
   useWindowDimensions,
   View,
-  type ViewToken,
+  type ListViewToken,
+  type ScrollViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -34,7 +35,7 @@ export default function SlideViewer({
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<CourseMaterial>>(null);
-  const thumbsRef = useRef<ScrollView>(null);
+  const thumbsRef = useRef<ScrollViewInstance>(null);
   const [index, setIndex] = useState(startIndex ?? 0);
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export default function SlideViewer({
   }, [index, startIndex]);
 
   const onViewableItemsChanged = useCallback(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
       const first = viewableItems[0];
       if (first?.index != null) setIndex(first.index);
     },

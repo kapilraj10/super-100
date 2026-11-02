@@ -27,6 +27,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY --from=builder /app/package*.json ./
+# `next start` reads next.config.js at runtime — without it the image
+# optimizer has no allowed domains and every remote thumbnail 400s
+COPY --from=builder /app/next.config.js ./next.config.js
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/node_modules ./node_modules

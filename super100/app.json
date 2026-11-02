@@ -22,7 +22,7 @@
     "android": {
       "package": "com.kapil.super100",
       "allowBackup": false,
-      "versionCode": 9,
+      "versionCode": 11,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/icon-adaptive.png"
@@ -73,7 +73,11 @@
         {
           "android": {
             "minSdkVersion": 28,
-            "buildArchs": ["armeabi-v7a", "arm64-v8a"]
+            "buildArchs": [
+              "armeabi-v7a",
+              "arm64-v8a"
+            ],
+            "useLegacyPackaging": true
           }
         }
       ],
@@ -85,7 +89,9 @@
           "color": "#208AEF",
           "defaultChannel": "default"
         }
-      ]
+      ],
+      "expo-font",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

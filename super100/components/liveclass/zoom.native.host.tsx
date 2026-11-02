@@ -7,7 +7,8 @@ import type { MeetingJoinPayload } from "@utils/api";
 // Live classes now always open the web app's /mobile-meeting page in a
 // WebView (see constants/zoom.ts). This file keeps the old API so the meeting
 // screen is unchanged; to bring the native SDK back, restore this file from
-// git history and re-add the package + withSecureZoomActivities plugin.
+// git history and re-add the package, the withSecureZoomActivities plugin
+// and patches/@zoom+meetingsdk-react-native+7.0.5.patch (its Gradle fix).
 
 export type NativeMeetingPhase =
   | "idle"

@@ -54,8 +54,8 @@ function Chip({ option, selected, onSelect }: ChipProps) {
   return (
     <Pressable
       onPress={onSelect}
-      onPressIn={() => (scale.value = withSpring(0.94, { damping: 18 }))}
-      onPressOut={() => (scale.value = withSpring(1, { damping: 14 }))}
+      onPressIn={() => scale.set(withSpring(0.94, { damping: 18 }))}
+      onPressOut={() => scale.set(withSpring(1, { damping: 14 }))}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       style={[styles.chipOuter, option.length > 12 && styles.chipWide]}
