@@ -17,6 +17,8 @@ export interface IUser extends Document {
   role: string;
   isVerified: boolean;
   courses: Array<{ courseId: string }>;
+  // individually purchased subjects of a course (full-course owners are in `courses`)
+  subjects: Array<{ courseId: string; subject: string }>;
   examType?: string;
   targetYear?: string;
   pushTokens?: string[];
@@ -69,6 +71,13 @@ const userSchema: Schema<IUser> = new mongoose.Schema(
     courses: [
       {
         courseId: String,
+      },
+    ],
+    subjects: [
+      {
+        _id: false,
+        courseId: String,
+        subject: String,
       },
     ],
     examType: {

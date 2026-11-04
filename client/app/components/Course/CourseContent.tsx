@@ -1,6 +1,7 @@
 import { useGetCourseContentQuery } from "@/redux/features/courses/coursesApi";
 import React, { useMemo, useState } from "react";
-import { FiBookOpen, FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { FiBookOpen, FiChevronLeft, FiChevronRight, FiLock } from "react-icons/fi";
+import Link from "next/link";
 import Loader from "../Loader/Loader";
 import Heading from "@/app/utils/Heading";
 import CourseContentMedia from "./CourseContentMedia";
@@ -28,6 +29,8 @@ const CourseContent = ({ id, user }: Props) => {
   const data = contentData?.content;
   const slides = contentData?.slides ?? [];
   const notes = contentData?.notes ?? [];
+  // subjects of this course the user hasn't bought (subject-wise purchase)
+  const lockedSubjects: string[] = contentData?.access?.lockedSubjects ?? [];
 
   const [activeVideo, setActiveVideo] = useState(0);
   // courses with several subjects open on a subject picker; picking one
@@ -52,7 +55,9 @@ const CourseContent = ({ id, user }: Props) => {
     return result;
   }, [data]);
 
-  const hasSubjectPicker = subjects.length >= 2 && subjects.some((x) => x.name);
+  const hasSubjectPicker =
+    (subjects.length >= 2 || lockedSubjects.length > 0) &&
+    subjects.some((x) => x.name);
   const current = hasSubjectPicker
     ? subjects.find((x) => x.name === selectedSubject)
     : undefined;
@@ -109,6 +114,25 @@ const CourseContent = ({ id, user }: Props) => {
                   </span>
                   <FiChevronRight className="shrink-0 text-surface-400" size={18} />
                 </button>
+              ))}
+              {lockedSubjects.map((name) => (
+                <Link
+                  key={`locked-${name}`}
+                  href={`/course/${id}`}
+                  className="flex items-center gap-4 text-left rounded-2xl border border-dashed border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/40 p-5 opacity-80 hover:opacity-100 transition-opacity"
+                >
+                  <span className="shrink-0 w-12 h-12 rounded-xl bg-surface-100 dark:bg-surface-800 text-surface-400 flex items-center justify-center">
+                    <FiLock size={20} />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-Poppins font-semibold text-navy dark:text-white truncate">
+                      {name}
+                    </span>
+                    <span className="block text-[13px] font-Poppins text-brand-600 dark:text-brand-400">
+                      Locked · Buy this subject
+                    </span>
+                  </span>
+                </Link>
               ))}
             </div>
           </div>

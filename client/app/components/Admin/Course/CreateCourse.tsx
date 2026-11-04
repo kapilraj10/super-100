@@ -4,7 +4,11 @@ import CourseInformation from "./CourseInformation";
 import CourseOptions from "./CourseOptions";
 import CourseData from "./CourseData";
 import CourseLinks from "./CourseLinks";
-import CourseContent, { emptyVideo } from "./CourseContent";
+import CourseContent, {
+  emptyVideo,
+  subjectPricesPayload,
+  type SubjectPriceMap,
+} from "./CourseContent";
 import CoursePreview from "./CoursePreview";
 import { useCreateCourseMutation } from "../../../../redux/features/courses/coursesApi";
 import { toast } from "react-hot-toast";
@@ -53,6 +57,7 @@ const CreateCourse = (props: Props) => {
   const [linkedQuizzes, setLinkedQuizzes] = useState<string[]>([]);
   const [slides, setSlides] = useState<any[]>([]);
   const [notes, setNotes] = useState<any[]>([]);
+  const [subjectPrices, setSubjectPrices] = useState<SubjectPriceMap>({});
 
 
   const handleSubmit = async () => {
@@ -91,7 +96,12 @@ const CreateCourse = (props: Props) => {
       name: courseInfo.name,
       description: courseInfo.description,
       categories: courseInfo.categories,
-      price: courseInfo.price,
+      // course price = total of the subject prices (also enforced by the API)
+      price: subjectPricesPayload(courseContentData, subjectPrices).reduce(
+        (sum, p) => sum + p.price,
+        0
+      ),
+      subjectPrices: subjectPricesPayload(courseContentData, subjectPrices),
       estimatedPrice: courseInfo.estimatedPrice,
       tags: courseInfo.tags,
       thumbnail: courseInfo.thumbnail,
@@ -161,6 +171,8 @@ const CreateCourse = (props: Props) => {
             setSlides={setSlides}
             notes={notes}
             setNotes={setNotes}
+            subjectPrices={subjectPrices}
+            setSubjectPrices={setSubjectPrices}
           />
         )}
 

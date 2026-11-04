@@ -22,6 +22,7 @@ import {
   CourseLinkedLiveClass,
   CoursePaymentStatus,
   CourseResources,
+  SubjectPurchaseState,
   fetchCourseDetail,
   fetchCoursePaymentStatus,
   fetchCourseResources,
@@ -65,6 +66,10 @@ export default function CourseDetailsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [payStatus, setPayStatus] = useState<CoursePaymentStatus | null>(null);
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+  // per-subject purchase state + subjects already owned
+  const [subjectStates, setSubjectStates] = useState<SubjectPurchaseState[] | null>(null);
+  const [ownedSubjects, setOwnedSubjects] = useState<string[]>([]);
+  const [payableCourse, setPayableCourse] = useState<number | null>(null);
   const [resources, setResources] = useState<CourseResources | null>(null);
   const [demoSource, setDemoSource] = useState<string | null>(null);
   // VdoCipher (DRM) / YouTube demos can't play in expo-video — WebView instead
@@ -152,6 +157,9 @@ export default function CourseDetailsScreen() {
       const status = await fetchCoursePaymentStatus(courseId);
       setPayStatus(status.status);
       setRejectionReason(status.rejectionReason ?? null);
+      setSubjectStates(status.subjects);
+      setOwnedSubjects(status.fullAccess ? [] : status.ownedSubjects);
+      setPayableCourse(status.payableCoursePrice ?? null);
       if (status.status === "OWNED") {
         await loadResources();
       }
@@ -179,11 +187,25 @@ export default function CourseDetailsScreen() {
   // pending verification → disabled, otherwise → QR payment flow
   const owned = isFree || payStatus === "OWNED";
   const pendingPayment = !isFree && payStatus === "PENDING";
+  // subject-wise: visitors see the course's prices, users their own state
+  const subjectOptions: SubjectPurchaseState[] =
+    subjectStates ??
+    (course.subjectPrices ?? []).map((p) => ({
+      ...p,
+      status: Number(p.price) === 0 ? "OWNED" : "AVAILABLE",
+    }));
+  const showSubjects = !owned && subjectOptions.length > 1;
+  const partlyOwned = !owned && ownedSubjects.length > 0;
+  const fullPrice = payableCourse ?? course.price;
   const ctaLabel = owned
     ? "Start Learning"
     : pendingPayment
       ? "Pending Verification ⏳"
-      : "Pay & Enroll";
+      : partlyOwned
+        ? `Get Full Course · Rs. ${fullPrice}`
+        : showSubjects
+          ? `Buy Full Course · Rs. ${course.price}`
+          : "Pay & Enroll";
 
   const handleCta = () => {
     if (owned) {
@@ -192,6 +214,18 @@ export default function CourseDetailsScreen() {
     }
     if (pendingPayment) return;
     router.push(`/(routes)/pay/${course._id}`);
+  };
+
+  const handleSubject = (option: SubjectPurchaseState) => {
+    if (option.status === "OWNED" || ownedSubjects.includes(option.subject)) {
+      router.push(`/(routes)/course-player/${course._id}`);
+      return;
+    }
+    if (option.status === "PENDING") return;
+    router.push({
+      pathname: "/(routes)/pay/[id]",
+      params: { id: course._id, subject: option.subject },
+    });
   };
 
   const linkedLive = resources?.liveClasses ?? [];
@@ -318,6 +352,56 @@ export default function CourseDetailsScreen() {
                 <Text style={styles.listText}>{pre.title}</Text>
               </View>
             ))}
+          </View>
+        ) : null}
+
+        {showSubjects ? (
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionTitle}>Buy by subject</Text>
+            <Text style={styles.bodyText}>
+              Get just the subject you need, or the full course for Rs.{" "}
+              {course.price}.
+            </Text>
+            {subjectOptions.map((option) => {
+              const isOwned =
+                option.status === "OWNED" ||
+                ownedSubjects.includes(option.subject);
+              const isPending = !isOwned && option.status === "PENDING";
+              return (
+                <Pressable
+                  key={option.subject}
+                  style={styles.resourceRow}
+                  onPress={() => handleSubject(option)}
+                  disabled={isPending}
+                >
+                  <View style={styles.resourceIcon}>
+                    <Ionicons
+                      name={isOwned ? "checkmark-circle" : "book-outline"}
+                      size={16}
+                      color={isOwned ? "#059669" : Colors.primaryDark}
+                    />
+                  </View>
+                  <View style={styles.resourceBody}>
+                    <Text style={styles.resourceTitle}>{option.subject}</Text>
+                    <Text style={styles.resourceMeta}>
+                      {Number(option.price) === 0 ? "Free" : `Rs. ${option.price}`}
+                      {Number(option.estimatedPrice) > Number(option.price)
+                        ? `  (was Rs. ${option.estimatedPrice})`
+                        : ""}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.subjectAction,
+                      isOwned && { color: "#059669" },
+                      isPending && { color: "#B45309" },
+                    ]}
+                  >
+                    {isOwned ? "Open" : isPending ? "Pending" : "Buy"}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         ) : null}
 
@@ -450,6 +534,17 @@ export default function CourseDetailsScreen() {
           <Text style={styles.rejectionHint}>
             Last payment rejected: {rejectionReason} — you can pay again.
           </Text>
+        ) : null}
+        {partlyOwned ? (
+          <Pressable
+            onPress={() => router.push(`/(routes)/course-player/${course._id}`)}
+            style={styles.continueLink}
+          >
+            <Text style={styles.continueLinkText}>
+              Continue learning your {ownedSubjects.length} subject
+              {ownedSubjects.length === 1 ? "" : "s"} →
+            </Text>
+          </Pressable>
         ) : null}
         <PrimaryButton
           label={ctaLabel}
@@ -641,6 +736,11 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  subjectAction: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13,
+    color: Colors.primaryDark,
+  },
   resourceTitle: {
     fontFamily: "Nunito_700Bold",
     fontSize: 13.5,
@@ -650,6 +750,15 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_400Regular",
     fontSize: 11.5,
     color: Colors.textMuted,
+  },
+  continueLink: {
+    alignItems: "center",
+    paddingBottom: 8,
+  },
+  continueLinkText: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 13,
+    color: "#059669",
   },
   ctaBar: {
     position: "absolute",

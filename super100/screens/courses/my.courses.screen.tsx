@@ -110,6 +110,11 @@ export default function MyCoursesScreen() {
                   <Text style={styles.name} numberOfLines={2}>
                     {item.name}
                   </Text>
+                  {item.fullAccess === false && item.ownedSubjects?.length ? (
+                    <Text style={styles.subjectsOwned} numberOfLines={1}>
+                      {item.ownedSubjects.join(", ")}
+                    </Text>
+                  ) : null}
                   <View style={styles.progressRow}>
                     <View style={styles.progressTrack}>
                       <View
@@ -159,6 +164,11 @@ export default function MyCoursesScreen() {
 }
 
 const styles = StyleSheet.create({
+  subjectsOwned: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 11.5,
+    color: Colors.primaryDark,
+  },
   screen: {
     flex: 1,
     backgroundColor: Colors.softBackground,

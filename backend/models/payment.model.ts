@@ -7,6 +7,8 @@ export interface IPayment extends Document {
   userId: string;
   type: PaymentType;
   courseId?: string;
+  // set when buying a single subject of the course instead of the whole course
+  subject?: string;
   planId?: string;
   methodId: string;
   amount: number;
@@ -34,6 +36,7 @@ const paymentSchema = new Schema<IPayment>(
       index: true,
     },
     courseId: { type: String, index: true, sparse: true },
+    subject: { type: String, trim: true },
     planId: { type: String, index: true, sparse: true },
     methodId: { type: String, required: true },
     amount: { type: Number, required: true, min: 1 },

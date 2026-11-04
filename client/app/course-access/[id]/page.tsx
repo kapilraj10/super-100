@@ -25,7 +25,12 @@ const Page = ({ params }: Props) => {
       data.user.courses.some((item: any) => {
         const refId = item.courseId ?? item._id;
         return refId === id;
-      }));
+      }) ||
+      // bought one or more subjects of this course
+      (data.user.subjects ?? []).some((item: any) => item.courseId === id) ||
+      (courseData?.course?.subjectPrices ?? []).some(
+        (p: any) => Number(p.price) === 0
+      ));
 
   useEffect(() => {
     if (error) {

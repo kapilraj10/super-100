@@ -24,13 +24,17 @@ const QrPaymentPage: FC<Props> = () => {
   const courseId = params.courseId as string;
   const searchParams = useSearchParams();
   const isPlan = searchParams?.get("type") === "plan";
+  // ?subject=Biology → buying one subject instead of the whole course
+  const subject = isPlan ? null : searchParams?.get("subject") || null;
   const { user } = useSelector((state: any) => state.auth);
 
   const { data: methodsData, isLoading: methodsLoading } =
     useGetActivePaymentMethodsQuery(undefined, {});
-  useGetCoursePaymentStatusQuery(courseId, {
-    skip: !user || isPlan,
-  });
+  const { data: statusData } = useGetCoursePaymentStatusQuery(
+    { courseId, subject },
+    { skip: !user || isPlan, refetchOnMountOrArgChange: true }
+  );
+  const amountDue = statusData?.coursePrice;
   useGetPlanPaymentStatusQuery(courseId, {
     skip: !user || !isPlan,
   });
@@ -45,6 +49,12 @@ const QrPaymentPage: FC<Props> = () => {
   const [proofBase64, setProofBase64] = useState<string | null>(null);
   const [proofName, setProofName] = useState("");
   const [submitted, setSubmitted] = useState(false);
+
+  // prefill the amount with what is due
+  useEffect(() => {
+    if (amountDue && !paidAmount) setPaidAmount(String(amountDue));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amountDue]);
 
   useEffect(() => {
     if (isSuccess) {
@@ -87,7 +97,9 @@ const QrPaymentPage: FC<Props> = () => {
     if (!proofBase64) return toast.error("Upload a screenshot of your payment.");
 
     await submitPayment({
-      ...(isPlan ? { planId: courseId } : { courseId }),
+      ...(isPlan
+        ? { planId: courseId }
+        : { courseId, ...(subject ? { subject } : {}) }),
       methodId: selectedMethod._id,
       amount: Number(paidAmount),
       transactionCode: transactionCode.trim(),
@@ -170,9 +182,33 @@ const QrPaymentPage: FC<Props> = () => {
               <FiGrid size={20} className="text-brand-600 dark:text-brand-400" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold font-Josefin text-navy dark:text-white">
-              {isPlan ? "Go Premium: Pay by QR" : "Pay for course"}
+              {isPlan
+                ? "Go Premium: Pay by QR"
+                : subject
+                  ? `Pay for ${subject}`
+                  : "Pay for course"}
             </h1>
           </div>
+          {!isPlan && statusData && (
+            <div className="mb-5 rounded-2xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/30 px-5 py-4 font-Poppins text-sm text-navy dark:text-white">
+              {statusData.status === "OWNED" ? (
+                <p>You already own {subject ? "this subject" : "this course"}.</p>
+              ) : statusData.status === "PENDING" ? (
+                <p>A payment for {subject ? "this subject" : "this course"} is already awaiting verification.</p>
+              ) : (
+                <p>
+                  Amount to pay:{" "}
+                  <b>Rs. {statusData.coursePrice}</b>
+                  {subject
+                    ? ` · ${subject} only`
+                    : statusData.fullPrice !== undefined &&
+                        statusData.fullPrice > statusData.coursePrice
+                      ? ` · full course (Rs. ${statusData.fullPrice}) minus subjects you already own`
+                      : " · full course, every subject"}
+                </p>
+              )}
+            </div>
+          )}
           <p className="text-surface-500 dark:text-surface-400 font-Poppins text-sm pb-8">
             Scan the QR with your banking app, complete the payment, then submit
             your transaction details below.
@@ -302,7 +338,7 @@ const QrPaymentPage: FC<Props> = () => {
               {submitting ? "Submitting…" : "Submit Payment"}
             </button>
             <p className="text-[12px] text-surface-400 font-Poppins mt-3 text-center">
-              Course access activates after admin verification.
+              {subject ? "Subject" : "Course"} access activates after admin verification.
             </p>
           </div>
         </main>

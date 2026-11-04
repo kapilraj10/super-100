@@ -11,6 +11,7 @@ import {
   generateVideoUrl,
   getAdminAllCourses,
   getAllCourses,
+  getAllSubjects,
   getCourseByUser,
   getCourseProgress,
   getCourseResources,
@@ -57,6 +58,9 @@ courseRouter.put(
 courseRouter.get("/get-course/:id", getSingleCourse);
 
 courseRouter.get("/get-courses", getAllCourses);
+
+// subject-wise listing (each individually purchasable subject)
+courseRouter.get("/get-subjects", getAllSubjects);
 
 courseRouter.get(
   "/get-admin-courses",

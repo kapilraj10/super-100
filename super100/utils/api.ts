@@ -926,11 +926,40 @@ export interface Course {
   ratings?: number;
   purchased?: number;
   lectureCount?: number;
+  // subject-wise pricing; course price is the total of these
+  subjectPrices?: SubjectPrice[];
+}
+
+export interface SubjectPrice {
+  subject: string;
+  price: number;
+  estimatedPrice?: number;
 }
 
 export interface EnrolledCourse extends Course {
   lectureCount: number;
   progress: CourseProgressSummary;
+  // false when only some subjects were bought
+  fullAccess?: boolean;
+  ownedSubjects?: string[];
+}
+
+// one individually purchasable subject (subject-wise listing)
+export interface SubjectListing extends SubjectPrice {
+  courseId: string;
+  courseName: string;
+  categories?: string;
+  level?: string;
+  thumbnail?: CourseThumbnail;
+  lectureCount: number;
+  chapterCount: number;
+  totalMinutes?: number;
+}
+
+export interface CourseContentAccess {
+  full: boolean;
+  subjects: string[];
+  lockedSubjects: string[];
 }
 
 export interface CourseProgressSummary {
@@ -962,6 +991,7 @@ interface ContentEnvelope extends ApiEnvelope {
   progress: CourseProgressSummary;
   slides?: CourseMaterial[];
   notes?: CourseMaterial[];
+  access?: CourseContentAccess;
 }
 interface ProgressEnvelope extends ApiEnvelope {
   progress: CourseProgressSummary;
@@ -970,6 +1000,11 @@ interface ProgressEnvelope extends ApiEnvelope {
 export async function fetchCourses(): Promise<Course[]> {
   const data = await request("/get-courses");
   return (data as CoursesEnvelope).courses ?? [];
+}
+
+export async function fetchSubjects(): Promise<SubjectListing[]> {
+  const data = await request("/get-subjects");
+  return (data as ApiEnvelope & { subjects?: SubjectListing[] }).subjects ?? [];
 }
 
 export async function fetchMyCourses(): Promise<EnrolledCourse[]> {
@@ -994,6 +1029,7 @@ export async function fetchCourseContent(
   progress: CourseProgressSummary;
   slides: CourseMaterial[];
   notes: CourseMaterial[];
+  access?: CourseContentAccess;
 }> {
   const data = await request(`/get-course-content/${courseId}`, {
     method: "GET",
@@ -1005,6 +1041,7 @@ export async function fetchCourseContent(
     progress: envelope.progress,
     slides: envelope.slides ?? [],
     notes: envelope.notes ?? [],
+    access: envelope.access,
   };
 }
 
@@ -1414,6 +1451,7 @@ export type PaymentRecordStatus = "PENDING" | "APPROVED" | "REJECTED";
 export interface PaymentRecord {
   _id: string;
   courseId: string;
+  subject?: string;
   amount: number;
   transactionCode: string;
   status: PaymentRecordStatus;
@@ -1437,6 +1475,7 @@ export async function fetchPaymentMethods(): Promise<PaymentMethodInfo[]> {
 
 export async function submitPayment(payload: {
   courseId?: string;
+  subject?: string;
   planId?: string;
   methodId: string;
   amount: number;
@@ -1449,7 +1488,10 @@ export async function submitPayment(payload: {
       type: payload.planId ? "PLAN" : "COURSE",
       ...(payload.planId
         ? { planId: payload.planId }
-        : { courseId: payload.courseId }),
+        : {
+            courseId: payload.courseId,
+            ...(payload.subject ? { subject: payload.subject } : {}),
+          }),
       methodId: payload.methodId,
       amount: payload.amount,
       transactionCode: payload.transactionCode,
@@ -1486,21 +1528,49 @@ export async function fetchMyPayments(): Promise<PaymentRecord[]> {
   return (data as PaymentsListEnvelope).payments ?? [];
 }
 
+export interface SubjectPurchaseState extends SubjectPrice {
+  status: "OWNED" | "PENDING" | "AVAILABLE";
+}
+
 interface CoursePaymentStatusEnvelope extends ApiEnvelope {
   status?: CoursePaymentStatus;
   coursePrice?: number;
+  fullPrice?: number;
+  payableCoursePrice?: number;
+  fullAccess?: boolean;
+  ownedSubjects?: string[];
+  subjects?: SubjectPurchaseState[];
+  rejectionReason?: string;
+}
+
+export interface CoursePaymentState {
+  status: CoursePaymentStatus;
+  // amount due for the requested target (whole course, or `subject`)
+  price?: number;
+  fullPrice?: number;
+  payableCoursePrice?: number;
+  fullAccess: boolean;
+  ownedSubjects: string[];
+  subjects: SubjectPurchaseState[];
   rejectionReason?: string;
 }
 
 export async function fetchCoursePaymentStatus(
-  courseId: string
-): Promise<{ status: CoursePaymentStatus; price?: number; rejectionReason?: string }> {
-  const data = await request(`/payment-status/${courseId}`, { auth: true });
+  courseId: string,
+  subject?: string
+): Promise<CoursePaymentState> {
+  const qs = subject ? `?subject=${encodeURIComponent(subject)}` : "";
+  const data = await request(`/payment-status/${courseId}${qs}`, { auth: true });
   const envelope = data as CoursePaymentStatusEnvelope;
   if (!envelope.status) throw new ApiError("Could not load payment status.", 500);
   return {
     status: envelope.status,
     price: envelope.coursePrice,
+    fullPrice: envelope.fullPrice,
+    payableCoursePrice: envelope.payableCoursePrice,
+    fullAccess: Boolean(envelope.fullAccess),
+    ownedSubjects: envelope.ownedSubjects ?? [],
+    subjects: envelope.subjects ?? [],
     rejectionReason: envelope.rejectionReason,
   };
 }

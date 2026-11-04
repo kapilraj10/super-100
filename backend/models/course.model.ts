@@ -39,6 +39,14 @@ interface ICourseData extends Document {
 
 // uploaded study material for a course — slides (presentation pages) and notes
 // (documents). admin-only create; surfaced as paid content after purchase.
+// per-subject pricing. A subject listed here can be bought on its own; the
+// course price is the sum of all subject prices (computed on save).
+export interface ISubjectPrice {
+  subject: string;
+  price: number;
+  estimatedPrice?: number;
+}
+
 interface ICourseMaterial {
   title: string;
   public_id: string;
@@ -51,6 +59,7 @@ interface ICourseMaterial {
   categories: string;
   price: number;
   estimatedPrice?: number;
+  subjectPrices: ISubjectPrice[];
   thumbnail: object;
   tags: string;
   level: string;
@@ -124,6 +133,14 @@ const courseSchema = new Schema<ICourse>({
   estimatedPrice: {
     type: Number,
   },
+  subjectPrices: [
+    {
+      _id: false,
+      subject: { type: String, required: true },
+      price: { type: Number, default: 0, min: 0 },
+      estimatedPrice: { type: Number },
+    },
+  ],
   thumbnail: {
     public_id: {
       type: String,

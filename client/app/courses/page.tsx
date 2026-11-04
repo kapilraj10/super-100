@@ -1,5 +1,8 @@
 "use client";
-import { useGetUsersAllCoursesQuery } from "@/redux/features/courses/coursesApi";
+import {
+  useGetAllSubjectsQuery,
+  useGetUsersAllCoursesQuery,
+} from "@/redux/features/courses/coursesApi";
 import { useGetHeroDataQuery } from "@/redux/features/layout/layoutApi";
 import { useSearchParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
@@ -7,6 +10,7 @@ import Header from "../components/Header";
 import Heading from "../utils/Heading";
 import Footer from "../components/Footer";
 import CourseCard from "../components/Course/CourseCard";
+import SubjectCard from "../components/Course/SubjectCard";
 import { CourseCardSkeleton } from "../components/ui/Skeleton";
 import EmptyState from "../components/ui/EmptyState";
 import ErrorState from "../components/ui/ErrorState";
@@ -22,6 +26,28 @@ const Page = () => {
   const [courses, setCourses] = useState<any[]>([]);
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState(search || "");
+  // course-wise or subject-wise listing
+  const [view, setView] = useState<"courses" | "subjects">(
+    searchParams?.get("view") === "subjects" ? "subjects" : "courses"
+  );
+  const {
+    data: subjectsData,
+    isLoading: subjectsLoading,
+    isError: subjectsError,
+    refetch: refetchSubjects,
+  } = useGetAllSubjectsQuery(undefined, { skip: view !== "subjects" });
+
+  const subjects = (subjectsData?.subjects ?? []).filter((item: any) => {
+    if (category !== "All" && item.categories !== category) return false;
+    if (search) {
+      const q = search.toLowerCase();
+      return (
+        item.subject.toLowerCase().includes(q) ||
+        item.courseName.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
 
   useEffect(() => {
     let filtered = data?.courses ?? [];
@@ -41,7 +67,9 @@ const Page = () => {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (query.trim()) {
-      window.location.href = `/courses?title=${encodeURIComponent(query)}`;
+      window.location.href = `/courses?title=${encodeURIComponent(query)}${
+        view === "subjects" ? "&view=subjects" : ""
+      }`;
     }
   };
 
@@ -69,12 +97,31 @@ const Page = () => {
               <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-surface-400" size={18} />
               <input
                 type="search"
-                placeholder="Search courses…"
+                placeholder={view === "subjects" ? "Search subjects…" : "Search courses…"}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="w-full h-12 pl-12 pr-4 text-sm font-Poppins bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-2xl outline-none transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 text-navy dark:text-white placeholder:text-surface-400"
               />
             </form>
+          </div>
+        </div>
+
+        {/* course-wise / subject-wise toggle */}
+        <div className="flex justify-center mb-6">
+          <div className="inline-flex p-1 rounded-2xl bg-surface-100 dark:bg-surface-800">
+            {(["courses", "subjects"] as const).map((v) => (
+              <button
+                key={v}
+                onClick={() => setView(v)}
+                className={`px-5 py-2 rounded-xl font-Poppins text-sm font-semibold transition-all ${
+                  view === v
+                    ? "bg-white dark:bg-surface-900 text-brand-600 shadow-soft"
+                    : "text-surface-500 dark:text-surface-400"
+                }`}
+              >
+                {v === "courses" ? "Full courses" : "By subject"}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -108,7 +155,37 @@ const Page = () => {
           ))}
         </div>
 
-        {isLoading ? (
+        {view === "subjects" ? (
+          subjectsLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <CourseCardSkeleton key={i} />
+              ))}
+            </div>
+          ) : subjectsError ? (
+            <ErrorState
+              title="Couldn't load subjects"
+              description="Please check your connection and try again."
+              onRetry={refetchSubjects}
+            />
+          ) : subjects.length === 0 ? (
+            <EmptyState
+              icon={<FiSearch size={28} />}
+              title="No subjects found"
+              description={
+                search
+                  ? "No subjects match your search. Try a different keyword."
+                  : "No subjects are sold separately in this category yet."
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-12">
+              {subjects.map((item: any) => (
+                <SubjectCard item={item} key={`${item.courseId}-${item.subject}`} />
+              ))}
+            </div>
+          )
+        ) : isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 6 }).map((_, i) => (
               <CourseCardSkeleton key={i} />

@@ -11,6 +11,18 @@ import NotificationModel from "../models/notification.Model";
 import { getAllOrdersService, newOrder } from "../services/order.service";
 import { redis } from "../utils/redis";
 import {
+  grantSubjectToUser,
+  ownedSubjectNames,
+  payableCoursePrice,
+} from "../services/course.service";
+
+// amount due for the whole course (minus subjects already bought) or one subject
+const orderAmount = (course: any, user: any, subject?: string): number | null => {
+  if (!subject) return payableCoursePrice(user, course);
+  const entry = (course.subjectPrices ?? []).find((p: any) => p.subject === subject);
+  return entry ? Number(entry.price) || 0 : null;
+};
+import {
   initiateKhaltiPayment as initiateKhalti,
   lookupKhaltiPayment,
 } from "../services/payment.service";
@@ -20,7 +32,11 @@ require("dotenv").config();
 export const createOrder = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { courseId, payment_info } = req.body as IOrder;
+      const { courseId, payment_info, subject: rawSubject } = req.body as IOrder & {
+        subject?: string;
+      };
+      const subject =
+        typeof rawSubject === "string" && rawSubject.trim() ? rawSubject.trim() : undefined;
 
       const user = await userModel.findById(req.user?._id);
 
@@ -28,13 +44,19 @@ export const createOrder = CatchAsyncError(
         return next(new ErrorHandler("User not found", 404));
       }
 
-      const courseExistInUser = user?.courses.some(
-        (course: any) => course._id.toString() === courseId
-      );
+      const courseExistInUser =
+        user?.courses.some(
+          (course: any) => String(course.courseId ?? course._id) === courseId
+        ) || (!!subject && ownedSubjectNames(user, courseId).has(subject));
 
       if (courseExistInUser) {
         return next(
-          new ErrorHandler("You have already purchased this course", 400)
+          new ErrorHandler(
+            subject
+              ? "You have already purchased this subject"
+              : "You have already purchased this course",
+            400
+          )
         );
       }
 
@@ -42,6 +64,11 @@ export const createOrder = CatchAsyncError(
 
       if (!course) {
         return next(new ErrorHandler("Course not found", 404));
+      }
+
+      const amountDue = orderAmount(course, user, subject);
+      if (amountDue === null) {
+        return next(new ErrorHandler("This subject is not sold separately", 400));
       }
 
       let verifiedPaymentInfo = payment_info;
@@ -53,7 +80,7 @@ export const createOrder = CatchAsyncError(
           }
         | undefined;
 
-      if (Number(course.price) > 0) {
+      if (amountDue > 0) {
         if (!khaltiPaymentInfo?.provider) {
           return next(new ErrorHandler("Payment information is required", 400));
         }
@@ -72,7 +99,7 @@ export const createOrder = CatchAsyncError(
           return next(new ErrorHandler("Payment not completed", 400));
         }
 
-        const expectedAmount = Math.round(Number(course.price) * 100);
+        const expectedAmount = Math.round(amountDue * 100);
         const paidAmount = Number(khaltiPayment?.total_amount || khaltiPayment?.amount || 0);
 
         if (paidAmount !== expectedAmount) {
@@ -90,6 +117,7 @@ export const createOrder = CatchAsyncError(
 
       const data: any = {
         courseId: course._id,
+        ...(subject ? { subject } : {}),
         userId: user._id,
         payment_info: verifiedPaymentInfo,
       };
@@ -97,8 +125,8 @@ export const createOrder = CatchAsyncError(
       const mailData = {
         order: {
           _id: course._id.toString().slice(0, 6),
-          name: course.name,
-          price: course.price,
+          name: subject ? `${course.name} — ${subject}` : course.name,
+          price: amountDue,
           date: new Date().toLocaleDateString("en-US", {
             year: "numeric",
             month: "long",
@@ -125,8 +153,13 @@ export const createOrder = CatchAsyncError(
         return next(new ErrorHandler(error.message, 500));
       }
 
-    // user.courses entries are { courseId: string } per the user schema
-    user.courses.push({ courseId: course._id.toString() } as any);
+      // user.courses entries are { courseId: string } per the user schema
+      let courseUnlocked = true;
+      if (subject) {
+        courseUnlocked = grantSubjectToUser(user, course, subject).courseUnlocked;
+      } else {
+        user.courses.push({ courseId: course._id.toString() } as any);
+      }
 
       await redis.set(req.user?._id, JSON.stringify(user));
 
@@ -138,9 +171,9 @@ export const createOrder = CatchAsyncError(
         message: `You have a new order from ${course?.name}`,
       });
 
-      course.purchased = course.purchased + 1;
-
-      await course.save();
+      if (courseUnlocked) {
+        await CourseModel.updateOne({ _id: course._id }, { $inc: { purchased: 1 } });
+      }
 
       newOrder(data, res, next);
     } catch (error: any) {
@@ -164,7 +197,12 @@ export const getAllOrders = CatchAsyncError(
 export const initiateKhaltiPayment = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { courseId } = req.body as { courseId: string };
+      const { courseId, subject: rawSubject } = req.body as {
+        courseId: string;
+        subject?: string;
+      };
+      const subject =
+        typeof rawSubject === "string" && rawSubject.trim() ? rawSubject.trim() : undefined;
 
       if (!courseId) {
         return next(new ErrorHandler("courseId is required", 400));
@@ -185,7 +223,11 @@ export const initiateKhaltiPayment = CatchAsyncError(
         return next(new ErrorHandler("User not found", 404));
       }
 
-      const amount = Math.round(Number(course.price) * 100);
+      const due = orderAmount(course, user, subject);
+      if (due === null) {
+        return next(new ErrorHandler("This subject is not sold separately", 400));
+      }
+      const amount = Math.round(due * 100);
 
       if (amount <= 0) {
         return next(new ErrorHandler("This course does not require payment", 400));
@@ -196,7 +238,7 @@ export const initiateKhaltiPayment = CatchAsyncError(
       const response = await initiateKhalti({
         amount,
         purchaseOrderId,
-        purchaseOrderName: course.name,
+        purchaseOrderName: subject ? `${course.name} — ${subject}` : course.name,
         customerInfo: {
           name: user.name,
           email: user.email,
@@ -204,6 +246,7 @@ export const initiateKhaltiPayment = CatchAsyncError(
         merchantExtra: {
           userId: user._id,
           courseId: course._id,
+          ...(subject ? { subject } : {}),
         },
       });
 

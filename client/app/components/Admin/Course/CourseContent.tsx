@@ -25,6 +25,30 @@ type Props = {
   setSlides: (slides: any[]) => void;
   notes: any[];
   setNotes: (notes: any[]) => void;
+  // subject name → price inputs; the course price is their total
+  subjectPrices: SubjectPriceMap;
+  setSubjectPrices: React.Dispatch<React.SetStateAction<SubjectPriceMap>>;
+};
+
+export type SubjectPriceMap = Record<
+  string,
+  { price: string; estimatedPrice: string }
+>;
+
+// ordered [{ subject, price, estimatedPrice }] for the API, one per subject
+export const subjectPricesPayload = (items: any[], prices: SubjectPriceMap) => {
+  const names: string[] = [];
+  items.forEach((it) => {
+    const name = String(it.subject ?? "").trim();
+    if (name && !names.includes(name)) names.push(name);
+  });
+  return names.map((name) => ({
+    subject: name,
+    price: Number(prices[name]?.price) || 0,
+    ...(Number(prices[name]?.estimatedPrice) > 0
+      ? { estimatedPrice: Number(prices[name]?.estimatedPrice) }
+      : {}),
+  }));
 };
 
 type Located = { item: any; index: number };
@@ -78,6 +102,8 @@ const CourseContent: FC<Props> = ({
   setSlides,
   notes,
   setNotes,
+  subjectPrices,
+  setSubjectPrices,
 }) => {
   const items: any[] = useMemo(
     () => courseContentData ?? [],
@@ -133,8 +159,17 @@ const CourseContent: FC<Props> = ({
   const rename = (
     match: (it: any) => boolean,
     field: "subject" | "unit" | "chapter",
-    value: string
-  ) =>
+    value: string,
+    from?: string
+  ) => {
+    // a subject's price follows it when the subject is renamed
+    if (field === "subject" && from !== undefined && from !== value) {
+      setSubjectPrices((prev) => {
+        if (!prev[from] || prev[value]) return prev;
+        const { [from]: moved, ...rest } = prev;
+        return { ...rest, [value]: moved };
+      });
+    }
     setCourseContentData(
       items.map((it) =>
         match(it)
@@ -146,6 +181,33 @@ const CourseContent: FC<Props> = ({
           : it
       )
     );
+  };
+
+  const setSubjectPrice = (
+    name: string,
+    patch: Partial<{ price: string; estimatedPrice: string }>
+  ) =>
+    setSubjectPrices((prev) => ({
+      ...prev,
+      [name]: {
+        price: prev[name]?.price ?? "",
+        estimatedPrice: prev[name]?.estimatedPrice ?? "",
+        ...patch,
+      },
+    }));
+
+  const totalPrice = tree.reduce(
+    (sum, s) => sum + (Number(subjectPrices[s.name]?.price) || 0),
+    0
+  );
+  const totalOriginal = tree.reduce(
+    (sum, s) =>
+      sum +
+      (Number(subjectPrices[s.name]?.estimatedPrice) ||
+        Number(subjectPrices[s.name]?.price) ||
+        0),
+    0
+  );
 
   const removeWhere = (match: (it: any) => boolean, label: string) => {
     const next = items.filter((it) => !match(it));
@@ -250,6 +312,15 @@ const CourseContent: FC<Props> = ({
       if (!String(it.title ?? "").trim()) return `Title is missing for ${where}`;
       if (!String(it.videoUrl ?? "").trim()) return `Upload a video for ${where}`;
     }
+    for (const subject of tree) {
+      const price = subjectPrices[subject.name]?.price;
+      if (price === undefined || String(price).trim() === "")
+        return `Set a price for “${subject.name}” (use 0 for free)`;
+      if (Number(price) < 0) return `Price for “${subject.name}” can't be negative`;
+    }
+    const names = tree.map((s) => s.name.trim());
+    if (new Set(names).size !== names.length)
+      return "Two subjects have the same name — rename one";
     return null;
   };
 
@@ -307,12 +378,44 @@ const CourseContent: FC<Props> = ({
                 placeholder="e.g. Biology"
                 value={subject.name}
                 onChange={(e) =>
-                  rename(inSubject(subject.name), "subject", e.target.value)
+                  rename(
+                    inSubject(subject.name),
+                    "subject",
+                    e.target.value,
+                    subject.name
+                  )
                 }
               />
               <span className="text-[12px] dark:text-white/60 text-black/50 shrink-0">
                 {videoCount} video{videoCount === 1 ? "" : "s"}
               </span>
+              <label className="flex items-center gap-1 shrink-0 text-[13px] dark:text-white text-black">
+                Rs.
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Price"
+                  title="Subject price (0 = free)"
+                  className="w-[90px] h-[32px] px-2 rounded border border-brand-600/50 bg-transparent outline-none"
+                  value={subjectPrices[subject.name]?.price ?? ""}
+                  onChange={(e) =>
+                    setSubjectPrice(subject.name, { price: e.target.value })
+                  }
+                />
+              </label>
+              <input
+                type="number"
+                min={0}
+                placeholder="Original"
+                title="Original price before discount (optional)"
+                className="w-[90px] h-[32px] px-2 rounded border border-[#00000026] dark:border-white/30 bg-transparent outline-none text-[13px] dark:text-white text-black shrink-0"
+                value={subjectPrices[subject.name]?.estimatedPrice ?? ""}
+                onChange={(e) =>
+                  setSubjectPrice(subject.name, {
+                    estimatedPrice: e.target.value,
+                  })
+                }
+              />
               <AiOutlineDelete
                 className="dark:text-white text-black text-[20px] cursor-pointer shrink-0"
                 title="Delete subject"
@@ -502,6 +605,42 @@ const CourseContent: FC<Props> = ({
         onClick={addSubject}
       >
         <AiOutlinePlusCircle className="mr-2" /> Add Subject
+      </div>
+
+      {/* subject-wise pricing summary — the course price is the total */}
+      <div className="w-full mt-8 rounded-xl border border-brand-600/40 p-4">
+        <h2 className="text-[18px] font-Poppins font-semibold dark:text-white text-black mb-3">
+          Pricing
+        </h2>
+        <p className="text-[13px] font-Poppins dark:text-white/60 text-black/60 mb-3">
+          Students can buy each subject on its own, or the whole course at
+          the total price. A price of 0 makes a subject free.
+        </p>
+        {tree.map((s, i) => (
+          <div
+            key={`price-${i}`}
+            className="flex justify-between text-[14px] font-Poppins dark:text-white text-black py-1"
+          >
+            <span>{s.name || "Untitled subject"}</span>
+            <span>
+              {subjectPrices[s.name]?.price === undefined ||
+              subjectPrices[s.name]?.price === ""
+                ? "— not set —"
+                : `Rs. ${Number(subjectPrices[s.name]?.price) || 0}`}
+            </span>
+          </div>
+        ))}
+        <div className="flex justify-between text-[16px] font-Poppins font-semibold dark:text-white text-black pt-2 mt-2 border-t border-brand-600/30">
+          <span>Total course price</span>
+          <span>
+            {totalPrice === 0 ? "Free" : `Rs. ${totalPrice}`}
+            {totalOriginal > totalPrice ? (
+              <span className="ml-2 line-through opacity-60 font-normal">
+                Rs. {totalOriginal}
+              </span>
+            ) : null}
+          </span>
+        </div>
       </div>
 
       <CourseMaterialList

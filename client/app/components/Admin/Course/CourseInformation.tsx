@@ -180,23 +180,16 @@ const CourseInformation: FC<Props> = ({
         <div className="w-full flex justify-between">
           <div className="w-[45%]">
             <label className={`${styles.label}`}>Course price (Rs.)</label>
-            <input
-              type="number"
-              name=""
-              required
-              value={courseInfo.price}
-              onChange={(e: any) =>
-                setCourseInfo({ ...courseInfo, price: e.target.value })
-              }
-              id="price"
-              placeholder="29"
-              className={`
-            ${styles.input}`}
-            />
+            <div className={`${styles.input} flex items-center opacity-80`}>
+              {courseInfo.price !== "" && courseInfo.price !== undefined
+                ? `Rs. ${courseInfo.price} — `
+                : ""}
+              set per subject in the Course Content step
+            </div>
           </div>
           <div className="w-[50%]">
             <label className={`${styles.label} w-[50%]`}>
-              Original price (optional)
+              Original course price (optional)
             </label>
             <input
               type="number"
@@ -206,7 +199,7 @@ const CourseInformation: FC<Props> = ({
                 setCourseInfo({ ...courseInfo, estimatedPrice: e.target.value })
               }
               id="price"
-              placeholder="79"
+              placeholder="Leave empty to use the subjects' total"
               className={`
             ${styles.input}`}
             />

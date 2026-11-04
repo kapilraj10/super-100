@@ -26,9 +26,9 @@ import {
   submitPayment,
 } from "@utils/api";
 
-type Props = { courseId?: string; planId?: string };
+type Props = { courseId?: string; planId?: string; subject?: string };
 
-export default function PayCourseScreen({ courseId, planId }: Props) {
+export default function PayCourseScreen({ courseId, planId, subject }: Props) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -45,10 +45,17 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
   const [proofBase64, setProofBase64] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  // amount due (subject price, or full course minus subjects already owned)
+  const [amountDue, setAmountDue] = useState<number | null>(null);
+  const [fullPrice, setFullPrice] = useState<number | null>(null);
 
   const isPlan = Boolean(planId);
   const targetId = planId ?? courseId;
-  const title = isPlan ? "Go Premium" : "Pay for Course";
+  const title = isPlan
+    ? "Go Premium"
+    : subject
+      ? `Pay for ${subject}`
+      : "Pay for Course";
 
   const load = useCallback(async () => {
     if (!targetId) return;
@@ -59,12 +66,21 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
         fetchPaymentMethods(),
         isPlan
           ? fetchPlanPaymentStatus(planId as string)
-          : fetchCoursePaymentStatus(courseId as string),
+          : fetchCoursePaymentStatus(courseId as string, subject),
       ]);
       setMethods(paymentMethods);
       if (paymentMethods.length > 0) setSelectedMethod(paymentMethods[0]);
       setPaymentStatus(status.status);
       setRejectionReason(status.rejectionReason ?? null);
+      if (typeof status.price === "number") {
+        setAmountDue(status.price);
+        setPaidAmount((prev) => prev || String(status.price));
+      }
+      setFullPrice(
+        "fullPrice" in status && typeof status.fullPrice === "number"
+          ? status.fullPrice
+          : null,
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not load payment info.",
@@ -73,7 +89,7 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetId, isPlan]);
+  }, [targetId, isPlan, subject]);
 
   // re-check status whenever the screen gains focus so a freshly-approved
   // payment flips the user to the "already subscribed" state automatically
@@ -141,7 +157,7 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
     setSubmitting(true);
     try {
       await submitPayment({
-        ...(isPlan ? { planId } : { courseId }),
+        ...(isPlan ? { planId } : { courseId, subject }),
         methodId: selectedMethod._id,
         amount,
         transactionCode: code,
@@ -179,7 +195,9 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
           message={
             isPlan
               ? "An active subscription for this plan was found."
-              : "You already have access to this course."
+              : subject
+                ? "You already have access to this subject."
+                : "You already have access to this course."
           }
         />
         <PrimaryButton
@@ -200,7 +218,7 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
           message={
             isPlan
               ? "You already submitted a payment for this plan. An admin is reviewing it — you'll be unlocked as soon as it's approved."
-              : "You already submitted a payment for this course. An admin is reviewing it — you'll be unlocked as soon as it's approved."
+              : `You already submitted a payment for this ${subject ? "subject (or its course)" : "course"}. An admin is reviewing it — you'll be unlocked as soon as it's approved.`
           }
         />
         <PrimaryButton
@@ -221,7 +239,7 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
           message={
             isPlan
               ? "Your subscription payment was submitted. It activates as soon as an admin verifies it."
-              : "Your payment was submitted. Course access unlocks once an admin verifies it."
+              : `Your payment was submitted. ${subject ? "Subject" : "Course"} access unlocks once an admin verifies it.`
           }
         />
         <PrimaryButton
@@ -273,6 +291,20 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
           subtitle={isPlan ? "Quiz subscription payment" : "QR payment"}
           onBack={() => router.back()}
         />
+
+        {!isPlan && amountDue !== null ? (
+          <View style={styles.card}>
+            <Text style={styles.metaLabel}>Amount to pay</Text>
+            <Text style={styles.amountDue}>Rs. {amountDue}</Text>
+            <Text style={styles.instructions}>
+              {subject
+                ? `${subject} only`
+                : fullPrice !== null && fullPrice > amountDue
+                  ? `Full course (Rs. ${fullPrice}) minus subjects you already own`
+                  : "Full course — every subject"}
+            </Text>
+          </View>
+        ) : null}
 
         {/* step 1 — method */}
         <Text style={styles.stepLabel}>1. Choose a payment method</Text>
@@ -428,6 +460,11 @@ export default function PayCourseScreen({ courseId, planId }: Props) {
 }
 
 const styles = StyleSheet.create({
+  amountDue: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 22,
+    color: Colors.textPrimary,
+  },
   screen: {
     flex: 1,
     backgroundColor: Colors.softBackground,
