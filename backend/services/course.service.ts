@@ -18,6 +18,30 @@ export const canAccessCourse = (user: any, course: any): boolean => {
   return isEnrolled || Number(course?.price) === 0;
 };
 
+// grant a single subject (idempotent). If that completes every priced subject
+// the user is enrolled in the whole course. Returns what was granted.
+export const grantSubjectToUser = (
+  user: any,
+  course: any,
+  subject: string
+): { subjectAdded: boolean; courseUnlocked: boolean } => {
+  const courseId = String(course._id);
+  if (!Array.isArray(user.subjects)) user.subjects = [];
+  const has = user.subjects.some(
+    (s: any) => String(s.courseId) === courseId && s.subject === subject
+  );
+  if (!has) user.subjects.push({ courseId, subject });
+  let courseUnlocked = false;
+  const ownsCourse = (user.courses ?? []).some(
+    (c: any) => String(c.courseId) === courseId
+  );
+  if (!ownsCourse && ownsAllSubjects(user, course)) {
+    user.courses.push({ courseId });
+    courseUnlocked = true;
+  }
+  return { subjectAdded: !has, courseUnlocked };
+};
+
 // set of course ObjectIds the user currently owns (enrolled). admins and
 // anonymous visitors own nothing by default — callers treat them separately.
 export const ownedCourseIds = (user: any): Set<string> => {
@@ -28,6 +52,112 @@ export const ownedCourseIds = (user: any): Set<string> => {
     if (id) ids.add(id);
   });
   return ids;
+};
+
+// ---------------------------------------------------------------------------
+// Subject-wise pricing & access
+// ---------------------------------------------------------------------------
+
+export type SubjectPriceInfo = {
+  subject: string;
+  price: number;
+  estimatedPrice?: number;
+};
+
+// distinct subjects of a course in curriculum order
+export const courseSubjectNames = (courseData: any[] | undefined): string[] => {
+  const names: string[] = [];
+  (courseData ?? []).forEach((item: any) => {
+    const name = String(item?.subject ?? "").trim();
+    if (name && !names.includes(name)) names.push(name);
+  });
+  return names;
+};
+
+// clean admin-entered subject prices: keep one entry per subject that actually
+// exists in the curriculum, in curriculum order, with non-negative numbers.
+export const normalizeSubjectPrices = (
+  input: any,
+  courseData: any[] | undefined
+): SubjectPriceInfo[] => {
+  if (!Array.isArray(input)) return [];
+  const byName = new Map<string, any>();
+  input.forEach((entry: any) => {
+    const name = String(entry?.subject ?? "").trim();
+    if (name) byName.set(name, entry);
+  });
+  return courseSubjectNames(courseData)
+    .filter((name) => byName.has(name))
+    .map((name) => {
+      const entry = byName.get(name);
+      const price = Math.max(0, Math.round(Number(entry?.price) || 0));
+      const estimated = Number(entry?.estimatedPrice);
+      return {
+        subject: name,
+        price,
+        ...(Number.isFinite(estimated) && estimated > 0
+          ? { estimatedPrice: Math.round(estimated) }
+          : {}),
+      };
+    });
+};
+
+export const sumSubjectPrices = (prices: SubjectPriceInfo[]): number =>
+  prices.reduce((sum, p) => sum + (Number(p.price) || 0), 0);
+
+// subjects of this course the user bought individually
+export const ownedSubjectNames = (user: any, courseId: string): Set<string> => {
+  const names = new Set<string>();
+  (user?.subjects ?? []).forEach((s: any) => {
+    if (String(s?.courseId) === String(courseId) && s?.subject) {
+      names.add(String(s.subject));
+    }
+  });
+  return names;
+};
+
+// which parts of a course the user may open. `full` = whole course (enrolled,
+// free course or admin); otherwise `subjects` lists the unlocked subjects —
+// bought individually, or priced at 0 by the admin.
+export const getCourseAccess = (
+  user: any,
+  course: any
+): { full: boolean; subjects: string[] } => {
+  if (canAccessCourse(user, course)) {
+    return { full: true, subjects: courseSubjectNames(course?.courseData) };
+  }
+  const unlocked = new Set<string>(
+    user ? ownedSubjectNames(user, String(course?._id)) : []
+  );
+  (course?.subjectPrices ?? []).forEach((p: any) => {
+    if (Number(p?.price) === 0 && p?.subject) unlocked.add(String(p.subject));
+  });
+  // only subjects that still exist in the curriculum
+  const existing = courseSubjectNames(course?.courseData);
+  return { full: false, subjects: existing.filter((s) => unlocked.has(s)) };
+};
+
+// what the user still has to pay for the whole course: subjects they already
+// bought are deducted so upgrading to the full course never double-charges.
+export const payableCoursePrice = (user: any, course: any): number => {
+  const price = Number(course?.price) || 0;
+  const owned = ownedSubjectNames(user, String(course?._id));
+  if (!owned.size) return price;
+  const paid = (course?.subjectPrices ?? [])
+    .filter((p: any) => owned.has(String(p.subject)))
+    .reduce((sum: number, p: any) => sum + (Number(p.price) || 0), 0);
+  return Math.max(0, price - paid);
+};
+
+// true when every paid subject of the course is owned (free ones need no
+// purchase) → grant the full course
+export const ownsAllSubjects = (user: any, course: any): boolean => {
+  const priced = (course?.subjectPrices ?? [])
+    .filter((p: any) => Number(p.price) > 0)
+    .map((p: any) => String(p.subject));
+  if (!priced.length) return false;
+  const owned = ownedSubjectNames(user, String(course?._id));
+  return priced.every((s: string) => owned.has(s));
 };
 
 // keep the reverse `courseId` field on live classes & quizzes in sync with the

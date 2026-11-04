@@ -3,7 +3,16 @@ import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import { uploadMedia, uploadMediaFile, deleteMedia } from "../utils/media";
 import fs from "fs";
-import { createCourse, getAllCoursesService, canAccessCourse, syncCourseResources } from "../services/course.service";
+import {
+  createCourse,
+  getAllCoursesService,
+  canAccessCourse,
+  syncCourseResources,
+  getCourseAccess,
+  normalizeSubjectPrices,
+  sumSubjectPrices,
+  courseSubjectNames,
+} from "../services/course.service";
 import {
   categoryError,
   getAllowedCategories,
@@ -61,6 +70,30 @@ const normalizeCourseData = (items: any[]) =>
     };
   });
 
+// subject-wise pricing: every priced subject can be bought alone and the course
+// price is always the total of its subject prices. Courses saved without any
+// subject prices keep the admin-entered course price (older courses).
+const applySubjectPricing = (
+  data: any,
+  courseData: any[] | undefined,
+  existingPrices?: any[]
+) => {
+  const source =
+    data.subjectPrices !== undefined ? data.subjectPrices : existingPrices;
+  if (source === undefined) return;
+  data.subjectPrices = normalizeSubjectPrices(source, courseData);
+  if (data.subjectPrices.length === 0) return;
+  data.price = sumSubjectPrices(data.subjectPrices);
+  // no course-level "original price" given → total of the subject originals
+  if (!(Number(data.estimatedPrice) > 0)) {
+    const estimated = data.subjectPrices.reduce(
+      (sum: number, p: any) => sum + (Number(p.estimatedPrice) || Number(p.price) || 0),
+      0
+    );
+    data.estimatedPrice = estimated > data.price ? estimated : undefined;
+  }
+};
+
 // upload course
 export const uploadCourse = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -75,6 +108,7 @@ export const uploadCourse = CatchAsyncError(
       if (Array.isArray(data.courseData)) {
         data.courseData = normalizeCourseData(data.courseData);
       }
+      applySubjectPricing(data, data.courseData);
       const thumbnail = data.thumbnail;
       if (thumbnail) {
         const myCloud = await uploadMedia(thumbnail, { folder: "courses" });
@@ -165,8 +199,21 @@ export const editCourse = CatchAsyncError(
       const courseId = req.params.id;
 
       const courseData = await CourseModel.findById(courseId) as any;
+      if (!courseData) {
+        return next(new ErrorHandler("Course not found", 404));
+      }
 
-      if (thumbnail && !thumbnail.startsWith("https")) {
+      // re-price whenever subjects or their prices change (a renamed/removed
+      // subject drops out of the price list)
+      if (data.subjectPrices !== undefined || Array.isArray(data.courseData)) {
+        applySubjectPricing(
+          data,
+          Array.isArray(data.courseData) ? data.courseData : courseData.courseData,
+          courseData.subjectPrices?.map((p: any) => p.toObject?.() ?? p)
+        );
+      }
+
+      if (typeof thumbnail === "string" && thumbnail && !thumbnail.startsWith("https")) {
         await deleteMedia(courseData.thumbnail.public_id);
 
         const myCloud = await uploadMedia(thumbnail, { folder: "courses" });
@@ -177,7 +224,7 @@ export const editCourse = CatchAsyncError(
         };
       }
 
-      if (thumbnail.startsWith("https")) {
+      if (typeof thumbnail === "string" && thumbnail.startsWith("https")) {
         data.thumbnail = {
           public_id: courseData?.thumbnail.public_id,
           url: courseData?.thumbnail.url,
@@ -277,6 +324,54 @@ export const getAllCourses = CatchAsyncError(
   }
 );
 
+// subject-wise catalog: every individually priced subject across all courses
+export const getAllSubjects = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const courses = await CourseModel.find({
+        "subjectPrices.0": { $exists: true },
+      })
+        .select(
+          "name categories level thumbnail ratings purchased subjectPrices courseData.subject courseData.unit courseData.chapter courseData.videoLength"
+        )
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const subjects = courses.flatMap((course: any) =>
+        (course.subjectPrices ?? []).map((p: any) => {
+          const lessons = (course.courseData ?? []).filter(
+            (l: any) => l.subject === p.subject
+          );
+          const chapters = new Set(
+            lessons.map((l: any) => `${l.unit ?? ""}\u0000${l.chapter ?? ""}`)
+          );
+          return {
+            courseId: course._id,
+            courseName: course.name,
+            categories: course.categories,
+            level: course.level,
+            thumbnail: course.thumbnail,
+            ratings: course.ratings,
+            subject: p.subject,
+            price: p.price,
+            estimatedPrice: p.estimatedPrice,
+            lectureCount: lessons.length,
+            chapterCount: chapters.size,
+            totalMinutes: lessons.reduce(
+              (sum: number, l: any) => sum + (Number(l.videoLength) || 0),
+              0
+            ),
+          };
+        })
+      );
+
+      res.status(200).json({ success: true, subjects });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
 // get course content -- enrolled/purchased users, free courses, or admin
 export const getCourseByUser = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -293,26 +388,50 @@ export const getCourseByUser = CatchAsyncError(
         return next(new ErrorHandler("Course not found", 404));
       }
 
-      if (!canAccessCourse(req.user, course)) {
+      const access = getCourseAccess(req.user, course);
+      if (!access.full && access.subjects.length === 0) {
         // the course exists but this user may not open its content
         return next(
           new ErrorHandler("You are not eligible to access this course", 403)
         );
       }
 
-      const content = course.courseData;
+      // subject buyers only receive the lessons of the subjects they own;
+      // slides/notes are course-wide and stay with full-course access
+      const unlocked = new Set(access.subjects);
+      const content = access.full
+        ? course.courseData
+        : course.courseData.filter((item: any) => unlocked.has(item.subject));
       const progress = await buildCourseProgress(
         String(req.user?._id),
         courseId,
         content?.length ?? 0
       );
+      if (!access.full) {
+        // only count completions inside the unlocked subjects
+        const ids = new Set(content.map((c: any) => String(c._id)));
+        progress.completedLectureIds = progress.completedLectureIds.filter(
+          (id: string) => ids.has(String(id))
+        );
+        progress.lecturesCompleted = progress.completedLectureIds.length;
+        progress.percentage = content.length
+          ? Math.round((progress.lecturesCompleted / content.length) * 100)
+          : 0;
+      }
 
       res.status(200).json({
         success: true,
         content,
         progress,
-        slides: course.slides ?? [],
-        notes: course.notes ?? [],
+        slides: access.full ? course.slides ?? [] : [],
+        notes: access.full ? course.notes ?? [] : [],
+        access: {
+          full: access.full,
+          subjects: access.subjects,
+          lockedSubjects: courseSubjectNames(course.courseData).filter(
+            (s) => !unlocked.has(s)
+          ),
+        },
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
@@ -400,11 +519,22 @@ export const getMyCourses = CatchAsyncError(
     try {
       // user.courses entries are { courseId } stored as plain strings,
       // so resolve the full documents manually instead of relying on populate
-      const user = await userModel.findById(req.user?._id).select("courses");
+      const user = await userModel
+        .findById(req.user?._id)
+        .select("courses subjects role");
 
-      const courseIds = (user?.courses ?? [])
+      const fullIds = (user?.courses ?? [])
         .map((c: any) => c.courseId?.toString())
         .filter(Boolean);
+      // courses where only some subjects were bought are listed too
+      const courseIds: string[] = Array.from(
+        new Set([
+          ...fullIds,
+          ...((user as any)?.subjects ?? [])
+            .map((s: any) => s.courseId?.toString())
+            .filter(Boolean),
+        ])
+      );
 
       const enrolledCourses = courseIds.length
         ? await CourseModel.find({ _id: { $in: courseIds } }).select(
@@ -418,18 +548,29 @@ export const getMyCourses = CatchAsyncError(
       const courses = courseIds
         .map((id: string) => byId.get(id))
         .filter(Boolean)
-        .map((course: any) => ({
-          _id: course._id,
-          name: course.name,
-          description: course.description,
-          categories: course.categories,
-          price: course.price,
-          thumbnail: course.thumbnail,
-          level: course.level,
-          ratings: course.ratings,
-          purchased: course.purchased,
-          lectureCount: course.courseData?.length ?? 0,
-        }));
+        .map((course: any) => {
+          const access = getCourseAccess(user, course);
+          const unlocked = new Set(access.subjects);
+          const lectures = access.full
+            ? course.courseData ?? []
+            : (course.courseData ?? []).filter((l: any) => unlocked.has(l.subject));
+          return {
+            _id: course._id,
+            name: course.name,
+            description: course.description,
+            categories: course.categories,
+            price: course.price,
+            thumbnail: course.thumbnail,
+            level: course.level,
+            ratings: course.ratings,
+            purchased: course.purchased,
+            lectureCount: lectures.length,
+            fullAccess: access.full,
+            ownedSubjects: access.subjects,
+            lectureIds: lectures.map((l: any) => String(l._id)),
+          };
+        })
+        .filter((course: any) => course.fullAccess || course.ownedSubjects.length);
 
       // one aggregate progress lookup per course
       const progressDocs = await CourseProgressModel.find({
@@ -446,7 +587,11 @@ export const getMyCourses = CatchAsyncError(
 
       for (const course of courses as any[]) {
         const lectures = progressByCourse.get(String(course._id)) ?? [];
-        const completedLectures = lectures.filter((l: any) => l.completed);
+        const accessible = new Set<string>(course.lectureIds);
+        delete course.lectureIds;
+        const completedLectures = lectures.filter(
+          (l: any) => l.completed && accessible.has(String(l.lectureId))
+        );
         course.progress = {
           lecturesCompleted: completedLectures.length,
           totalLectures: course.lectureCount,

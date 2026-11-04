@@ -4,7 +4,11 @@ import CourseInformation from "./CourseInformation";
 import CourseOptions from "./CourseOptions";
 import CourseData from "./CourseData";
 import CourseLinks from "./CourseLinks";
-import CourseContent, { emptyVideo } from "./CourseContent";
+import CourseContent, {
+  emptyVideo,
+  subjectPricesPayload,
+  type SubjectPriceMap,
+} from "./CourseContent";
 import CoursePreview from "./CoursePreview";
 import { useEditCourseMutation, useGetAllCoursesQuery } from "../../../../redux/features/courses/coursesApi";
 import { toast } from "react-hot-toast";
@@ -71,6 +75,33 @@ const EditCourse:FC<Props> = ({id}) => {
         editCourseData.quizzes?.map((x: any) => String(x._id ?? x)) ?? [];
       setLinkedLiveClasses(prevLive);
       setLinkedQuizzes(prevQuizzes);
+      // prefill subject prices; an older single-subject course inherits
+      // its course price so re-saving keeps the same price
+      const prices: SubjectPriceMap = {};
+      (editCourseData.subjectPrices ?? []).forEach((p: any) => {
+        prices[p.subject] = {
+          price: String(p.price ?? ""),
+          estimatedPrice: p.estimatedPrice ? String(p.estimatedPrice) : "",
+        };
+      });
+      if (!editCourseData.subjectPrices?.length) {
+        const names = Array.from(
+          new Set(
+            (editCourseData.courseData ?? []).map(
+              (item: any) => item.subject || "General"
+            )
+          )
+        ) as string[];
+        if (names.length === 1) {
+          prices[names[0]] = {
+            price: String(editCourseData.price ?? ""),
+            estimatedPrice: editCourseData.estimatedPrice
+              ? String(editCourseData.estimatedPrice)
+              : "",
+          };
+        }
+      }
+      setSubjectPrices(prices);
       setSlides(editCourseData.slides ?? []);
       setNotes(editCourseData.notes ?? []);
     }
@@ -99,6 +130,7 @@ const EditCourse:FC<Props> = ({id}) => {
   const [linkedQuizzes, setLinkedQuizzes] = useState<string[]>([]);
   const [slides, setSlides] = useState<any[]>([]);
   const [notes, setNotes] = useState<any[]>([]);
+  const [subjectPrices, setSubjectPrices] = useState<SubjectPriceMap>({});
 
 
   const handleSubmit = async () => {
@@ -140,7 +172,12 @@ const EditCourse:FC<Props> = ({id}) => {
       name: courseInfo.name,
       description: courseInfo.description,
       categories: courseInfo.categories,
-      price: courseInfo.price,
+      // course price = total of the subject prices (also enforced by the API)
+      price: subjectPricesPayload(courseContentData, subjectPrices).reduce(
+        (sum, p) => sum + p.price,
+        0
+      ),
+      subjectPrices: subjectPricesPayload(courseContentData, subjectPrices),
       estimatedPrice: courseInfo.estimatedPrice,
       tags: courseInfo.tags,
       thumbnail: courseInfo.thumbnail,
@@ -210,6 +247,8 @@ const EditCourse:FC<Props> = ({id}) => {
             setSlides={setSlides}
             notes={notes}
             setNotes={setNotes}
+            subjectPrices={subjectPrices}
+            setSubjectPrices={setSubjectPrices}
           />
         )}
 

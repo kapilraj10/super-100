@@ -47,13 +47,16 @@ const CoursePreview: FC<Props> = ({
           <h1 className="pt-5 text-[25px]">
             {courseData?.price === 0 ? "Free" : "Rs. " + courseData?.price}
           </h1>
-          <h5 className="pl-3 text-[20px] mt-2 line-through opacity-80">
-            Rs. {courseData?.estimatedPrice}
-          </h5>
-
-          <h4 className="pl-5 pt-4 text-[22px]">
-            {discountPercentengePrice}% Off
-          </h4>
+          {Number(courseData?.estimatedPrice) > Number(courseData?.price) && (
+            <>
+              <h5 className="pl-3 text-[20px] mt-2 line-through opacity-80">
+                Rs. {courseData?.estimatedPrice}
+              </h5>
+              <h4 className="pl-5 pt-4 text-[22px]">
+                {discountPercentengePrice}% Off
+              </h4>
+            </>
+          )}
         </div>
 
         <div className="flex items-center">
@@ -63,6 +66,34 @@ const CoursePreview: FC<Props> = ({
             Buy Now Rs. {courseData?.price}
           </div>
         </div>
+
+        {courseData?.subjectPrices?.length > 0 && (
+          <div className="my-4 rounded-lg border border-brand-600/40 p-4 max-w-[480px]">
+            <h3 className="text-[18px] font-Poppins font-[600] mb-2">
+              Buy by subject
+            </h3>
+            {courseData.subjectPrices.map((p: any) => (
+              <div
+                key={p.subject}
+                className="flex justify-between py-1 text-[15px] font-Poppins"
+              >
+                <span>{p.subject}</span>
+                <span>
+                  {p.price === 0 ? "Free" : `Rs. ${p.price}`}
+                  {p.estimatedPrice > p.price && (
+                    <span className="ml-2 line-through opacity-60">
+                      Rs. {p.estimatedPrice}
+                    </span>
+                  )}
+                </span>
+              </div>
+            ))}
+            <div className="flex justify-between pt-2 mt-2 border-t border-brand-600/30 font-[600]">
+              <span>Whole course</span>
+              <span>Rs. {courseData.price}</span>
+            </div>
+          </div>
+        )}
 
         <div className="flex items-center">
           <input

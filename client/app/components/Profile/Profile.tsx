@@ -57,13 +57,19 @@ const Profile: FC<Props> = ({ user }) => {
 
   useEffect(() => {
     if (data) {
-      const filteredCourses = user.courses
-        .map((userCourse: any) => {
-          const refId = userCourse.courseId ?? userCourse._id;
-          return data.courses.find((course: any) => course._id === refId);
-        })
+      // whole courses plus courses where only some subjects were bought
+      const refIds: string[] = Array.from(
+        new Set([
+          ...(user.courses ?? []).map(
+            (userCourse: any) => userCourse.courseId ?? userCourse._id
+          ),
+          ...(user.subjects ?? []).map((s: any) => s.courseId),
+        ])
+      );
+      const filteredCourses = refIds
+        .map((refId) => data.courses.find((course: any) => course._id === refId))
         .filter((course: any) => course !== undefined);
-      setCourses(filteredCourses);
+      setCourses(filteredCourses as any);
     }
   }, [data]);
 

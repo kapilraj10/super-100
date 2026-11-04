@@ -16,7 +16,12 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
-import { Course, fetchCourses } from "@utils/api";
+import {
+  Course,
+  fetchCourses,
+  fetchSubjects,
+  SubjectListing,
+} from "@utils/api";
 
 const PLACEHOLDER_IMAGE =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -30,12 +35,19 @@ export default function CoursesListScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
+  // course-wise or subject-wise listing
+  const [view, setView] = useState<"courses" | "subjects">("courses");
+  const [subjects, setSubjects] = useState<SubjectListing[]>([]);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const data = await fetchCourses();
+      const [data, subjectList] = await Promise.all([
+        fetchCourses(),
+        fetchSubjects().catch(() => [] as SubjectListing[]),
+      ]);
       setCourses(data);
+      setSubjects(subjectList);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not load courses.",
@@ -53,6 +65,27 @@ export default function CoursesListScreen() {
     query.trim()
       ? course.name.toLowerCase().includes(query.trim().toLowerCase())
       : true,
+  );
+
+  const q = query.trim().toLowerCase();
+  const visibleSubjects = subjects.filter((item) =>
+    q
+      ? item.subject.toLowerCase().includes(q) ||
+        item.courseName.toLowerCase().includes(q)
+      : true,
+  );
+
+  const refreshControl = (
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={async () => {
+        setRefreshing(true);
+        await load();
+        setRefreshing(false);
+      }}
+      tintColor={Colors.primary}
+      colors={[Colors.primary]}
+    />
   );
 
   if (loading) return <LoadingView label="Loading courses..." />;
@@ -80,11 +113,82 @@ export default function CoursesListScreen() {
           style={styles.searchInput}
           value={query}
           onChangeText={setQuery}
-          placeholder="Search courses..."
+          placeholder={view === "subjects" ? "Search subjects..." : "Search courses..."}
           placeholderTextColor="#9AABC2"
         />
       </View>
 
+      <View style={styles.toggle}>
+        {(["courses", "subjects"] as const).map((v) => (
+          <Pressable
+            key={v}
+            onPress={() => setView(v)}
+            style={[styles.toggleItem, view === v && styles.toggleItemActive]}
+          >
+            <Text
+              style={[styles.toggleText, view === v && styles.toggleTextActive]}
+            >
+              {v === "courses" ? "Full courses" : "By subject"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {view === "subjects" ? (
+        <FlatList
+          data={visibleSubjects}
+          keyExtractor={(item) => `${item.courseId}-${item.subject}`}
+          contentContainerStyle={{
+            padding: 16,
+            paddingBottom: insets.bottom + 30,
+            gap: 14,
+          }}
+          refreshControl={refreshControl}
+          ListEmptyComponent={
+            <EmptyState
+              emoji="📚"
+              title="No subjects found"
+              message={
+                q
+                  ? "Try a different search term."
+                  : "No subjects are sold separately yet."
+              }
+            />
+          }
+          renderItem={({ item }) => (
+            <Pressable
+              style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+              onPress={() => router.push(`/(routes)/courses/${item.courseId}`)}
+            >
+              <Image
+                source={{ uri: item.thumbnail?.url || PLACEHOLDER_IMAGE }}
+                style={styles.thumbnail}
+                resizeMode="cover"
+              />
+              <View style={styles.cardBody}>
+                <Text style={styles.category} numberOfLines={1}>
+                  {item.courseName}
+                </Text>
+                <Text style={styles.title} numberOfLines={2}>
+                  {item.subject}
+                </Text>
+                <View style={styles.metaRow}>
+                  <Ionicons name="layers-outline" size={13} color={Colors.textMuted} />
+                  <Text style={styles.meta}>
+                    {item.chapterCount} ch · {item.lectureCount} videos
+                  </Text>
+                  <View style={styles.priceWrap}>
+                    <Ionicons name="pricetag-outline" size={13} color={Colors.primaryDark} />
+                    <Text style={styles.price}>
+                      {Number(item.price) === 0 ? "Free" : `Rs. ${item.price}`}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </Pressable>
+          )}
+        />
+      ) : (
       <FlatList
         data={visible}
         keyExtractor={(item) => item._id}
@@ -138,7 +242,11 @@ export default function CoursesListScreen() {
               </Text>
               <View style={styles.metaRow}>
                 <Ionicons name="play-circle-outline" size={13} color={Colors.textMuted} />
-                <Text style={styles.meta}>Self-paced</Text>
+                <Text style={styles.meta}>
+                  {(item.subjectPrices?.length ?? 0) > 1
+                    ? `${item.subjectPrices!.length} subjects`
+                    : "Self-paced"}
+                </Text>
                 <View style={styles.priceWrap}>
                   <Ionicons name="pricetag-outline" size={13} color={Colors.primaryDark} />
                   <Text style={styles.price}>
@@ -150,6 +258,7 @@ export default function CoursesListScreen() {
           </Pressable>
         )}
       />
+      )}
     </View>
   );
 }
@@ -169,6 +278,32 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.border,
     paddingHorizontal: 12,
+  },
+  toggle: {
+    flexDirection: "row",
+    marginHorizontal: 16,
+    marginTop: 10,
+    padding: 4,
+    borderRadius: 13,
+    backgroundColor: Colors.chipBackground,
+  },
+  toggleItem: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  toggleItemActive: {
+    backgroundColor: Colors.background,
+  },
+  toggleText: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 13,
+    color: Colors.textMuted,
+  },
+  toggleTextActive: {
+    fontFamily: "Nunito_700Bold",
+    color: Colors.primaryDark,
   },
   searchIcon: {
     marginRight: 8,

@@ -12,6 +12,12 @@ import SubscriptionModel from "../models/subscription.model";
 import userModel from "../models/user.model";
 import NotificationModel from "../models/notification.Model";
 import { redis } from "../utils/redis";
+import {
+  getCourseAccess,
+  grantSubjectToUser,
+  ownedSubjectNames,
+  payableCoursePrice,
+} from "../services/course.service";
 
 const isValidId = (id: string) => mongoose.Types.ObjectId.isValid(id);
 
@@ -153,20 +159,49 @@ export const deletePaymentMethod = CatchAsyncError(
 // User — QR payment submission & history
 // ---------------------------------------------------------------------------
 
-async function courseAccessState(userId: string, courseId: string) {
-  const [course, user, pendingPayment] = await Promise.all([
+// purchase state for a whole course, or for one subject of it when `subject`
+// is given. A pending full-course payment also blocks buying its subjects.
+async function courseAccessState(
+  userId: string,
+  courseId: string,
+  subject?: string
+) {
+  const [course, user] = await Promise.all([
     CourseModel.findById(courseId),
-    userModel.findById(userId).select("courses"),
-    PaymentModel.findOne({
-      userId,
-      courseId,
-      status: "PENDING",
-    }),
+    userModel.findById(userId).select("courses subjects role"),
   ]);
-  const owned =
+  const pendingFilter: Record<string, unknown> = {
+    userId,
+    courseId,
+    status: "PENDING",
+  };
+  pendingFilter.subject = subject
+    ? { $in: [subject, null, ""] }
+    : { $in: [null, ""] };
+  const pendingPayment = await PaymentModel.findOne(pendingFilter);
+
+  const ownsCourse =
     !!user &&
     user.courses.some((c: any) => String(c.courseId) === String(courseId));
-  return { course, owned, pendingPayment };
+  const owned =
+    ownsCourse ||
+    (!!subject && !!user && ownedSubjectNames(user, courseId).has(subject));
+  return { course, user, owned, pendingPayment };
+}
+
+// price + display name of a course (or one of its subjects) for this user
+function resolveCoursePurchase(course: any, user: any, subject?: string) {
+  if (subject) {
+    const entry = (course.subjectPrices ?? []).find(
+      (p: any) => p.subject === subject
+    );
+    if (!entry) return null;
+    return {
+      price: Number(entry.price) || 0,
+      itemName: `${course.name} — ${subject}`,
+    };
+  }
+  return { price: payableCoursePrice(user, course), itemName: course.name };
 }
 
 // currently-active subscription for a user (mirrors the legacy flow)
@@ -185,6 +220,7 @@ export const submitPayment = CatchAsyncError(
       const {
         type = "COURSE",
         courseId,
+        subject: rawSubject,
         planId,
         methodId,
         amount,
@@ -193,12 +229,17 @@ export const submitPayment = CatchAsyncError(
       } = req.body as {
         type?: "COURSE" | "PLAN";
         courseId?: string;
+        subject?: string;
         planId?: string;
         methodId?: string;
         amount?: number;
         transactionCode?: string;
         proof?: string;
       };
+      const subject =
+        type !== "PLAN" && typeof rawSubject === "string" && rawSubject.trim()
+          ? rawSubject.trim()
+          : undefined;
 
       if (!methodId || !transactionCode?.trim()) {
         return next(
@@ -259,12 +300,26 @@ export const submitPayment = CatchAsyncError(
           status: "PENDING",
         })) ?? null;
       } else {
-        const state = await courseAccessState(userId, courseId as string);
+        const state = await courseAccessState(userId, courseId as string, subject);
         if (!state.course) {
           return next(new ErrorHandler("Course not found", 404));
         }
-        price = Number(state.course.price);
-        itemName = state.course.name;
+        const purchase = resolveCoursePurchase(state.course, state.user, subject);
+        if (!purchase) {
+          return next(
+            new ErrorHandler("This subject is not sold separately", 400)
+          );
+        }
+        if (purchase.price <= 0) {
+          return next(
+            new ErrorHandler(
+              subject ? "This subject is free" : "Nothing left to pay for this course",
+              400
+            )
+          );
+        }
+        price = purchase.price;
+        itemName = purchase.itemName;
         alreadyActive = state.owned;
         pendingPayment = state.pendingPayment;
       }
@@ -274,7 +329,9 @@ export const submitPayment = CatchAsyncError(
           new ErrorHandler(
             type === "PLAN"
               ? "You already have an active subscription for this plan"
-              : "You already own this course",
+              : subject
+                ? "You already own this subject"
+                : "You already own this course",
             400
           )
         );
@@ -282,7 +339,7 @@ export const submitPayment = CatchAsyncError(
       if (pendingPayment) {
         return next(
           new ErrorHandler(
-            `A payment for this ${type === "PLAN" ? "plan" : "course"} is already pending verification`,
+            `A payment for this ${type === "PLAN" ? "plan" : subject ? "subject (or its course)" : "course"} is already pending verification`,
             400
           )
         );
@@ -298,7 +355,7 @@ export const submitPayment = CatchAsyncError(
       if (paidAmount < price) {
         return next(
           new ErrorHandler(
-            `Paid amount must be at least the ${type === "PLAN" ? "plan" : "course"} price (Rs. ${price})`,
+            `Paid amount must be at least the ${type === "PLAN" ? "plan" : subject ? "subject" : "course"} price (Rs. ${price})`,
             400
           )
         );
@@ -314,7 +371,7 @@ export const submitPayment = CatchAsyncError(
       const payment = await PaymentModel.create({
         userId,
         type,
-        ...(type === "PLAN" ? { planId } : { courseId }),
+        ...(type === "PLAN" ? { planId } : { courseId, ...(subject ? { subject } : {}) }),
         methodId,
         amount: paidAmount,
         transactionCode: txnCode,
@@ -379,7 +436,9 @@ export const getMyPayments = CatchAsyncError(
       const enriched = payments.map((p) => ({
         ...p,
         courseName:
-          (p.courseId ? courseMap.get(p.courseId)?.name : undefined) ??
+          (p.courseId && courseMap.get(p.courseId)
+            ? `${courseMap.get(p.courseId)?.name}${p.subject ? ` — ${p.subject}` : ""}`
+            : undefined) ??
           (p.planId ? planMap.get(p.planId)?.name : undefined) ??
           "Item removed",
         methodName: methodMap.get(p.methodId)?.name ?? "Removed method",
@@ -409,7 +468,9 @@ export const getMyPayment = CatchAsyncError(
   }
 );
 
-// per-course payment state for the buy flow / access gating UIs
+// per-course payment state for the buy flow / access gating UIs. With
+// `?subject=` the status is for that subject; the response always carries the
+// per-subject breakdown so clients can render "buy subject" options.
 export const getCoursePaymentStatus = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -417,10 +478,16 @@ export const getCoursePaymentStatus = CatchAsyncError(
       if (!isValidId(courseId)) {
         return next(new ErrorHandler("Invalid course id", 400));
       }
+      const subject =
+        typeof req.query.subject === "string" && req.query.subject.trim()
+          ? req.query.subject.trim()
+          : undefined;
+      const userId = String(req.user?._id);
 
-      const { course, owned, pendingPayment } = await courseAccessState(
-        String(req.user?._id),
-        courseId
+      const { course, user, owned, pendingPayment } = await courseAccessState(
+        userId,
+        courseId,
+        subject
       );
       if (!course) {
         return next(new ErrorHandler("Course not found", 404));
@@ -429,9 +496,10 @@ export const getCoursePaymentStatus = CatchAsyncError(
       let latestRejected: IPayment | null = null;
       if (!owned && !pendingPayment) {
         latestRejected = await PaymentModel.findOne({
-          userId: String(req.user?._id),
+          userId,
           courseId,
           status: "REJECTED",
+          subject: subject ? subject : { $in: [null, ""] },
         }).sort({ updatedAt: -1 });
       }
 
@@ -441,10 +509,42 @@ export const getCoursePaymentStatus = CatchAsyncError(
       else if (latestRejected) status = "REJECTED";
       else status = "AVAILABLE";
 
+      // per-subject breakdown
+      const access = getCourseAccess(user, course);
+      const unlocked = new Set(access.subjects);
+      const pendingSubjects = await PaymentModel.find({
+        userId,
+        courseId,
+        status: "PENDING",
+      }).select("subject");
+      const pendingSet = new Set(
+        pendingSubjects.map((p) => p.subject).filter(Boolean) as string[]
+      );
+      const fullPending = pendingSubjects.some((p) => !p.subject);
+      const subjects = (course.subjectPrices ?? []).map((p: any) => ({
+        subject: p.subject,
+        price: p.price,
+        estimatedPrice: p.estimatedPrice,
+        status:
+          access.full || unlocked.has(p.subject)
+            ? "OWNED"
+            : fullPending || pendingSet.has(p.subject)
+              ? "PENDING"
+              : "AVAILABLE",
+      }));
+
+      const purchase = resolveCoursePurchase(course, user, subject);
+
       res.status(200).json({
         success: true,
         status,
-        coursePrice: course.price,
+        // amount the user has to pay for the requested target
+        coursePrice: purchase?.price ?? course.price,
+        fullPrice: course.price,
+        payableCoursePrice: payableCoursePrice(user, course),
+        fullAccess: access.full,
+        ownedSubjects: access.subjects,
+        subjects,
         rejectionReason: latestRejected?.rejectionReason,
         rejectedPaymentId: latestRejected?._id,
       });
@@ -586,7 +686,9 @@ export const getAdminPayments = CatchAsyncError(
       const enriched = payments.map((p) => ({
         ...p,
         courseName:
-          (p.courseId ? courseMap.get(p.courseId) : undefined) ??
+          (p.courseId && courseMap.get(p.courseId)
+            ? `${courseMap.get(p.courseId)}${p.subject ? ` — ${p.subject}` : ""}`
+            : undefined) ??
           (p.planId ? planMap.get(p.planId) : undefined) ??
           "Item removed",
         methodName: methodMap.get(p.methodId) ?? "Removed method",
@@ -693,7 +795,30 @@ export const approvePayment = CatchAsyncError(
       const user = await userModel.findById(payment.userId);
       const course = await CourseModel.findById(payment.courseId);
 
-      if (user && course) {
+      if (user && course && payment.subject) {
+        // single subject → unlock it; owning every subject unlocks the course
+        const { courseUnlocked } = grantSubjectToUser(
+          user,
+          course,
+          payment.subject
+        );
+        await user.save();
+        await redis.set(String(user._id), JSON.stringify(user));
+        if (courseUnlocked) {
+          await CourseModel.updateOne(
+            { _id: payment.courseId },
+            { $inc: { purchased: 1 } }
+          );
+        }
+        NotificationModel.create({
+          title: "Payment approved",
+          message: courseUnlocked
+            ? `Your payment has been approved. You now own every subject of "${course.name}".`
+            : `Your payment has been approved. "${payment.subject}" of "${course.name}" is now available in My Courses.`,
+          status: "unread",
+          userId: String(user._id),
+        }).catch(() => undefined);
+      } else if (user && course) {
         const alreadyOwned = user.courses.some(
           (c: any) => String(c.courseId) === payment.courseId
         );

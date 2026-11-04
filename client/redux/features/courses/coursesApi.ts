@@ -39,6 +39,14 @@ export const coursesApi = apiSlice.injectEndpoints({
         credentials: "include" as const,
       }),
     }),
+    // subject-wise catalog (each individually purchasable subject)
+    getAllSubjects: builder.query({
+      query: () => ({
+        url: "get-subjects",
+        method: "GET",
+        credentials: "include" as const,
+      }),
+    }),
     getCourseDetails: builder.query({
       query: (id: any) => ({
         url: `get-course/${id}`,
@@ -108,6 +116,7 @@ export const {
   useDeleteCourseMutation,
   useEditCourseMutation,
   useGetUsersAllCoursesQuery,
+  useGetAllSubjectsQuery,
   useGetCourseDetailsQuery,
   useGetCourseContentQuery,
   useAddNewQuestionMutation,

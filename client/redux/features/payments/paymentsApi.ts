@@ -14,6 +14,7 @@ export interface Payment {
   _id: string;
   userId: string;
   courseId: string;
+  subject?: string;
   methodId: string;
   amount: number;
   transactionCode: string;
@@ -51,10 +52,25 @@ interface SubmitResponse {
   message: string;
   payment: { _id: string; status: string };
 }
+export type PurchaseStatus = "OWNED" | "PENDING" | "REJECTED" | "AVAILABLE";
+
+export interface SubjectPurchase {
+  subject: string;
+  price: number;
+  estimatedPrice?: number;
+  status: Exclude<PurchaseStatus, "REJECTED">;
+}
+
 interface StatusEnvelope {
   success: boolean;
-  status: "OWNED" | "PENDING" | "REJECTED" | "AVAILABLE";
+  status: PurchaseStatus;
+  // amount due for the requested target (course or ?subject=)
   coursePrice: number;
+  fullPrice?: number;
+  payableCoursePrice?: number;
+  fullAccess?: boolean;
+  ownedSubjects?: string[];
+  subjects?: SubjectPurchase[];
   rejectionReason?: string;
 }
 
@@ -125,6 +141,7 @@ export const paymentsApi = apiSlice.injectEndpoints({
       SubmitResponse,
       {
         courseId?: string;
+        subject?: string;
         planId?: string;
         methodId: string;
         amount: number;
@@ -161,9 +178,17 @@ export const paymentsApi = apiSlice.injectEndpoints({
         credentials: "include" as const,
       }),
     }),
-    getCoursePaymentStatus: builder.query<StatusEnvelope, string>({
-      query: (courseId) => ({
-        url: `payment-status/${courseId}`,
+    getCoursePaymentStatus: builder.query<
+      StatusEnvelope,
+      string | { courseId: string; subject?: string | null }
+    >({
+      query: (arg) => ({
+        url:
+          typeof arg === "string"
+            ? `payment-status/${arg}`
+            : `payment-status/${arg.courseId}${
+                arg.subject ? `?subject=${encodeURIComponent(arg.subject)}` : ""
+              }`,
         method: "GET",
         credentials: "include" as const,
       }),

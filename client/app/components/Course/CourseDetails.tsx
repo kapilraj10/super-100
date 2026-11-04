@@ -7,6 +7,7 @@ import { IoCheckmarkDoneOutline } from "react-icons/io5";
 import { format } from "timeago.js";
 import CourseContentList from "../Course/CourseContentList";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
+import { useGetCoursePaymentStatusQuery } from "@/redux/features/payments/paymentsApi";
 import SafeImage from "../../utils/SafeImage";
 import Badge from "../ui/Badge";
 import {
@@ -48,9 +49,38 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
       )) ||
     Number(data.price) === 0;
 
-  const handleOrder = async () => {
+  // per-subject purchase state (logged-in users); visitors just see prices
+  const { data: payStatus } = useGetCoursePaymentStatusQuery(data._id, {
+    skip: !user,
+    refetchOnMountOrArgChange: true,
+  });
+  const subjectOptions: {
+    subject: string;
+    price: number;
+    estimatedPrice?: number;
+    status: string;
+  }[] =
+    payStatus?.subjects ??
+    (data.subjectPrices ?? []).map((p: any) => ({
+      ...p,
+      status: Number(p.price) === 0 ? "OWNED" : "AVAILABLE",
+    }));
+  const ownedSubjects: string[] =
+    payStatus?.ownedSubjects ??
+    (user?.subjects ?? [])
+      .filter((s: any) => s.courseId === data._id)
+      .map((s: any) => s.subject);
+  const hasSomeSubjects = !isPurchased && ownedSubjects.length > 0;
+  const coursePayable = payStatus?.payableCoursePrice ?? data.price;
+  const coursePending = payStatus?.status === "PENDING";
+
+  const handleOrder = async (subject?: string) => {
     if (user) {
-      router.push(`/payment/qr/${data._id}`);
+      router.push(
+        `/payment/qr/${data._id}${
+          subject ? `?subject=${encodeURIComponent(subject)}` : ""
+        }`,
+      );
     } else {
       setRoute("Login");
       openAuthModal(true);
@@ -247,22 +277,90 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                     )}
                   </div>
 
-                  {isPurchased ? (
+                  {isPurchased || hasSomeSubjects ? (
                     <Link
                       href={`/course-access/${data._id}`}
                       className="mt-4 flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-emerald-600 text-white text-sm font-semibold font-Poppins hover:bg-emerald-700 transition-all active:scale-[0.98]"
                     >
                       <FiPlay size={16} />
-                      Continue Learning
+                      {hasSomeSubjects
+                        ? `Continue Learning · ${ownedSubjects.length} subject${ownedSubjects.length === 1 ? "" : "s"}`
+                        : "Continue Learning"}
                     </Link>
-                  ) : (
+                  ) : null}
+                  {!isPurchased && (
                     <button
-                      onClick={handleOrder}
-                      className="mt-4 flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-brand-600 text-white text-sm font-semibold font-Poppins hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98]"
+                      onClick={() => handleOrder()}
+                      disabled={coursePending}
+                      className="mt-3 flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-brand-600 text-white text-sm font-semibold font-Poppins hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       <FiLock size={16} />
-                      {data.price === 0 ? "Enroll for Free" : `Enroll Now · Rs. ${data.price}`}
+                      {coursePending
+                        ? "Payment pending verification"
+                        : data.price === 0
+                          ? "Enroll for Free"
+                          : hasSomeSubjects
+                            ? `Get Full Course · Rs. ${coursePayable}`
+                            : subjectOptions.length > 1
+                              ? `Buy Full Course · Rs. ${data.price}`
+                              : `Enroll Now · Rs. ${data.price}`}
                     </button>
+                  )}
+
+                  {/* subject-wise purchase */}
+                  {!isPurchased && subjectOptions.length > 1 && (
+                    <div className="mt-5">
+                      <p className="text-xs uppercase tracking-wider text-surface-400 font-Poppins mb-2">
+                        Or buy a single subject
+                      </p>
+                      <div className="space-y-2">
+                        {subjectOptions.map((opt) => {
+                          const owned =
+                            opt.status === "OWNED" ||
+                            ownedSubjects.includes(opt.subject);
+                          const pending = opt.status === "PENDING";
+                          return (
+                            <div
+                              key={opt.subject}
+                              className="flex items-center justify-between gap-3 rounded-xl border border-surface-100 dark:border-surface-800 px-3 py-2.5"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-navy dark:text-white font-Poppins truncate">
+                                  {opt.subject}
+                                </p>
+                                <p className="text-xs text-surface-500 font-Poppins">
+                                  {Number(opt.price) === 0 ? "Free" : `Rs. ${opt.price}`}
+                                  {Number(opt.estimatedPrice) > Number(opt.price) && (
+                                    <span className="ml-1.5 line-through text-surface-400">
+                                      Rs. {opt.estimatedPrice}
+                                    </span>
+                                  )}
+                                </p>
+                              </div>
+                              {owned ? (
+                                <Link
+                                  href={`/course-access/${data._id}`}
+                                  className="shrink-0 text-xs font-semibold font-Poppins text-emerald-600"
+                                >
+                                  Owned · Open
+                                </Link>
+                              ) : pending ? (
+                                <span className="shrink-0 text-xs font-semibold font-Poppins text-amber-600">
+                                  Pending
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => handleOrder(opt.subject)}
+                                  className="shrink-0 px-3 h-8 rounded-lg bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-400 text-xs font-semibold font-Poppins hover:bg-brand-100"
+                                >
+                                  Buy
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
 
                   <div className="mt-6 space-y-3">
