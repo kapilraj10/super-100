@@ -7,7 +7,9 @@ export interface IPayment extends Document {
   userId: string;
   type: PaymentType;
   courseId?: string;
-  // set when buying a single subject of the course instead of the whole course
+  // subjects bought in this payment (empty = whole course). `subject` is the
+  // older single-subject field and is still read for existing payments.
+  subjects?: string[];
   subject?: string;
   planId?: string;
   methodId: string;
@@ -36,6 +38,7 @@ const paymentSchema = new Schema<IPayment>(
       index: true,
     },
     courseId: { type: String, index: true, sparse: true },
+    subjects: { type: [String], default: undefined },
     subject: { type: String, trim: true },
     planId: { type: String, index: true, sparse: true },
     methodId: { type: String, required: true },

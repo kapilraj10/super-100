@@ -159,49 +159,79 @@ export const deletePaymentMethod = CatchAsyncError(
 // User — QR payment submission & history
 // ---------------------------------------------------------------------------
 
-// purchase state for a whole course, or for one subject of it when `subject`
-// is given. A pending full-course payment also blocks buying its subjects.
+// subjects named in a request: "Biology", ["Biology","Physics"] → unique list
+function parseSubjects(input: unknown): string[] {
+  const list = Array.isArray(input) ? input : input === undefined ? [] : [input];
+  return Array.from(
+    new Set(
+      list
+        .filter((x) => typeof x === "string")
+        .map((x) => (x as string).trim())
+        .filter(Boolean)
+    )
+  );
+}
+
+// subjects covered by a payment (new `subjects` list or legacy `subject`)
+export function paymentSubjectList(p: any): string[] {
+  if (Array.isArray(p?.subjects) && p.subjects.length) return p.subjects;
+  return p?.subject ? [p.subject] : [];
+}
+
+// purchase state for a whole course (no subjects) or a set of its subjects.
+// A pending full-course payment blocks everything; a pending subject payment
+// blocks buying that same subject again.
 async function courseAccessState(
   userId: string,
   courseId: string,
-  subject?: string
+  subjects: string[] = []
 ) {
-  const [course, user] = await Promise.all([
+  const [course, user, pendings] = await Promise.all([
     CourseModel.findById(courseId),
     userModel.findById(userId).select("courses subjects role"),
+    PaymentModel.find({ userId, courseId, status: "PENDING" }),
   ]);
-  const pendingFilter: Record<string, unknown> = {
-    userId,
-    courseId,
-    status: "PENDING",
-  };
-  pendingFilter.subject = subject
-    ? { $in: [subject, null, ""] }
-    : { $in: [null, ""] };
-  const pendingPayment = await PaymentModel.findOne(pendingFilter);
+  const wanted = new Set(subjects);
+  const pendingPayment =
+    pendings.find((p) => {
+      const covered = paymentSubjectList(p);
+      if (covered.length === 0) return true; // full course pending
+      return subjects.length > 0 && covered.some((s) => wanted.has(s));
+    }) ?? null;
 
   const ownsCourse =
     !!user &&
     user.courses.some((c: any) => String(c.courseId) === String(courseId));
+  const ownedNames = user ? ownedSubjectNames(user, courseId) : new Set<string>();
   const owned =
     ownsCourse ||
-    (!!subject && !!user && ownedSubjectNames(user, courseId).has(subject));
-  return { course, user, owned, pendingPayment };
+    (subjects.length > 0 && subjects.every((s) => ownedNames.has(s)));
+  return { course, user, owned, pendingPayment, pendings };
 }
 
-// price + display name of a course (or one of its subjects) for this user
-function resolveCoursePurchase(course: any, user: any, subject?: string) {
-  if (subject) {
-    const entry = (course.subjectPrices ?? []).find(
-      (p: any) => p.subject === subject
-    );
-    if (!entry) return null;
+// price + display name for the whole course, or for the chosen subjects
+// (subjects already owned are skipped, never charged twice)
+function resolveCoursePurchase(course: any, user: any, subjects: string[] = []) {
+  if (subjects.length === 0) {
     return {
-      price: Number(entry.price) || 0,
-      itemName: `${course.name} — ${subject}`,
+      price: payableCoursePrice(user, course),
+      itemName: course.name,
+      subjects: [] as string[],
     };
   }
-  return { price: payableCoursePrice(user, course), itemName: course.name };
+  const prices = new Map<string, number>(
+    (course.subjectPrices ?? []).map((p: any) => [p.subject, Number(p.price) || 0])
+  );
+  if (subjects.some((s) => !prices.has(s))) return null;
+  const owned = user ? ownedSubjectNames(user, String(course._id)) : new Set();
+  const toBuy = subjects.filter((s) => !owned.has(s));
+  const sum = toBuy.reduce((total, s) => total + (prices.get(s) ?? 0), 0);
+  return {
+    // picking every remaining subject never costs more than the full course
+    price: Math.min(sum, payableCoursePrice(user, course)),
+    itemName: `${course.name} — ${toBuy.join(", ")}`,
+    subjects: toBuy,
+  };
 }
 
 // currently-active subscription for a user (mirrors the legacy flow)
@@ -221,6 +251,7 @@ export const submitPayment = CatchAsyncError(
         type = "COURSE",
         courseId,
         subject: rawSubject,
+        subjects: rawSubjects,
         planId,
         methodId,
         amount,
@@ -230,16 +261,18 @@ export const submitPayment = CatchAsyncError(
         type?: "COURSE" | "PLAN";
         courseId?: string;
         subject?: string;
+        subjects?: string[];
         planId?: string;
         methodId?: string;
         amount?: number;
         transactionCode?: string;
         proof?: string;
       };
-      const subject =
-        type !== "PLAN" && typeof rawSubject === "string" && rawSubject.trim()
-          ? rawSubject.trim()
-          : undefined;
+      // one or several subjects of the course; none = the whole course
+      const requestedSubjects =
+        type === "PLAN" ? [] : parseSubjects(rawSubjects ?? rawSubject);
+      let subjects: string[] = requestedSubjects;
+      const isSubjectBuy = requestedSubjects.length > 0;
 
       if (!methodId || !transactionCode?.trim()) {
         return next(
@@ -300,26 +333,29 @@ export const submitPayment = CatchAsyncError(
           status: "PENDING",
         })) ?? null;
       } else {
-        const state = await courseAccessState(userId, courseId as string, subject);
+        const state = await courseAccessState(userId, courseId as string, requestedSubjects);
         if (!state.course) {
           return next(new ErrorHandler("Course not found", 404));
         }
-        const purchase = resolveCoursePurchase(state.course, state.user, subject);
+        const purchase = resolveCoursePurchase(state.course, state.user, requestedSubjects);
         if (!purchase) {
           return next(
-            new ErrorHandler("This subject is not sold separately", 400)
+            new ErrorHandler("A selected subject is not sold separately", 400)
           );
         }
-        if (purchase.price <= 0) {
+        if (!state.owned && purchase.price <= 0) {
           return next(
             new ErrorHandler(
-              subject ? "This subject is free" : "Nothing left to pay for this course",
+              isSubjectBuy
+                ? "The selected subjects are free"
+                : "Nothing left to pay for this course",
               400
             )
           );
         }
         price = purchase.price;
         itemName = purchase.itemName;
+        subjects = purchase.subjects;
         alreadyActive = state.owned;
         pendingPayment = state.pendingPayment;
       }
@@ -329,8 +365,8 @@ export const submitPayment = CatchAsyncError(
           new ErrorHandler(
             type === "PLAN"
               ? "You already have an active subscription for this plan"
-              : subject
-                ? "You already own this subject"
+              : isSubjectBuy
+                ? "You already own the selected subjects"
                 : "You already own this course",
             400
           )
@@ -339,7 +375,7 @@ export const submitPayment = CatchAsyncError(
       if (pendingPayment) {
         return next(
           new ErrorHandler(
-            `A payment for this ${type === "PLAN" ? "plan" : subject ? "subject (or its course)" : "course"} is already pending verification`,
+            `A payment for this ${type === "PLAN" ? "plan" : isSubjectBuy ? "subject (or its course)" : "course"} is already pending verification`,
             400
           )
         );
@@ -355,7 +391,7 @@ export const submitPayment = CatchAsyncError(
       if (paidAmount < price) {
         return next(
           new ErrorHandler(
-            `Paid amount must be at least the ${type === "PLAN" ? "plan" : subject ? "subject" : "course"} price (Rs. ${price})`,
+            `Paid amount must be at least the ${type === "PLAN" ? "plan" : isSubjectBuy ? "selected subjects'" : "course"} price (Rs. ${price})`,
             400
           )
         );
@@ -371,7 +407,9 @@ export const submitPayment = CatchAsyncError(
       const payment = await PaymentModel.create({
         userId,
         type,
-        ...(type === "PLAN" ? { planId } : { courseId, ...(subject ? { subject } : {}) }),
+        ...(type === "PLAN"
+          ? { planId }
+          : { courseId, ...(subjects.length ? { subjects } : {}) }),
         methodId,
         amount: paidAmount,
         transactionCode: txnCode,
@@ -437,7 +475,7 @@ export const getMyPayments = CatchAsyncError(
         ...p,
         courseName:
           (p.courseId && courseMap.get(p.courseId)
-            ? `${courseMap.get(p.courseId)?.name}${p.subject ? ` — ${p.subject}` : ""}`
+            ? `${courseMap.get(p.courseId)?.name}${paymentSubjectList(p).length ? ` — ${paymentSubjectList(p).join(", ")}` : ""}`
             : undefined) ??
           (p.planId ? planMap.get(p.planId)?.name : undefined) ??
           "Item removed",
@@ -478,29 +516,32 @@ export const getCoursePaymentStatus = CatchAsyncError(
       if (!isValidId(courseId)) {
         return next(new ErrorHandler("Invalid course id", 400));
       }
-      const subject =
-        typeof req.query.subject === "string" && req.query.subject.trim()
-          ? req.query.subject.trim()
-          : undefined;
+      // ?subject=A&subject=B → status/price for those subjects together
+      const requested = parseSubjects(req.query.subject);
       const userId = String(req.user?._id);
 
-      const { course, user, owned, pendingPayment } = await courseAccessState(
-        userId,
-        courseId,
-        subject
-      );
+      const { course, user, owned, pendingPayment, pendings } =
+        await courseAccessState(userId, courseId, requested);
       if (!course) {
         return next(new ErrorHandler("Course not found", 404));
       }
 
       let latestRejected: IPayment | null = null;
       if (!owned && !pendingPayment) {
-        latestRejected = await PaymentModel.findOne({
+        const rejected = await PaymentModel.find({
           userId,
           courseId,
           status: "REJECTED",
-          subject: subject ? subject : { $in: [null, ""] },
-        }).sort({ updatedAt: -1 });
+        })
+          .sort({ updatedAt: -1 })
+          .limit(20);
+        latestRejected =
+          rejected.find((p) => {
+            const covered = paymentSubjectList(p);
+            return requested.length
+              ? covered.some((s) => requested.includes(s))
+              : covered.length === 0;
+          }) ?? null;
       }
 
       let status: "OWNED" | "PENDING" | "REJECTED" | "AVAILABLE";
@@ -512,15 +553,8 @@ export const getCoursePaymentStatus = CatchAsyncError(
       // per-subject breakdown
       const access = getCourseAccess(user, course);
       const unlocked = new Set(access.subjects);
-      const pendingSubjects = await PaymentModel.find({
-        userId,
-        courseId,
-        status: "PENDING",
-      }).select("subject");
-      const pendingSet = new Set(
-        pendingSubjects.map((p) => p.subject).filter(Boolean) as string[]
-      );
-      const fullPending = pendingSubjects.some((p) => !p.subject);
+      const pendingSet = new Set(pendings.flatMap((p) => paymentSubjectList(p)));
+      const fullPending = pendings.some((p) => paymentSubjectList(p).length === 0);
       const subjects = (course.subjectPrices ?? []).map((p: any) => ({
         subject: p.subject,
         price: p.price,
@@ -533,7 +567,7 @@ export const getCoursePaymentStatus = CatchAsyncError(
               : "AVAILABLE",
       }));
 
-      const purchase = resolveCoursePurchase(course, user, subject);
+      const purchase = resolveCoursePurchase(course, user, requested);
 
       res.status(200).json({
         success: true,
@@ -687,7 +721,7 @@ export const getAdminPayments = CatchAsyncError(
         ...p,
         courseName:
           (p.courseId && courseMap.get(p.courseId)
-            ? `${courseMap.get(p.courseId)}${p.subject ? ` — ${p.subject}` : ""}`
+            ? `${courseMap.get(p.courseId)}${paymentSubjectList(p).length ? ` — ${paymentSubjectList(p).join(", ")}` : ""}`
             : undefined) ??
           (p.planId ? planMap.get(p.planId) : undefined) ??
           "Item removed",
@@ -795,13 +829,15 @@ export const approvePayment = CatchAsyncError(
       const user = await userModel.findById(payment.userId);
       const course = await CourseModel.findById(payment.courseId);
 
-      if (user && course && payment.subject) {
-        // single subject → unlock it; owning every subject unlocks the course
-        const { courseUnlocked } = grantSubjectToUser(
-          user,
-          course,
-          payment.subject
-        );
+      const boughtSubjects = paymentSubjectList(payment);
+      if (user && course && boughtSubjects.length) {
+        // unlock each subject; owning every paid subject unlocks the course
+        let courseUnlocked = false;
+        for (const name of boughtSubjects) {
+          if (grantSubjectToUser(user, course, name).courseUnlocked) {
+            courseUnlocked = true;
+          }
+        }
         await user.save();
         await redis.set(String(user._id), JSON.stringify(user));
         if (courseUnlocked) {
@@ -814,7 +850,7 @@ export const approvePayment = CatchAsyncError(
           title: "Payment approved",
           message: courseUnlocked
             ? `Your payment has been approved. You now own every subject of "${course.name}".`
-            : `Your payment has been approved. "${payment.subject}" of "${course.name}" is now available in My Courses.`,
+            : `Your payment has been approved. ${boughtSubjects.join(", ")} of "${course.name}" ${boughtSubjects.length === 1 ? "is" : "are"} now available in My Courses.`,
           status: "unread",
           userId: String(user._id),
         }).catch(() => undefined);

@@ -158,7 +158,12 @@ export default function CoursesListScreen() {
           renderItem={({ item }) => (
             <Pressable
               style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-              onPress={() => router.push(`/(routes)/courses/${item.courseId}`)}
+              onPress={() =>
+                router.push({
+                  pathname: "/(routes)/courses/[id]",
+                  params: { id: item.courseId, subject: item.subject },
+                })
+              }
             >
               <Image
                 source={{ uri: item.thumbnail?.url || PLACEHOLDER_IMAGE }}

@@ -24,14 +24,15 @@ const QrPaymentPage: FC<Props> = () => {
   const courseId = params.courseId as string;
   const searchParams = useSearchParams();
   const isPlan = searchParams?.get("type") === "plan";
-  // ?subject=Biology → buying one subject instead of the whole course
-  const subject = isPlan ? null : searchParams?.get("subject") || null;
+  // ?subject=Biology&subject=Physics → buying those subjects, not the whole course
+  const subjectList: string[] = isPlan ? [] : searchParams?.getAll("subject") ?? [];
+  const subject = subjectList.length ? subjectList.join(", ") : null;
   const { user } = useSelector((state: any) => state.auth);
 
   const { data: methodsData, isLoading: methodsLoading } =
     useGetActivePaymentMethodsQuery(undefined, {});
   const { data: statusData } = useGetCoursePaymentStatusQuery(
-    { courseId, subject },
+    { courseId, subjects: subjectList },
     { skip: !user || isPlan, refetchOnMountOrArgChange: true }
   );
   const amountDue = statusData?.coursePrice;
@@ -99,7 +100,7 @@ const QrPaymentPage: FC<Props> = () => {
     await submitPayment({
       ...(isPlan
         ? { planId: courseId }
-        : { courseId, ...(subject ? { subject } : {}) }),
+        : { courseId, ...(subjectList.length ? { subjects: subjectList } : {}) }),
       methodId: selectedMethod._id,
       amount: Number(paidAmount),
       transactionCode: transactionCode.trim(),
@@ -192,15 +193,15 @@ const QrPaymentPage: FC<Props> = () => {
           {!isPlan && statusData && (
             <div className="mb-5 rounded-2xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/30 px-5 py-4 font-Poppins text-sm text-navy dark:text-white">
               {statusData.status === "OWNED" ? (
-                <p>You already own {subject ? "this subject" : "this course"}.</p>
+                <p>You already own {subject ? "the selected subjects" : "this course"}.</p>
               ) : statusData.status === "PENDING" ? (
-                <p>A payment for {subject ? "this subject" : "this course"} is already awaiting verification.</p>
+                <p>A payment for {subject ? "these subjects" : "this course"} is already awaiting verification.</p>
               ) : (
                 <p>
                   Amount to pay:{" "}
                   <b>Rs. {statusData.coursePrice}</b>
                   {subject
-                    ? ` · ${subject} only`
+                    ? ` · ${subject}`
                     : statusData.fullPrice !== undefined &&
                         statusData.fullPrice > statusData.coursePrice
                       ? ` · full course (Rs. ${statusData.fullPrice}) minus subjects you already own`

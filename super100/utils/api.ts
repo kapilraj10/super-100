@@ -1452,6 +1452,7 @@ export interface PaymentRecord {
   _id: string;
   courseId: string;
   subject?: string;
+  subjects?: string[];
   amount: number;
   transactionCode: string;
   status: PaymentRecordStatus;
@@ -1475,7 +1476,7 @@ export async function fetchPaymentMethods(): Promise<PaymentMethodInfo[]> {
 
 export async function submitPayment(payload: {
   courseId?: string;
-  subject?: string;
+  subjects?: string[];
   planId?: string;
   methodId: string;
   amount: number;
@@ -1490,7 +1491,7 @@ export async function submitPayment(payload: {
         ? { planId: payload.planId }
         : {
             courseId: payload.courseId,
-            ...(payload.subject ? { subject: payload.subject } : {}),
+            ...(payload.subjects?.length ? { subjects: payload.subjects } : {}),
           }),
       methodId: payload.methodId,
       amount: payload.amount,
@@ -1557,9 +1558,11 @@ export interface CoursePaymentState {
 
 export async function fetchCoursePaymentStatus(
   courseId: string,
-  subject?: string
+  subjects?: string[]
 ): Promise<CoursePaymentState> {
-  const qs = subject ? `?subject=${encodeURIComponent(subject)}` : "";
+  const qs = subjects?.length
+    ? `?${subjects.map((s) => `subject=${encodeURIComponent(s)}`).join("&")}`
+    : "";
   const data = await request(`/payment-status/${courseId}${qs}`, { auth: true });
   const envelope = data as CoursePaymentStatusEnvelope;
   if (!envelope.status) throw new ApiError("Could not load payment status.", 500);

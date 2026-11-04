@@ -58,8 +58,13 @@ function toDemoVideoSource(url: string): VideoSource {
 export default function CourseDetailsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; subject?: string }>();
   const courseId = Array.isArray(params.id) ? params.id[0] : params.id;
+  // opened from the subject listing → pre-tick just that subject
+  const preselectedSubject = Array.isArray(params.subject)
+    ? params.subject[0]
+    : params.subject;
+  const [picked, setPicked] = useState<string[] | null>(null);
 
   const [course, setCourse] = useState<Course | null>(null);
   const [loading, setLoading] = useState(true);
@@ -197,35 +202,65 @@ export default function CourseDetailsScreen() {
   const showSubjects = !owned && subjectOptions.length > 1;
   const partlyOwned = !owned && ownedSubjects.length > 0;
   const fullPrice = payableCourse ?? course.price;
+
+  // one checklist: every buyable subject ticked = the full course
+  const isOwnedOpt = (o: SubjectPurchaseState) =>
+    o.status === "OWNED" || ownedSubjects.includes(o.subject);
+  const buyable = subjectOptions.filter(
+    (o) => !isOwnedOpt(o) && o.status !== "PENDING" && Number(o.price) > 0,
+  );
+  const anySubjectPending = subjectOptions.some((o) => o.status === "PENDING");
+  const selected =
+    picked ??
+    (preselectedSubject && buyable.some((o) => o.subject === preselectedSubject)
+      ? [preselectedSubject]
+      : buyable.map((o) => o.subject));
+  const allPicked = buyable.length > 0 && selected.length === buyable.length;
+  const buyingFullCourse = allPicked && !anySubjectPending;
+  const selectedTotal = buyingFullCourse
+    ? fullPrice
+    : Math.min(
+        buyable
+          .filter((o) => selected.includes(o.subject))
+          .reduce((sum, o) => sum + (Number(o.price) || 0), 0),
+        fullPrice,
+      );
+  const toggleSubject = (name: string) =>
+    setPicked(
+      selected.includes(name)
+        ? selected.filter((x) => x !== name)
+        : [...selected, name],
+    );
+
+  const nothingSelected = showSubjects && buyable.length > 0 && selected.length === 0;
   const ctaLabel = owned
     ? "Start Learning"
     : pendingPayment
       ? "Pending Verification ⏳"
-      : partlyOwned
-        ? `Get Full Course · Rs. ${fullPrice}`
-        : showSubjects
-          ? `Buy Full Course · Rs. ${course.price}`
+      : showSubjects && buyable.length > 0
+        ? nothingSelected
+          ? "Select at least one subject"
+          : buyingFullCourse
+            ? `${partlyOwned ? "Get" : "Buy"} Full Course · Rs. ${selectedTotal}`
+            : `Buy ${selected.length} Subject${selected.length === 1 ? "" : "s"} · Rs. ${selectedTotal}`
+        : partlyOwned
+          ? "Continue Learning"
           : "Pay & Enroll";
 
   const handleCta = () => {
-    if (owned) {
+    if (owned || (partlyOwned && buyable.length === 0)) {
       router.push(`/(routes)/course-player/${course._id}`);
       return;
     }
-    if (pendingPayment) return;
+    if (pendingPayment || nothingSelected) return;
+    if (showSubjects && !buyingFullCourse) {
+      router.push({
+        pathname: "/(routes)/pay/[id]",
+        params: { id: course._id, subjects: JSON.stringify(selected) },
+      });
+      return;
+    }
     router.push(`/(routes)/pay/${course._id}`);
-  };
-
-  const handleSubject = (option: SubjectPurchaseState) => {
-    if (option.status === "OWNED" || ownedSubjects.includes(option.subject)) {
-      router.push(`/(routes)/course-player/${course._id}`);
-      return;
-    }
-    if (option.status === "PENDING") return;
-    router.push({
-      pathname: "/(routes)/pay/[id]",
-      params: { id: course._id, subject: option.subject },
-    });
   };
 
   const linkedLive = resources?.liveClasses ?? [];
@@ -357,47 +392,73 @@ export default function CourseDetailsScreen() {
 
         {showSubjects ? (
           <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Buy by subject</Text>
+            <View style={styles.subjectHead}>
+              <Text style={styles.sectionTitle}>Choose subjects</Text>
+              {buyable.length > 1 ? (
+                <Pressable
+                  hitSlop={8}
+                  onPress={() =>
+                    setPicked(allPicked ? [] : buyable.map((o) => o.subject))
+                  }
+                >
+                  <Text style={styles.subjectAction}>
+                    {allPicked ? "Clear" : "Select all"}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
             <Text style={styles.bodyText}>
-              Get just the subject you need, or the full course for Rs.{" "}
-              {course.price}.
+              {"Untick the subjects you don't need. One payment covers everything selected."}
             </Text>
             {subjectOptions.map((option) => {
-              const isOwned =
-                option.status === "OWNED" ||
-                ownedSubjects.includes(option.subject);
+              const isOwned = isOwnedOpt(option);
               const isPending = !isOwned && option.status === "PENDING";
+              const isFreeSubject = !isOwned && Number(option.price) === 0;
+              const locked = isOwned || isPending || isFreeSubject;
+              const checked = isOwned || isFreeSubject || selected.includes(option.subject);
               return (
                 <Pressable
                   key={option.subject}
-                  style={styles.resourceRow}
-                  onPress={() => handleSubject(option)}
-                  disabled={isPending}
+                  style={[
+                    styles.resourceRow,
+                    checked && !locked && styles.subjectRowOn,
+                  ]}
+                  onPress={() => toggleSubject(option.subject)}
+                  disabled={locked}
                 >
-                  <View style={styles.resourceIcon}>
-                    <Ionicons
-                      name={isOwned ? "checkmark-circle" : "book-outline"}
-                      size={16}
-                      color={isOwned ? "#059669" : Colors.primaryDark}
-                    />
-                  </View>
+                  <Ionicons
+                    name={checked ? "checkbox" : "square-outline"}
+                    size={22}
+                    color={
+                      isOwned || isFreeSubject
+                        ? "#059669"
+                        : checked
+                          ? Colors.primaryDark
+                          : "#CBD5E1"
+                    }
+                  />
                   <View style={styles.resourceBody}>
                     <Text style={styles.resourceTitle}>{option.subject}</Text>
-                    <Text style={styles.resourceMeta}>
-                      {Number(option.price) === 0 ? "Free" : `Rs. ${option.price}`}
-                      {Number(option.estimatedPrice) > Number(option.price)
-                        ? `  (was Rs. ${option.estimatedPrice})`
-                        : ""}
-                    </Text>
+                    {Number(option.estimatedPrice) > Number(option.price) && !isOwned ? (
+                      <Text style={[styles.resourceMeta, styles.strike]}>
+                        Rs. {option.estimatedPrice}
+                      </Text>
+                    ) : null}
                   </View>
                   <Text
                     style={[
                       styles.subjectAction,
-                      isOwned && { color: "#059669" },
+                      (isOwned || isFreeSubject) && { color: "#059669" },
                       isPending && { color: "#B45309" },
                     ]}
                   >
-                    {isOwned ? "Open" : isPending ? "Pending" : "Buy"}
+                    {isOwned
+                      ? "Owned"
+                      : isPending
+                        ? "Pending"
+                        : isFreeSubject
+                          ? "Free"
+                          : `Rs. ${option.price}`}
                   </Text>
                 </Pressable>
               );
@@ -546,10 +607,20 @@ export default function CourseDetailsScreen() {
             </Text>
           </Pressable>
         ) : null}
+        {showSubjects && buyable.length > 0 && !pendingPayment ? (
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>
+              {buyingFullCourse
+                ? "Full course"
+                : `${selected.length} subject${selected.length === 1 ? "" : "s"} selected`}
+            </Text>
+            <Text style={styles.totalValue}>Rs. {selectedTotal}</Text>
+          </View>
+        ) : null}
         <PrimaryButton
           label={ctaLabel}
           onPress={handleCta}
-          disabled={pendingPayment}
+          disabled={pendingPayment || nothingSelected}
         />
       </View>
     </View>
@@ -736,6 +807,19 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  subjectHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  subjectRowOn: {
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.background,
+  },
+  strike: {
+    textDecorationLine: "line-through",
+  },
   subjectAction: {
     fontFamily: "Nunito_700Bold",
     fontSize: 13,
@@ -750,6 +834,22 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_400Regular",
     fontSize: 11.5,
     color: Colors.textMuted,
+  },
+  totalRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingBottom: 8,
+  },
+  totalLabel: {
+    fontFamily: "Nunito_600SemiBold",
+    fontSize: 13,
+    color: Colors.textMuted,
+  },
+  totalValue: {
+    fontFamily: "Raleway_700Bold",
+    fontSize: 18,
+    color: Colors.textPrimary,
   },
   continueLink: {
     alignItems: "center",

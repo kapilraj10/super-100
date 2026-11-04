@@ -20,7 +20,10 @@ type Props = {
 };
 
 const SubjectCard: FC<Props> = ({ item }) => (
-  <Link href={`/course/${item.courseId}`} className="group block h-full">
+  <Link
+    href={`/course/${item.courseId}?subject=${encodeURIComponent(item.subject)}`}
+    className="group block h-full"
+  >
     <div className="h-full rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 overflow-hidden shadow-soft dark:shadow-none transition-all duration-300 group-hover:shadow-soft-lg group-hover:-translate-y-1">
       <div className="relative">
         <SafeImage
@@ -59,6 +62,9 @@ const SubjectCard: FC<Props> = ({ item }) => (
           </span>
         </div>
         <div className="mt-3 flex items-center gap-2">
+          <span className="ml-auto order-last shrink-0 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold font-Poppins group-hover:bg-brand-700">
+            {Number(item.price) === 0 ? "Open" : "Buy"}
+          </span>
           <span className="text-lg font-bold text-navy dark:text-white font-Poppins">
             {Number(item.price) === 0 ? "Free" : `Rs. ${item.price}`}
           </span>
