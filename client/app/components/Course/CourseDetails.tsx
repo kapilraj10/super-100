@@ -1,7 +1,7 @@
 import CoursePlayer from "@/app/utils/CoursePlayer";
 import Ratings from "@/app/utils/Ratings";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { IoCheckmarkDoneOutline } from "react-icons/io5";
 import { format } from "timeago.js";
@@ -21,6 +21,8 @@ import {
   FiLock,
   FiShield,
   FiAward,
+  FiCheckSquare,
+  FiSquare,
 } from "react-icons/fi";
 
 type Props = {
@@ -74,13 +76,49 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
   const coursePayable = payStatus?.payableCoursePrice ?? data.price;
   const coursePending = payStatus?.status === "PENDING";
 
-  const handleOrder = async (subject?: string) => {
-    if (user) {
-      router.push(
-        `/payment/qr/${data._id}${
-          subject ? `?subject=${encodeURIComponent(subject)}` : ""
-        }`,
+  // ---- what to buy: one checklist, every buyable subject ticked = full course
+  // ?subject=Biology (from the subject listing) pre-ticks just that subject
+  const searchParams = useSearchParams();
+  const preselected = searchParams?.getAll("subject") ?? [];
+  const isOwnedOpt = (opt: { subject: string; status: string }) =>
+    opt.status === "OWNED" || ownedSubjects.includes(opt.subject);
+  const buyable = subjectOptions.filter(
+    (opt) => !isOwnedOpt(opt) && opt.status !== "PENDING" && Number(opt.price) > 0,
+  );
+  const anySubjectPending = subjectOptions.some((opt) => opt.status === "PENDING");
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const preselectedBuyable = preselected.filter((name) =>
+    buyable.some((opt) => opt.subject === name),
+  );
+  const selected =
+    picked ??
+    (preselectedBuyable.length
+      ? preselectedBuyable
+      : buyable.map((opt) => opt.subject));
+  const allPicked = buyable.length > 0 && selected.length === buyable.length;
+  // every remaining subject ticked (and nothing pending) → plain course purchase
+  const buyingFullCourse = allPicked && !anySubjectPending;
+  const selectedTotal = buyingFullCourse
+    ? coursePayable
+    : Math.min(
+        buyable
+          .filter((opt) => selected.includes(opt.subject))
+          .reduce((sum, opt) => sum + (Number(opt.price) || 0), 0),
+        coursePayable,
       );
+  const toggleSubject = (name: string) =>
+    setPicked(
+      selected.includes(name)
+        ? selected.filter((x) => x !== name)
+        : [...selected, name],
+    );
+
+  const handleOrder = async (subjects?: string[]) => {
+    if (user) {
+      const qs = (subjects ?? [])
+        .map((name) => `subject=${encodeURIComponent(name)}`)
+        .join("&");
+      router.push(`/payment/qr/${data._id}${qs ? `?${qs}` : ""}`);
     } else {
       setRoute("Login");
       openAuthModal(true);
@@ -288,7 +326,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                         : "Continue Learning"}
                     </Link>
                   ) : null}
-                  {!isPurchased && (
+                  {!isPurchased && subjectOptions.length <= 1 && (
                     <button
                       onClick={() => handleOrder()}
                       disabled={coursePending}
@@ -299,67 +337,123 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                         ? "Payment pending verification"
                         : data.price === 0
                           ? "Enroll for Free"
-                          : hasSomeSubjects
-                            ? `Get Full Course · Rs. ${coursePayable}`
-                            : subjectOptions.length > 1
-                              ? `Buy Full Course · Rs. ${data.price}`
-                              : `Enroll Now · Rs. ${data.price}`}
+                          : `Enroll Now · Rs. ${data.price}`}
                     </button>
                   )}
 
-                  {/* subject-wise purchase */}
+                  {/* subject-wise purchase: one checklist + one button */}
                   {!isPurchased && subjectOptions.length > 1 && (
                     <div className="mt-5">
-                      <p className="text-xs uppercase tracking-wider text-surface-400 font-Poppins mb-2">
-                        Or buy a single subject
-                      </p>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-sm font-semibold text-navy dark:text-white font-Poppins">
+                          Choose subjects
+                        </p>
+                        {buyable.length > 1 && (
+                          <button
+                            onClick={() =>
+                              setPicked(allPicked ? [] : buyable.map((o) => o.subject))
+                            }
+                            className="text-xs font-semibold font-Poppins text-brand-600 dark:text-brand-400"
+                          >
+                            {allPicked ? "Clear" : "Select all"}
+                          </button>
+                        )}
+                      </div>
                       <div className="space-y-2">
                         {subjectOptions.map((opt) => {
-                          const owned =
-                            opt.status === "OWNED" ||
-                            ownedSubjects.includes(opt.subject);
-                          const pending = opt.status === "PENDING";
+                          const owned = isOwnedOpt(opt);
+                          const pending = !owned && opt.status === "PENDING";
+                          const free = !owned && Number(opt.price) === 0;
+                          const disabled = owned || pending || free;
+                          const checked = owned || free || selected.includes(opt.subject);
                           return (
-                            <div
+                            <button
                               key={opt.subject}
-                              className="flex items-center justify-between gap-3 rounded-xl border border-surface-100 dark:border-surface-800 px-3 py-2.5"
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => toggleSubject(opt.subject)}
+                              className={`w-full flex items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
+                                checked && !disabled
+                                  ? "border-brand-500 bg-brand-50/60 dark:bg-brand-950/30"
+                                  : "border-surface-100 dark:border-surface-800"
+                              } ${disabled ? "cursor-default" : "cursor-pointer hover:border-brand-300"}`}
                             >
-                              <div className="min-w-0">
-                                <p className="text-sm font-semibold text-navy dark:text-white font-Poppins truncate">
+                              <span
+                                className={`shrink-0 ${
+                                  owned || free
+                                    ? "text-emerald-600"
+                                    : checked
+                                      ? "text-brand-600"
+                                      : "text-surface-300"
+                                }`}
+                              >
+                                {checked ? <FiCheckSquare size={20} /> : <FiSquare size={20} />}
+                              </span>
+                              <span className="flex-1 min-w-0">
+                                <span className="block text-sm font-semibold text-navy dark:text-white font-Poppins truncate">
                                   {opt.subject}
-                                </p>
-                                <p className="text-xs text-surface-500 font-Poppins">
-                                  {Number(opt.price) === 0 ? "Free" : `Rs. ${opt.price}`}
-                                  {Number(opt.estimatedPrice) > Number(opt.price) && (
-                                    <span className="ml-1.5 line-through text-surface-400">
-                                      Rs. {opt.estimatedPrice}
-                                    </span>
-                                  )}
-                                </p>
-                              </div>
-                              {owned ? (
-                                <Link
-                                  href={`/course-access/${data._id}`}
-                                  className="shrink-0 text-xs font-semibold font-Poppins text-emerald-600"
-                                >
-                                  Owned · Open
-                                </Link>
-                              ) : pending ? (
-                                <span className="shrink-0 text-xs font-semibold font-Poppins text-amber-600">
-                                  Pending
                                 </span>
-                              ) : (
-                                <button
-                                  onClick={() => handleOrder(opt.subject)}
-                                  className="shrink-0 px-3 h-8 rounded-lg bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-400 text-xs font-semibold font-Poppins hover:bg-brand-100"
-                                >
-                                  Buy
-                                </button>
-                              )}
-                            </div>
+                                {Number(opt.estimatedPrice) > Number(opt.price) && !owned && (
+                                  <span className="block text-xs line-through text-surface-400 font-Poppins">
+                                    Rs. {opt.estimatedPrice}
+                                  </span>
+                                )}
+                              </span>
+                              <span
+                                className={`shrink-0 text-sm font-semibold font-Poppins ${
+                                  owned || free
+                                    ? "text-emerald-600"
+                                    : pending
+                                      ? "text-amber-600"
+                                      : "text-navy dark:text-white"
+                                }`}
+                              >
+                                {owned
+                                  ? "Owned"
+                                  : pending
+                                    ? "Pending"
+                                    : free
+                                      ? "Free"
+                                      : `Rs. ${opt.price}`}
+                              </span>
+                            </button>
                           );
                         })}
                       </div>
+
+                      {buyable.length > 0 && (
+                        <>
+                          <div className="flex items-center justify-between mt-4 font-Poppins">
+                            <span className="text-sm text-surface-500">
+                              {buyingFullCourse
+                                ? "Full course"
+                                : `${selected.length} subject${selected.length === 1 ? "" : "s"} selected`}
+                            </span>
+                            <span className="text-xl font-bold text-navy dark:text-white">
+                              Rs. {selectedTotal}
+                            </span>
+                          </div>
+                          <button
+                            onClick={() =>
+                              handleOrder(buyingFullCourse ? undefined : selected)
+                            }
+                            disabled={selected.length === 0 || coursePending}
+                            className="mt-3 flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-brand-600 text-white text-sm font-semibold font-Poppins hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+                          >
+                            <FiLock size={16} />
+                            {coursePending
+                              ? "Payment pending verification"
+                              : selected.length === 0
+                                ? "Select at least one subject"
+                                : buyingFullCourse
+                                  ? `${hasSomeSubjects ? "Get" : "Buy"} Full Course · Rs. ${selectedTotal}`
+                                  : `Buy ${selected.length} Subject${selected.length === 1 ? "" : "s"} · Rs. ${selectedTotal}`}
+                          </button>
+                          <p className="mt-2 text-xs text-center text-surface-400 font-Poppins">
+                            Untick subjects you don&apos;t need. One payment for everything selected.
+                          </p>
+                        </>
+                      )}
                     </div>
                   )}
 

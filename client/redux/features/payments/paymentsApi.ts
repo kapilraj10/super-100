@@ -15,6 +15,7 @@ export interface Payment {
   userId: string;
   courseId: string;
   subject?: string;
+  subjects?: string[];
   methodId: string;
   amount: number;
   transactionCode: string;
@@ -141,7 +142,7 @@ export const paymentsApi = apiSlice.injectEndpoints({
       SubmitResponse,
       {
         courseId?: string;
-        subject?: string;
+        subjects?: string[];
         planId?: string;
         methodId: string;
         amount: number;
@@ -180,14 +181,18 @@ export const paymentsApi = apiSlice.injectEndpoints({
     }),
     getCoursePaymentStatus: builder.query<
       StatusEnvelope,
-      string | { courseId: string; subject?: string | null }
+      string | { courseId: string; subjects?: string[] }
     >({
       query: (arg) => ({
         url:
           typeof arg === "string"
             ? `payment-status/${arg}`
             : `payment-status/${arg.courseId}${
-                arg.subject ? `?subject=${encodeURIComponent(arg.subject)}` : ""
+                arg.subjects?.length
+                  ? `?${arg.subjects
+                      .map((name) => `subject=${encodeURIComponent(name)}`)
+                      .join("&")}`
+                  : ""
               }`,
         method: "GET",
         credentials: "include" as const,

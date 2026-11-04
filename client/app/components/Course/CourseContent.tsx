@@ -118,7 +118,7 @@ const CourseContent = ({ id, user }: Props) => {
               {lockedSubjects.map((name) => (
                 <Link
                   key={`locked-${name}`}
-                  href={`/course/${id}`}
+                  href={`/course/${id}?subject=${encodeURIComponent(name)}`}
                   className="flex items-center gap-4 text-left rounded-2xl border border-dashed border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/40 p-5 opacity-80 hover:opacity-100 transition-opacity"
                 >
                   <span className="shrink-0 w-12 h-12 rounded-xl bg-surface-100 dark:bg-surface-800 text-surface-400 flex items-center justify-center">

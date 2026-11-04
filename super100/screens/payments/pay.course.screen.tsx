@@ -26,9 +26,12 @@ import {
   submitPayment,
 } from "@utils/api";
 
-type Props = { courseId?: string; planId?: string; subject?: string };
+type Props = { courseId?: string; planId?: string; subjects?: string[] };
 
-export default function PayCourseScreen({ courseId, planId, subject }: Props) {
+export default function PayCourseScreen({ courseId, planId, subjects }: Props) {
+  // display label for the chosen subjects ("Biology, Physics")
+  const subject = subjects?.length ? subjects.join(", ") : undefined;
+  const subjectsKey = subjects?.join("\u0000") ?? "";
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -54,7 +57,9 @@ export default function PayCourseScreen({ courseId, planId, subject }: Props) {
   const title = isPlan
     ? "Go Premium"
     : subject
-      ? `Pay for ${subject}`
+      ? subjects && subjects.length > 1
+        ? `Pay for ${subjects.length} subjects`
+        : `Pay for ${subject}`
       : "Pay for Course";
 
   const load = useCallback(async () => {
@@ -66,7 +71,7 @@ export default function PayCourseScreen({ courseId, planId, subject }: Props) {
         fetchPaymentMethods(),
         isPlan
           ? fetchPlanPaymentStatus(planId as string)
-          : fetchCoursePaymentStatus(courseId as string, subject),
+          : fetchCoursePaymentStatus(courseId as string, subjects),
       ]);
       setMethods(paymentMethods);
       if (paymentMethods.length > 0) setSelectedMethod(paymentMethods[0]);
@@ -89,7 +94,7 @@ export default function PayCourseScreen({ courseId, planId, subject }: Props) {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetId, isPlan, subject]);
+  }, [targetId, isPlan, subjectsKey]);
 
   // re-check status whenever the screen gains focus so a freshly-approved
   // payment flips the user to the "already subscribed" state automatically
@@ -157,7 +162,7 @@ export default function PayCourseScreen({ courseId, planId, subject }: Props) {
     setSubmitting(true);
     try {
       await submitPayment({
-        ...(isPlan ? { planId } : { courseId, subject }),
+        ...(isPlan ? { planId } : { courseId, subjects }),
         methodId: selectedMethod._id,
         amount,
         transactionCode: code,
@@ -196,7 +201,7 @@ export default function PayCourseScreen({ courseId, planId, subject }: Props) {
             isPlan
               ? "An active subscription for this plan was found."
               : subject
-                ? "You already have access to this subject."
+                ? "You already have access to the selected subjects."
                 : "You already have access to this course."
           }
         />
@@ -298,7 +303,7 @@ export default function PayCourseScreen({ courseId, planId, subject }: Props) {
             <Text style={styles.amountDue}>Rs. {amountDue}</Text>
             <Text style={styles.instructions}>
               {subject
-                ? `${subject} only`
+                ? subject
                 : fullPrice !== null && fullPrice > amountDue
                   ? `Full course (Rs. ${fullPrice}) minus subjects you already own`
                   : "Full course — every subject"}
