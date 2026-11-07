@@ -235,6 +235,13 @@ export const paymentsApi = apiSlice.injectEndpoints({
         credentials: "include" as const,
       }),
     }),
+    deletePayment: builder.mutation<{ success: boolean }, string>({
+      query: (id) => ({
+        url: `admin/delete-payment/${id}`,
+        method: "DELETE",
+        credentials: "include" as const,
+      }),
+    }),
   }),
 });
 
@@ -251,4 +258,5 @@ export const {
   useGetAdminPaymentsQuery,
   useApprovePaymentMutation,
   useRejectPaymentMutation,
+  useDeletePaymentMutation,
 } = paymentsApi;

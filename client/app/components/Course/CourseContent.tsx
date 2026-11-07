@@ -1,5 +1,6 @@
 import { useGetCourseContentQuery } from "@/redux/features/courses/coursesApi";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { FiBookOpen, FiChevronLeft, FiChevronRight, FiLock } from "react-icons/fi";
 import Link from "next/link";
 import Loader from "../Loader/Loader";
@@ -54,6 +55,19 @@ const CourseContent = ({ id, user }: Props) => {
     });
     return result;
   }, [data]);
+
+  // ?lesson=<id> (from the subject page) opens that lesson directly, once
+  const searchParams = useSearchParams();
+  const lessonParam = searchParams?.get("lesson");
+  const lessonApplied = useRef(false);
+  useEffect(() => {
+    if (lessonApplied.current || !lessonParam || !data?.length) return;
+    const index = data.findIndex((item: any) => String(item._id) === lessonParam);
+    lessonApplied.current = true;
+    if (index < 0) return;
+    setSelectedSubject(data[index].subject || "");
+    setActiveVideo(index);
+  }, [lessonParam, data]);
 
   const hasSubjectPicker =
     (subjects.length >= 2 || lockedSubjects.length > 0) &&

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import SafeImage from "../../../utils/SafeImage";
 import { useLogOutMutation } from "../../../../redux/features/auth/authApi";
 import { Logo } from "../../ui";
+import { isSuperAdmin, roleLabel } from "../../../utils/roles";
 import {
   FiHome,
   FiUsers,
@@ -31,6 +32,8 @@ import {
   FiChevronRight,
   FiMenu,
   FiX,
+  FiBook,
+  FiUserCheck,
 } from "react-icons/fi";
 
 interface ItemProps {
@@ -81,6 +84,7 @@ const Sidebar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
+  const superAdmin = isSuperAdmin(user);
 
   const [logOut, { isSuccess: logoutSuccess, isLoading: logoutLoading }] =
     useLogOutMutation();
@@ -186,7 +190,7 @@ const Sidebar = () => {
                   {user?.name}
                 </p>
                 <p className="font-Poppins text-[11px] capitalize text-brand-600 dark:text-brand-400">
-                  {user?.role}
+                  {roleLabel(user?.role)}
                 </p>
               </div>
             </div>
@@ -194,6 +198,7 @@ const Sidebar = () => {
         )}
 
         {/* Scrollable menu */}
+        {superAdmin ? (
         <nav className="flex-1 overflow-y-auto px-3 py-4 hover-scroll">
           <Item title="Dashboard" to="/admin" icon={<FiHome />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <SectionLabel expanded={!isCollapsed || mobileOpen}>Data</SectionLabel>
@@ -201,6 +206,7 @@ const Sidebar = () => {
           <Item title="Invoices" to="/admin/invoices" icon={<FiFileText />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
 
           <SectionLabel expanded={!isCollapsed || mobileOpen}>Content</SectionLabel>
+          <Item title="Subjects" to="/admin/subjects" icon={<FiBook />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Create Course" to="/admin/create-course" icon={<FiVideo />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Courses" to="/admin/courses" icon={<FiVideo />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Live Classes" to="/admin/live-classes" icon={<FiTv />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
@@ -221,6 +227,7 @@ const Sidebar = () => {
           <Item title="Popups" to="/admin/popups" icon={<FiBell />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
 
           <SectionLabel expanded={!isCollapsed || mobileOpen}>Management</SectionLabel>
+          <Item title="Subject Admins" to="/admin/subject-admins" icon={<FiUserCheck />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Team" to="/admin/team" icon={<FiSliders />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
 
           <SectionLabel expanded={!isCollapsed || mobileOpen}>Analytics</SectionLabel>
@@ -229,6 +236,14 @@ const Sidebar = () => {
           <Item title="User Analytics" to="/admin/users-analytics" icon={<FiUsers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Study Monitoring" to="/admin/study-monitoring" icon={<FiClock />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
         </nav>
+        ) : (
+        // subject admins only get their own subjects' content + live classes
+        <nav className="flex-1 overflow-y-auto px-3 py-4 hover-scroll">
+          <SectionLabel expanded={!isCollapsed || mobileOpen}>My Teaching</SectionLabel>
+          <Item title="My Subjects" to="/admin/subjects" icon={<FiBook />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+          <Item title="Live Classes" to="/admin/live-classes" icon={<FiTv />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
+        </nav>
+        )}
 
         {/* Logout */}
         <div className="p-3 border-t border-surface-100 dark:border-surface-800">

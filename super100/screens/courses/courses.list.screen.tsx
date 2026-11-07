@@ -248,8 +248,8 @@ export default function CoursesListScreen() {
               <View style={styles.metaRow}>
                 <Ionicons name="play-circle-outline" size={13} color={Colors.textMuted} />
                 <Text style={styles.meta}>
-                  {(item.subjectPrices?.length ?? 0) > 1
-                    ? `${item.subjectPrices!.length} subjects`
+                  {item.usesSubjects && (item.subjects?.length ?? 0) > 0
+                    ? `${item.subjects!.length} subject${item.subjects!.length === 1 ? "" : "s"}`
                     : "Self-paced"}
                 </Text>
                 <View style={styles.priceWrap}>

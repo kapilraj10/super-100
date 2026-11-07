@@ -2,6 +2,7 @@ import express from "express";
 import {
   approvePayment,
   createPaymentMethod,
+  deletePayment,
   deletePaymentMethod,
   getActivePaymentMethods,
   getAdminPaymentMethods,
@@ -82,6 +83,12 @@ paymentRouter.post(
   isAutheticated,
   authorizeRoles("admin"),
   rejectPayment
+);
+paymentRouter.delete(
+  "/admin/delete-payment/:id",
+  isAutheticated,
+  authorizeRoles("admin"),
+  deletePayment
 );
 
 export default paymentRouter;

@@ -67,10 +67,9 @@ const CourseCard: FC<Props> = ({ item, isProfile }) => {
               </span>
             )}
           </div>
-          {!isProfile && item.subjectPrices?.length > 1 && (
+          {!isProfile && item.usesSubjects && item.subjects?.length > 0 && (
             <p className="mt-1 text-xs text-brand-600 dark:text-brand-400 font-Poppins">
-              {item.subjectPrices.length} subjects · or buy one from Rs.{" "}
-              {Math.min(...item.subjectPrices.map((p: any) => Number(p.price) || 0))}
+              {item.subjects.length} subject{item.subjects.length === 1 ? "" : "s"} included
             </p>
           )}
         </div>

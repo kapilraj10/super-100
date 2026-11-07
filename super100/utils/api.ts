@@ -928,6 +928,10 @@ export interface Course {
   lectureCount?: number;
   // subject-wise pricing; course price is the total of these
   subjectPrices?: SubjectPrice[];
+  // subject-based batch (content lives in Subject → Chapter → Content)
+  usesSubjects?: boolean;
+  subjects?: string[];
+  validityDays?: number;
 }
 
 export interface SubjectPrice {
@@ -1043,6 +1047,79 @@ export async function fetchCourseContent(
     notes: envelope.notes ?? [],
     access: envelope.access,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Subject-wise browsing inside a batch. Lock state comes from the backend.
+// ---------------------------------------------------------------------------
+export interface BatchSubject {
+  _id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  thumbnail?: CourseThumbnail;
+  stats?: { chapters: number; videos: number; pdfs: number };
+  locked: boolean;
+}
+
+export interface BatchSubjectsData {
+  batch: { _id: string; name: string; price: number; validityDays?: number | null };
+  access: { full: boolean; owned: boolean; expiresAt: string | null; expired: boolean };
+  subjects: BatchSubject[];
+}
+
+export interface SubjectContentItem {
+  _id: string;
+  type: "video" | "pdf";
+  title: string;
+  description?: string;
+  videoUrl?: string;
+  videoLength?: number;
+  file?: { public_id?: string; url?: string };
+  materialKind?: "note" | "slide";
+  isPreview?: boolean;
+  locked: boolean;
+}
+
+export interface SubjectChapter {
+  _id: string;
+  title: string;
+  unit?: string;
+  contents: SubjectContentItem[];
+}
+
+export interface SubjectLiveClass {
+  _id: string;
+  title: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  status: string;
+  hasMeeting: boolean;
+  locked: boolean;
+}
+
+export interface BatchSubjectContent {
+  batch: { _id: string; name: string; price: number };
+  subject: { _id: string; name: string; description?: string; thumbnail?: CourseThumbnail };
+  unlocked: boolean;
+  chapters: SubjectChapter[];
+  liveClasses: SubjectLiveClass[];
+}
+
+export async function fetchBatchSubjects(batchId: string): Promise<BatchSubjectsData> {
+  const data = await request(`/batches/${batchId}/subjects`, { method: "GET", auth: true });
+  return data as unknown as BatchSubjectsData;
+}
+
+export async function fetchBatchSubjectContent(
+  batchId: string,
+  subjectId: string
+): Promise<BatchSubjectContent> {
+  const data = await request(`/batches/${batchId}/subjects/${subjectId}`, {
+    method: "GET",
+    auth: true,
+  });
+  return data as unknown as BatchSubjectContent;
 }
 
 // per-course linked live classes + quizzes, with per-user unlock state.

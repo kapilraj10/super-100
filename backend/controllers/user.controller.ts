@@ -32,6 +32,7 @@ import {
   createUserSession,
   deleteAllUserSessions,
   deleteUserSession,
+  listUserSessions,
   resolveDeviceId,
   touchUserSession,
   userHasActiveSession,
@@ -253,7 +254,7 @@ export const loginUser = CatchAsyncError(
       if (alreadyActive) {
         return next(
           new ErrorHandler(
-            "This account is already logged in on another device. Please log out from that device first.",
+            "This account is already logged in on another device. Please log out from that device first, or ask the admin to log you out.",
             409
           )
         );
@@ -908,6 +909,58 @@ export const deleteMyAccount = CatchAsyncError(
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));
+    }
+  }
+);
+
+// --- admin: a student's login sessions ---------------------------------------
+// Login allows one active session per account. When a student is stuck
+// ("already logged in on another device") the admin can end that session.
+export const getUserSessionsAdmin = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = await userModel.findById(req.params.id).select("name email");
+      if (!user) return next(new ErrorHandler("User not found", 404));
+      const sessions = await listUserSessions(String(user._id));
+      res.status(200).json({
+        success: true,
+        user: { _id: user._id, name: user.name, email: user.email },
+        sessions: sessions.map((s) => ({
+          sessionId: s.sessionId,
+          deviceId: s.deviceId,
+          ipAddress: s.ipAddress,
+          userAgent: s.userAgent,
+          createdAt: s.createdAt,
+          lastActiveAt: s.lastActiveAt,
+        })),
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// DELETE /admin/users/:id/sessions            → log out every device
+// DELETE /admin/users/:id/sessions/:sessionId → log out one device
+export const removeUserSessionsAdmin = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const user = await userModel.findById(req.params.id).select("_id");
+      if (!user) return next(new ErrorHandler("User not found", 404));
+      const userId = String(user._id);
+      if (req.params.sessionId) {
+        await deleteUserSession(userId, req.params.sessionId);
+      } else {
+        await deleteAllUserSessions(userId);
+      }
+      res.status(200).json({
+        success: true,
+        message: req.params.sessionId
+          ? "Session removed. That device is logged out."
+          : "All sessions removed. The user can log in again.",
+      });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
     }
   }
 );

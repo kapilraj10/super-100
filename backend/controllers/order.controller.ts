@@ -12,6 +12,8 @@ import { getAllOrdersService, newOrder } from "../services/order.service";
 import { redis } from "../utils/redis";
 import {
   grantSubjectToUser,
+  grantCourseToUser,
+  activeCourseEntry,
   ownedSubjectNames,
   payableCoursePrice,
 } from "../services/course.service";
@@ -38,6 +40,12 @@ export const createOrder = CatchAsyncError(
       const subject =
         typeof rawSubject === "string" && rawSubject.trim() ? rawSubject.trim() : undefined;
 
+      if (subject && process.env.ALLOW_SUBJECT_PURCHASE !== "true") {
+        return next(
+          new ErrorHandler("Subjects are sold only as part of a batch", 400)
+        );
+      }
+
       const user = await userModel.findById(req.user?._id);
 
       if (!user) {
@@ -45,9 +53,7 @@ export const createOrder = CatchAsyncError(
       }
 
       const courseExistInUser =
-        user?.courses.some(
-          (course: any) => String(course.courseId ?? course._id) === courseId
-        ) || (!!subject && ownedSubjectNames(user, courseId).has(subject));
+        Boolean(activeCourseEntry(user, courseId)) || (!!subject && ownedSubjectNames(user, courseId).has(subject));
 
       if (courseExistInUser) {
         return next(
@@ -158,7 +164,7 @@ export const createOrder = CatchAsyncError(
       if (subject) {
         courseUnlocked = grantSubjectToUser(user, course, subject).courseUnlocked;
       } else {
-        user.courses.push({ courseId: course._id.toString() } as any);
+        courseUnlocked = grantCourseToUser(user, course);
       }
 
       await redis.set(req.user?._id, JSON.stringify(user));
@@ -203,6 +209,12 @@ export const initiateKhaltiPayment = CatchAsyncError(
       };
       const subject =
         typeof rawSubject === "string" && rawSubject.trim() ? rawSubject.trim() : undefined;
+
+      if (subject && process.env.ALLOW_SUBJECT_PURCHASE !== "true") {
+        return next(
+          new ErrorHandler("Subjects are sold only as part of a batch", 400)
+        );
+      }
 
       if (!courseId) {
         return next(new ErrorHandler("courseId is required", 400));

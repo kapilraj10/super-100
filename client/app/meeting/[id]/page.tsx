@@ -25,7 +25,7 @@ const MeetingPage = ({ params }: { params: { id: string } }) => {
     joinMeeting(params.id);
   }, [joinMeeting, params.id]);
 
-  const backHref = user?.role === "admin" ? "/admin/live-classes" : "/live-classes";
+  const backHref = user?.role === "admin" || user?.role === "subject_admin" ? "/admin/live-classes" : "/live-classes";
   const status = (error as { status?: number })?.status;
 
   return (

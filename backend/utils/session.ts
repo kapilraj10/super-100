@@ -154,3 +154,20 @@ export const userHasActiveSession = async (
   }
   return blocked;
 };
+
+// every live session of a user, newest activity first (stale ids are pruned)
+export const listUserSessions = async (userId: string): Promise<UserSession[]> => {
+  const members = await redis.smembers(userSessionsKey(userId));
+  const sessions: UserSession[] = [];
+  for (const sessionId of members) {
+    const session = await getUserSession(userId, sessionId);
+    if (!session) {
+      await redis.srem(userSessionsKey(userId), sessionId);
+      continue;
+    }
+    sessions.push({ ...session, sessionId });
+  }
+  return sessions.sort((a, b) =>
+    String(b.lastActiveAt ?? "").localeCompare(String(a.lastActiveAt ?? ""))
+  );
+};

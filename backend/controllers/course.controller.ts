@@ -31,6 +31,47 @@ import NotificationModel from "../models/notification.Model";
 import CourseProgressModel from "../models/progress.model";
 import { recordStudyActivity } from "../services/study.service";
 import userModel from "../models/user.model";
+import { parseBatchSubjects } from "./subject.controller";
+import SubjectModel from "../models/subject.model";
+import {
+  rebuildCourseMirror,
+  syncSubjectLiveClassAudience,
+} from "../services/subject.service";
+
+// subject-based batches: content is managed per subject, so the legacy
+// curriculum / material / per-subject price fields are never written directly
+const stripMirroredFields = (data: any) => {
+  delete data.courseData;
+  delete data.notes;
+  delete data.slides;
+  delete data.usesSubjects;
+};
+
+// subject-based batches are priced per batch only: one price + an optional
+// original price (shown struck-through as the discount). Subjects carry no
+// price of their own, so any stored per-subject prices are cleared.
+const applyBatchPricing = (data: any) => {
+  data.subjectPrices = [];
+  if (data.price !== undefined) {
+    data.price = Math.max(0, Math.round(Number(data.price) || 0));
+  }
+  if (data.estimatedPrice !== undefined) {
+    const original = Math.round(Number(data.estimatedPrice));
+    const price = data.price ?? 0;
+    // null clears a previous discount ("" / not above the price = no discount)
+    data.estimatedPrice = Number.isFinite(original) && original > price ? original : null;
+  }
+};
+
+const parseValidity = (value: unknown) => {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return 0;
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n) || n < 0 || n > 3650) {
+    throw new ErrorHandler("Validity must be between 0 and 3650 days (0 = lifetime)", 400);
+  }
+  return n;
+};
 
 // compute aggregate progress for a course from its saved lecture progress
 export const buildCourseProgress = async (userId: string, courseId: string, totalLectures: number) => {
@@ -105,10 +146,23 @@ export const uploadCourse = CatchAsyncError(
         return next(new ErrorHandler(categoryError(allowed), 400));
       }
       data.categories = category;
-      if (Array.isArray(data.courseData)) {
-        data.courseData = normalizeCourseData(data.courseData);
+      const validity = parseValidity(data.validityDays);
+      if (validity !== undefined) data.validityDays = validity;
+      const subjectIds = await parseBatchSubjects(data.subjects);
+      if (subjectIds && subjectIds.length) {
+        // new subject-based batch: price is set directly on the batch
+        stripMirroredFields(data);
+        data.subjects = subjectIds;
+        data.usesSubjects = true;
+        data.price = Math.max(0, Math.round(Number(data.price) || 0));
+        applyBatchPricing(data);
+      } else {
+        delete data.subjects;
+        if (Array.isArray(data.courseData)) {
+          data.courseData = normalizeCourseData(data.courseData);
+        }
+        applySubjectPricing(data, data.courseData);
       }
-      applySubjectPricing(data, data.courseData);
       const thumbnail = data.thumbnail;
       if (thumbnail) {
         const myCloud = await uploadMedia(thumbnail, { folder: "courses" });
@@ -128,8 +182,18 @@ export const uploadCourse = CatchAsyncError(
         data.notes = await Promise.all(data.notes.map(uploadMaterial));
       }
 
+      if (data.usesSubjects) {
+        const course = await CourseModel.create(data);
+        await rebuildCourseMirror(String(course._id));
+        await syncSubjectLiveClassAudience(data.subjects);
+        return res.status(201).json({
+          success: true,
+          course: await CourseModel.findById(course._id),
+        });
+      }
       createCourse(data, res, next);
     } catch (error: any) {
+      if (error instanceof ErrorHandler) return next(error);
       console.error("Media Upload Error Details:", error);
       return next(new ErrorHandler(error.message, 500));
     }
@@ -190,10 +254,6 @@ export const editCourse = CatchAsyncError(
         }
         data.categories = category;
       }
-      if (Array.isArray(data.courseData)) {
-        data.courseData = normalizeCourseData(data.courseData);
-      }
-
       const thumbnail = data.thumbnail;
 
       const courseId = req.params.id;
@@ -203,9 +263,31 @@ export const editCourse = CatchAsyncError(
         return next(new ErrorHandler("Course not found", 404));
       }
 
+      const validity = parseValidity(data.validityDays);
+      if (validity !== undefined) data.validityDays = validity;
+      const previousSubjects: string[] = (courseData.subjects ?? []).map(String);
+      const subjectIds = await parseBatchSubjects(data.subjects);
+      const becomesSubjectBased =
+        courseData.usesSubjects || Boolean(subjectIds && subjectIds.length);
+      if (becomesSubjectBased) {
+        stripMirroredFields(data);
+        if (subjectIds) data.subjects = subjectIds;
+        if (!courseData.usesSubjects) data.usesSubjects = true;
+        if (data.estimatedPrice !== undefined && data.price === undefined) {
+          data.price = courseData.price;
+        }
+        applyBatchPricing(data);
+      } else {
+        delete data.subjects;
+      }
+
+      if (Array.isArray(data.courseData)) {
+        data.courseData = normalizeCourseData(data.courseData);
+      }
+
       // re-price whenever subjects or their prices change (a renamed/removed
       // subject drops out of the price list)
-      if (data.subjectPrices !== undefined || Array.isArray(data.courseData)) {
+      if (!becomesSubjectBased && (data.subjectPrices !== undefined || Array.isArray(data.courseData))) {
         applySubjectPricing(
           data,
           Array.isArray(data.courseData) ? data.courseData : courseData.courseData,
@@ -242,13 +324,20 @@ export const editCourse = CatchAsyncError(
       await destroyRemovedMaterials(courseData?.slides, data.slides);
       await destroyRemovedMaterials(courseData?.notes, data.notes);
 
-      const course = await CourseModel.findByIdAndUpdate(
+      let course = await CourseModel.findByIdAndUpdate(
         courseId,
         {
           $set: data,
         },
         { new: true }
       );
+      if (becomesSubjectBased) {
+        await rebuildCourseMirror(courseId);
+        if (subjectIds) {
+          await syncSubjectLiveClassAudience([...previousSubjects, ...subjectIds]);
+        }
+        course = await CourseModel.findById(courseId);
+      }
       await redis.set(courseId, JSON.stringify(course)); // update course in redis
 
       // keep the reverse courseId field in sync on linked live classes/quizzes
@@ -265,6 +354,7 @@ export const editCourse = CatchAsyncError(
         course,
       });
     } catch (error: any) {
+      if (error instanceof ErrorHandler) return next(error);
       return next(new ErrorHandler(error.message, 500));
     }
   }
@@ -328,6 +418,12 @@ export const getAllCourses = CatchAsyncError(
 export const getAllSubjects = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      // subjects are now sold only as part of a batch; previously bought
+      // subjects stay unlocked (see getCourseAccess). Older clients get an
+      // empty catalog instead of buy buttons that would be rejected.
+      if (process.env.ALLOW_SUBJECT_PURCHASE !== "true") {
+        return res.status(200).json({ success: true, subjects: [] });
+      }
       const courses = await CourseModel.find({
         "subjectPrices.0": { $exists: true },
       })
