@@ -2,7 +2,7 @@ import NotificationModel from "../models/notification.Model";
 import { NextFunction, Request, Response } from "express";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
-import cron from "node-cron";
+import { scheduleJob } from "../utils/cron";
 
 // get all notifications --- only admin
 export const getNotifications = CatchAsyncError(
@@ -52,8 +52,12 @@ export const updateNotification = CatchAsyncError(
 );
 
 // delete notification --- only admin
-cron.schedule("0 0 0 * * *", async() => {
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  await NotificationModel.deleteMany({status:"read",createdAt: {$lt: thirtyDaysAgo}});
-  console.log('Deleted read notifications');
+scheduleJob("0 0 0 * * *", async () => {
+  try {
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    await NotificationModel.deleteMany({ status: "read", createdAt: { $lt: thirtyDaysAgo } });
+    console.log("Deleted read notifications");
+  } catch (error: any) {
+    console.error("Notification cleanup job failed:", error?.message ?? error);
+  }
 });
