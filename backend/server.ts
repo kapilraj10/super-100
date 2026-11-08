@@ -19,6 +19,12 @@ process.on('unhandledRejection', (reason, promise) => {
 });
 
 if (cluster.isPrimary) {
+    // the primary runs the scheduled jobs (live class reminders, notification
+    // cleanup — see utils/cron.ts), so it needs its own DB connection
+    connectDB().catch(err => {
+        console.error('Database connection error (jobs):', err);
+    });
+
     // Get the number of available CPU cores
     const numCPUs = os.cpus().length;
 

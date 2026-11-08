@@ -1,6 +1,6 @@
 import { styles } from "@/app/styles/style";
 import React, { FC } from "react";
-import {AiOutlinePlusCircle} from "react-icons/ai";
+import { AiOutlineDelete, AiOutlinePlusCircle } from "react-icons/ai";
 import { toast } from "react-hot-toast";
 
 type Props = {
@@ -22,23 +22,31 @@ const CourseData: FC<Props> = ({
 }) => {
 
   const handleBenefitChange = (index: number, value: any) => {
-    const updatedBenefits = [...benefits];
-    updatedBenefits[index].title = value;
-    setBenefits(updatedBenefits);
+    // Items on the edit page come from RTK Query and are frozen, so copy instead of mutating.
+    setBenefits(benefits.map((b, i) => (i === index ? { ...b, title: value } : b)));
   };
 
   const handleAddBenefit = () => {
     setBenefits([...benefits, { title: "" }]);
   };
 
+  const handleDeleteBenefit = (index: number) => {
+    const remaining = benefits.filter((_, i) => i !== index);
+    // Keep one empty row so the field never disappears.
+    setBenefits(remaining.length ? remaining : [{ title: "" }]);
+  };
+
   const handlePrerequisitesChange = (index: number, value: any) => {
-    const updatedPrerequisites = [...prerequisites];
-    updatedPrerequisites[index].title = value;
-    setPrerequisites(updatedPrerequisites);
+    setPrerequisites(prerequisites.map((p, i) => (i === index ? { ...p, title: value } : p)));
   };
 
   const handleAddPrerequisites = () => {
     setPrerequisites([...prerequisites, { title: "" }]);
+  };
+
+  const handleDeletePrerequisites = (index: number) => {
+    const remaining = prerequisites.filter((_, i) => i !== index);
+    setPrerequisites(remaining.length ? remaining : [{ title: "" }]);
   };
 
   const prevButton = () => {
@@ -62,16 +70,26 @@ const CourseData: FC<Props> = ({
         </label>
         <br />
         {benefits.map((benefit: any, index: number) => (
-          <input
-            type="text"
-            key={index}
-            name="Benefit"
-            placeholder="e.g. Solve CEE-level questions on cell biology"
-            required
-            className={`${styles.input} my-2`}
-            value={benefit.title}
-            onChange={(e) => handleBenefitChange(index, e.target.value)}
-          />
+          <div key={index} className="flex items-center gap-2">
+            <input
+              type="text"
+              name="Benefit"
+              placeholder="e.g. Solve CEE-level questions on cell biology"
+              required
+              className={`${styles.input} my-2`}
+              value={benefit.title}
+              onChange={(e) => handleBenefitChange(index, e.target.value)}
+            />
+            <button
+              type="button"
+              aria-label="Delete this item"
+              title="Delete"
+              className="shrink-0 text-red-500 hover:text-red-700"
+              onClick={() => handleDeleteBenefit(index)}
+            >
+              <AiOutlineDelete size={20} />
+            </button>
+          </div>
         ))}
         <AiOutlinePlusCircle
           style={{ margin: "10px 0px", cursor: "pointer", width: "30px" }}
@@ -85,16 +103,26 @@ const CourseData: FC<Props> = ({
         </label>
         <br />
         {prerequisites.map((prerequisites: any, index: number) => (
-          <input
-            type="text"
-            key={index}
-            name="prerequisites"
-            placeholder="e.g. +2 level biology"
-            required
-            className={`${styles.input} my-2`}
-            value={prerequisites.title}
-            onChange={(e) => handlePrerequisitesChange(index, e.target.value)}
-          />
+          <div key={index} className="flex items-center gap-2">
+            <input
+              type="text"
+              name="prerequisites"
+              placeholder="e.g. +2 level biology"
+              required
+              className={`${styles.input} my-2`}
+              value={prerequisites.title}
+              onChange={(e) => handlePrerequisitesChange(index, e.target.value)}
+            />
+            <button
+              type="button"
+              aria-label="Delete this item"
+              title="Delete"
+              className="shrink-0 text-red-500 hover:text-red-700"
+              onClick={() => handleDeletePrerequisites(index)}
+            >
+              <AiOutlineDelete size={20} />
+            </button>
+          </div>
         ))}
         <AiOutlinePlusCircle
           style={{ margin: "10px 0px", cursor: "pointer", width: "30px" }}

@@ -1,4 +1,4 @@
-import cron from "node-cron";
+import { scheduleJob } from "../utils/cron";
 import mongoose from "mongoose";
 import LiveClassModel, { ILiveClass } from "../models/liveclass.model";
 import NotificationModel from "../models/notification.Model";
@@ -94,7 +94,7 @@ export const sendStartedNotice = async (lc: ILiveClass) => {
 };
 
 // once a minute: "starting soon" reminders and "started" notices
-cron.schedule("0 * * * * *", async () => {
+scheduleJob("0 * * * * *", async () => {
   try {
     const now = Date.now();
     const [soon, started] = await Promise.all([
