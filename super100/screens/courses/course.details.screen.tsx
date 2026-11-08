@@ -18,11 +18,12 @@ import { useVideoPlayer, VideoView, VideoSource } from "expo-video";
 import WebLessonPlayer, { type WebLessonSource } from "@components/courses/web.lesson.player";
 
 import {
+  BatchSubjectsData,
+  fetchBatchSubjects,
   Course,
   CourseLinkedLiveClass,
   CoursePaymentStatus,
   CourseResources,
-  SubjectPurchaseState,
   fetchCourseDetail,
   fetchCoursePaymentStatus,
   fetchCourseResources,
@@ -58,24 +59,18 @@ function toDemoVideoSource(url: string): VideoSource {
 export default function CourseDetailsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id: string; subject?: string }>();
+  const params = useLocalSearchParams<{ id: string }>();
   const courseId = Array.isArray(params.id) ? params.id[0] : params.id;
-  // opened from the subject listing → pre-tick just that subject
-  const preselectedSubject = Array.isArray(params.subject)
-    ? params.subject[0]
-    : params.subject;
-  const [picked, setPicked] = useState<string[] | null>(null);
-
   const [course, setCourse] = useState<Course | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [payStatus, setPayStatus] = useState<CoursePaymentStatus | null>(null);
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
-  // per-subject purchase state + subjects already owned
-  const [subjectStates, setSubjectStates] = useState<SubjectPurchaseState[] | null>(null);
+  // subjects already owned from earlier single-subject purchases
   const [ownedSubjects, setOwnedSubjects] = useState<string[]>([]);
   const [payableCourse, setPayableCourse] = useState<number | null>(null);
   const [resources, setResources] = useState<CourseResources | null>(null);
+  const [batchSubjects, setBatchSubjects] = useState<BatchSubjectsData | null>(null);
   const [demoSource, setDemoSource] = useState<string | null>(null);
   // VdoCipher (DRM) / YouTube demos can't play in expo-video — WebView instead
   const [demoWebSource, setDemoWebSource] = useState<WebLessonSource | null>(null);
@@ -108,6 +103,16 @@ export default function CourseDetailsScreen() {
       setResources(data);
     } catch {
       // resources are an enhancement — keep showing whatever we last loaded
+    }
+  }, [courseId]);
+
+  // subject cards (lock state is per viewer, so reload on focus too)
+  const loadBatchSubjects = useCallback(async () => {
+    if (!courseId) return;
+    try {
+      setBatchSubjects(await fetchBatchSubjects(courseId));
+    } catch {
+      // older courses without subjects — section stays hidden
     }
   }, [courseId]);
 
@@ -162,7 +167,6 @@ export default function CourseDetailsScreen() {
       const status = await fetchCoursePaymentStatus(courseId);
       setPayStatus(status.status);
       setRejectionReason(status.rejectionReason ?? null);
-      setSubjectStates(status.subjects);
       setOwnedSubjects(status.fullAccess ? [] : status.ownedSubjects);
       setPayableCourse(status.payableCoursePrice ?? null);
       if (status.status === "OWNED") {
@@ -177,8 +181,9 @@ export default function CourseDetailsScreen() {
   useFocusEffect(
     useCallback(() => {
       void refreshPayStatus();
+      void loadBatchSubjects();
       return undefined;
-    }, [refreshPayStatus])
+    }, [refreshPayStatus, loadBatchSubjects])
   );
 
   if (loading) return <LoadingView label="Loading course..." />;
@@ -192,74 +197,24 @@ export default function CourseDetailsScreen() {
   // pending verification → disabled, otherwise → QR payment flow
   const owned = isFree || payStatus === "OWNED";
   const pendingPayment = !isFree && payStatus === "PENDING";
-  // subject-wise: visitors see the course's prices, users their own state
-  const subjectOptions: SubjectPurchaseState[] =
-    subjectStates ??
-    (course.subjectPrices ?? []).map((p) => ({
-      ...p,
-      status: Number(p.price) === 0 ? "OWNED" : "AVAILABLE",
-    }));
-  const showSubjects = !owned && subjectOptions.length > 1;
+  // the batch is sold as one course (one price); earlier single-subject
+  // purchases still unlock their subject (the backend decides)
   const partlyOwned = !owned && ownedSubjects.length > 0;
   const fullPrice = payableCourse ?? course.price;
-
-  // one checklist: every buyable subject ticked = the full course
-  const isOwnedOpt = (o: SubjectPurchaseState) =>
-    o.status === "OWNED" || ownedSubjects.includes(o.subject);
-  const buyable = subjectOptions.filter(
-    (o) => !isOwnedOpt(o) && o.status !== "PENDING" && Number(o.price) > 0,
-  );
-  const anySubjectPending = subjectOptions.some((o) => o.status === "PENDING");
-  const selected =
-    picked ??
-    (preselectedSubject && buyable.some((o) => o.subject === preselectedSubject)
-      ? [preselectedSubject]
-      : buyable.map((o) => o.subject));
-  const allPicked = buyable.length > 0 && selected.length === buyable.length;
-  const buyingFullCourse = allPicked && !anySubjectPending;
-  const selectedTotal = buyingFullCourse
-    ? fullPrice
-    : Math.min(
-        buyable
-          .filter((o) => selected.includes(o.subject))
-          .reduce((sum, o) => sum + (Number(o.price) || 0), 0),
-        fullPrice,
-      );
-  const toggleSubject = (name: string) =>
-    setPicked(
-      selected.includes(name)
-        ? selected.filter((x) => x !== name)
-        : [...selected, name],
-    );
-
-  const nothingSelected = showSubjects && buyable.length > 0 && selected.length === 0;
   const ctaLabel = owned
     ? "Start Learning"
     : pendingPayment
       ? "Pending Verification ⏳"
-      : showSubjects && buyable.length > 0
-        ? nothingSelected
-          ? "Select at least one subject"
-          : buyingFullCourse
-            ? `${partlyOwned ? "Get" : "Buy"} Full Course · Rs. ${selectedTotal}`
-            : `Buy ${selected.length} Subject${selected.length === 1 ? "" : "s"} · Rs. ${selectedTotal}`
-        : partlyOwned
-          ? "Continue Learning"
-          : "Pay & Enroll";
+      : partlyOwned
+        ? `Get Full Batch · Rs. ${fullPrice}`
+        : "Pay & Enroll";
 
   const handleCta = () => {
-    if (owned || (partlyOwned && buyable.length === 0)) {
+    if (owned) {
       router.push(`/(routes)/course-player/${course._id}`);
       return;
     }
-    if (pendingPayment || nothingSelected) return;
-    if (showSubjects && !buyingFullCourse) {
-      router.push({
-        pathname: "/(routes)/pay/[id]",
-        params: { id: course._id, subjects: JSON.stringify(selected) },
-      });
-      return;
-    }
+    if (pendingPayment) return;
     router.push(`/(routes)/pay/${course._id}`);
   };
 
@@ -356,6 +311,11 @@ export default function CourseDetailsScreen() {
             <Text style={[styles.chipText, isFree && styles.chipTextFree]}>
               {isFree ? "Free" : `Rs. ${course.price}`}
             </Text>
+            {!isFree && Number(course.estimatedPrice) > Number(course.price) ? (
+              <Text style={[styles.chipText, styles.strike, { opacity: 0.6 }]}>
+                Rs. {course.estimatedPrice}
+              </Text>
+            ) : null}
           </View>
         </View>
 
@@ -390,79 +350,47 @@ export default function CourseDetailsScreen() {
           </View>
         ) : null}
 
-        {showSubjects ? (
+        {course.usesSubjects && (batchSubjects?.subjects.length ?? 0) > 0 ? (
           <View style={styles.sectionCard}>
-            <View style={styles.subjectHead}>
-              <Text style={styles.sectionTitle}>Choose subjects</Text>
-              {buyable.length > 1 ? (
-                <Pressable
-                  hitSlop={8}
-                  onPress={() =>
-                    setPicked(allPicked ? [] : buyable.map((o) => o.subject))
-                  }
-                >
-                  <Text style={styles.subjectAction}>
-                    {allPicked ? "Clear" : "Select all"}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-            <Text style={styles.bodyText}>
-              {"Untick the subjects you don't need. One payment covers everything selected."}
-            </Text>
-            {subjectOptions.map((option) => {
-              const isOwned = isOwnedOpt(option);
-              const isPending = !isOwned && option.status === "PENDING";
-              const isFreeSubject = !isOwned && Number(option.price) === 0;
-              const locked = isOwned || isPending || isFreeSubject;
-              const checked = isOwned || isFreeSubject || selected.includes(option.subject);
-              return (
-                <Pressable
-                  key={option.subject}
-                  style={[
-                    styles.resourceRow,
-                    checked && !locked && styles.subjectRowOn,
-                  ]}
-                  onPress={() => toggleSubject(option.subject)}
-                  disabled={locked}
-                >
+            <Text style={styles.sectionTitle}>Subjects in this batch</Text>
+            {batchSubjects!.access.expired ? (
+              <Text style={styles.lockHint}>
+                Your access expired on{" "}
+                {new Date(batchSubjects!.access.expiresAt as string).toLocaleDateString()}. Renew to continue.
+              </Text>
+            ) : batchSubjects!.access.expiresAt ? (
+              <Text style={styles.resourceMeta}>
+                Access until {new Date(batchSubjects!.access.expiresAt).toLocaleDateString()}
+              </Text>
+            ) : null}
+            {batchSubjects!.subjects.map((subject) => (
+              <Pressable
+                key={subject._id}
+                style={styles.resourceRow}
+                onPress={() =>
+                  router.push({
+                    pathname: "/(routes)/batch/[id]/[subjectId]",
+                    params: { id: course._id, subjectId: subject._id },
+                  })
+                }
+              >
+                <View style={styles.resourceIcon}>
                   <Ionicons
-                    name={checked ? "checkbox" : "square-outline"}
-                    size={22}
-                    color={
-                      isOwned || isFreeSubject
-                        ? "#059669"
-                        : checked
-                          ? Colors.primaryDark
-                          : "#CBD5E1"
-                    }
+                    name={subject.locked ? "lock-closed" : "book-outline"}
+                    size={16}
+                    color={subject.locked ? "#94A3B8" : Colors.primaryDark}
                   />
-                  <View style={styles.resourceBody}>
-                    <Text style={styles.resourceTitle}>{option.subject}</Text>
-                    {Number(option.estimatedPrice) > Number(option.price) && !isOwned ? (
-                      <Text style={[styles.resourceMeta, styles.strike]}>
-                        Rs. {option.estimatedPrice}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <Text
-                    style={[
-                      styles.subjectAction,
-                      (isOwned || isFreeSubject) && { color: "#059669" },
-                      isPending && { color: "#B45309" },
-                    ]}
-                  >
-                    {isOwned
-                      ? "Owned"
-                      : isPending
-                        ? "Pending"
-                        : isFreeSubject
-                          ? "Free"
-                          : `Rs. ${option.price}`}
+                </View>
+                <View style={styles.resourceBody}>
+                  <Text style={styles.resourceTitle}>{subject.name}</Text>
+                  <Text style={styles.resourceMeta}>
+                    {subject.stats?.chapters ?? 0} chapters · {subject.stats?.videos ?? 0} videos ·{" "}
+                    {subject.stats?.pdfs ?? 0} notes
                   </Text>
-                </Pressable>
-              );
-            })}
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={Colors.primaryDark} />
+              </Pressable>
+            ))}
           </View>
         ) : null}
 
@@ -607,20 +535,10 @@ export default function CourseDetailsScreen() {
             </Text>
           </Pressable>
         ) : null}
-        {showSubjects && buyable.length > 0 && !pendingPayment ? (
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>
-              {buyingFullCourse
-                ? "Full course"
-                : `${selected.length} subject${selected.length === 1 ? "" : "s"} selected`}
-            </Text>
-            <Text style={styles.totalValue}>Rs. {selectedTotal}</Text>
-          </View>
-        ) : null}
         <PrimaryButton
           label={ctaLabel}
           onPress={handleCta}
-          disabled={pendingPayment || nothingSelected}
+          disabled={pendingPayment}
         />
       </View>
     </View>

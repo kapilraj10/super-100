@@ -7,6 +7,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import React, { useEffect } from "react";
 import { FiBookOpen, FiLock } from "react-icons/fi";
+import { hasActiveCourse } from "@/app/utils/access";
 
 type Props = {
   params: any;
@@ -22,12 +23,10 @@ const Page = ({ params }: Props) => {
     !error &&
     (data.user.role === "admin" ||
       Number(courseData?.course?.price) === 0 ||
-      data.user.courses.some((item: any) => {
-        const refId = item.courseId ?? item._id;
-        return refId === id;
-      }) ||
+      hasActiveCourse(data.user, id) ||
       // bought one or more subjects of this course
       (data.user.subjects ?? []).some((item: any) => item.courseId === id) ||
+      // older courses not yet re-saved may still mark a subject as free
       (courseData?.course?.subjectPrices ?? []).some(
         (p: any) => Number(p.price) === 0
       ));

@@ -14,6 +14,7 @@ import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
 import { FiMenu, FiX, FiUser, FiLogOut, FiSettings } from "react-icons/fi";
 import { usePathname } from "next/navigation";
 import { Logo } from "./ui";
+import { adminHome, canUseAdminPanel } from "../utils/roles";
 
 type Props = {
   open: boolean;
@@ -140,9 +141,9 @@ const Header: FC<Props> = ({ activeItem, setOpen, route, open, setRoute }) => {
                             {userData?.user?.email}
                           </p>
                         </div>
-                        {userData?.user?.role === "admin" && (
+                        {canUseAdminPanel(userData?.user) && (
                           <Link
-                            href="/admin"
+                            href={adminHome(userData?.user)}
                             role="menuitem"
                             className="flex items-center gap-3 px-4 py-2.5 text-sm text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800 font-Poppins"
                           >

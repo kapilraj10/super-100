@@ -15,6 +15,8 @@ import { redis } from "../utils/redis";
 import {
   getCourseAccess,
   grantSubjectToUser,
+  grantCourseToUser,
+  activeCourseEntry,
   ownedSubjectNames,
   payableCoursePrice,
 } from "../services/course.service";
@@ -199,9 +201,7 @@ async function courseAccessState(
       return subjects.length > 0 && covered.some((s) => wanted.has(s));
     }) ?? null;
 
-  const ownsCourse =
-    !!user &&
-    user.courses.some((c: any) => String(c.courseId) === String(courseId));
+  const ownsCourse = !!user && Boolean(activeCourseEntry(user, String(courseId)));
   const ownedNames = user ? ownedSubjectNames(user, courseId) : new Set<string>();
   const owned =
     ownsCourse ||
@@ -273,6 +273,14 @@ export const submitPayment = CatchAsyncError(
         type === "PLAN" ? [] : parseSubjects(rawSubjects ?? rawSubject);
       let subjects: string[] = requestedSubjects;
       const isSubjectBuy = requestedSubjects.length > 0;
+      if (isSubjectBuy && process.env.ALLOW_SUBJECT_PURCHASE !== "true") {
+        return next(
+          new ErrorHandler(
+            "Subjects are sold only as part of a batch. Buy the batch to unlock all its subjects.",
+            400
+          )
+        );
+      }
 
       if (!methodId || !transactionCode?.trim()) {
         return next(
@@ -705,13 +713,16 @@ export const getAdminPayments = CatchAsyncError(
       const methodIds = [...new Set(payments.map((p) => p.methodId))];
       const userIds = [...new Set(payments.map((p) => p.userId))];
       const [courses, plans, methods, users] = await Promise.all([
-        CourseModel.find({ _id: { $in: courseIds } }).select("name"),
-        PlanModel.find({ _id: { $in: planIds } }).select("name"),
+        CourseModel.find({ _id: { $in: courseIds } }).select("name price thumbnail.url"),
+        PlanModel.find({ _id: { $in: planIds } }).select("name price"),
         PaymentMethodModel.find({ _id: { $in: methodIds } }).select("name"),
         userModel.find({ _id: { $in: userIds } }).select("name email"),
       ]);
       const courseMap = new Map(courses.map((c: any) => [String(c._id), c.name]));
+      const coursePriceMap = new Map(courses.map((c: any) => [String(c._id), c.price]));
+      const courseThumbMap = new Map(courses.map((c: any) => [String(c._id), c.thumbnail?.url]));
       const planMap = new Map(plans.map((p: any) => [String(p._id), p.name]));
+      const planPriceMap = new Map(plans.map((p: any) => [String(p._id), (p as any).price]));
       const methodMap = new Map(methods.map((m: any) => [String(m._id), m.name]));
       const userMap = new Map(
         users.map((u: any) => [String(u._id), { name: u.name, email: u.email }])
@@ -725,6 +736,18 @@ export const getAdminPayments = CatchAsyncError(
             : undefined) ??
           (p.planId ? planMap.get(p.planId) : undefined) ??
           "Item removed",
+        // what the payment is for, so the admin can check it before approving
+        itemType: p.type === "PLAN" ? "PLAN" : "COURSE",
+        itemName:
+          (p.courseId ? courseMap.get(p.courseId) : undefined) ??
+          (p.planId ? planMap.get(p.planId) : undefined) ??
+          "Item removed",
+        itemPrice:
+          (p.courseId ? coursePriceMap.get(p.courseId) : undefined) ??
+          (p.planId ? planPriceMap.get(p.planId) : undefined) ??
+          null,
+        itemThumbnail: p.courseId ? courseThumbMap.get(p.courseId) ?? null : null,
+        itemSubjects: paymentSubjectList(p),
         methodName: methodMap.get(p.methodId) ?? "Removed method",
         userName: userMap.get(p.userId)?.name ?? "Unknown user",
         userEmail: userMap.get(p.userId)?.email ?? "",
@@ -855,16 +878,11 @@ export const approvePayment = CatchAsyncError(
           userId: String(user._id),
         }).catch(() => undefined);
       } else if (user && course) {
-        const alreadyOwned = user.courses.some(
-          (c: any) => String(c.courseId) === payment.courseId
-        );
-        if (!alreadyOwned) {
-          user.courses.push({
-            courseId: payment.courseId,
-          } as any);
-          await redis.set(String(user._id), JSON.stringify(user));
-          await user.save();
-
+        // new access, or renewal of an expired/time-limited batch
+        const newlyGranted = grantCourseToUser(user, course);
+        await user.save();
+        await redis.set(String(user._id), JSON.stringify(user));
+        if (newlyGranted) {
           // atomic increment — avoids full-document validation on older docs
           await CourseModel.updateOne(
             { _id: payment.courseId },
@@ -923,6 +941,30 @@ export const rejectPayment = CatchAsyncError(
       res
         .status(200)
         .json({ success: true, message: "Payment rejected successfully" });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// delete a payment record (admin). Removes the record and its proof image.
+// It does NOT remove access a payment already granted — remove the course
+// from the user for that.
+export const deletePayment = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return next(new ErrorHandler("Payment not found", 404));
+      }
+      const payment = await PaymentModel.findById(req.params.id);
+      if (!payment) {
+        return next(new ErrorHandler("Payment not found", 404));
+      }
+      if (payment.proof?.public_id) {
+        await deleteMedia(payment.proof.public_id).catch(() => undefined);
+      }
+      await payment.deleteOne();
+      res.status(200).json({ success: true, message: "Payment deleted" });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
     }

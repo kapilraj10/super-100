@@ -1,7 +1,7 @@
 import CoursePlayer from "@/app/utils/CoursePlayer";
 import Ratings from "@/app/utils/Ratings";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { IoCheckmarkDoneOutline } from "react-icons/io5";
 import { format } from "timeago.js";
@@ -10,6 +10,8 @@ import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
 import { useGetCoursePaymentStatusQuery } from "@/redux/features/payments/paymentsApi";
 import SafeImage from "../../utils/SafeImage";
 import Badge from "../ui/Badge";
+import BatchSubjectList from "../Batch/BatchSubjectList";
+import { activeCourseEntry, courseExpiry } from "@/app/utils/access";
 import {
   FiCheck,
   FiUsers,
@@ -21,8 +23,6 @@ import {
   FiLock,
   FiShield,
   FiAward,
-  FiCheckSquare,
-  FiSquare,
 } from "react-icons/fi";
 
 type Props = {
@@ -44,29 +44,17 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
     ((data?.estimatedPrice - data.price) / data?.estimatedPrice) * 100;
   const discountPercentengePrice = dicountPercentenge.toFixed(0);
 
+  // expired batch access counts as not purchased (renew to continue)
   const isPurchased =
-    (user &&
-      user?.courses?.find(
-        (item: any) => item.courseId === data._id || item._id === data._id,
-      )) ||
-    Number(data.price) === 0;
+    (user && activeCourseEntry(user, data._id)) || Number(data.price) === 0;
+  const expiry = user ? courseExpiry(user, data._id) : null;
 
-  // per-subject purchase state (logged-in users); visitors just see prices
+  // the batch is sold as one course (one price); subjects are not sold
+  // separately. Earlier single-subject purchases still unlock (backend).
   const { data: payStatus } = useGetCoursePaymentStatusQuery(data._id, {
     skip: !user,
     refetchOnMountOrArgChange: true,
   });
-  const subjectOptions: {
-    subject: string;
-    price: number;
-    estimatedPrice?: number;
-    status: string;
-  }[] =
-    payStatus?.subjects ??
-    (data.subjectPrices ?? []).map((p: any) => ({
-      ...p,
-      status: Number(p.price) === 0 ? "OWNED" : "AVAILABLE",
-    }));
   const ownedSubjects: string[] =
     payStatus?.ownedSubjects ??
     (user?.subjects ?? [])
@@ -76,49 +64,9 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
   const coursePayable = payStatus?.payableCoursePrice ?? data.price;
   const coursePending = payStatus?.status === "PENDING";
 
-  // ---- what to buy: one checklist, every buyable subject ticked = full course
-  // ?subject=Biology (from the subject listing) pre-ticks just that subject
-  const searchParams = useSearchParams();
-  const preselected = searchParams?.getAll("subject") ?? [];
-  const isOwnedOpt = (opt: { subject: string; status: string }) =>
-    opt.status === "OWNED" || ownedSubjects.includes(opt.subject);
-  const buyable = subjectOptions.filter(
-    (opt) => !isOwnedOpt(opt) && opt.status !== "PENDING" && Number(opt.price) > 0,
-  );
-  const anySubjectPending = subjectOptions.some((opt) => opt.status === "PENDING");
-  const [picked, setPicked] = useState<string[] | null>(null);
-  const preselectedBuyable = preselected.filter((name) =>
-    buyable.some((opt) => opt.subject === name),
-  );
-  const selected =
-    picked ??
-    (preselectedBuyable.length
-      ? preselectedBuyable
-      : buyable.map((opt) => opt.subject));
-  const allPicked = buyable.length > 0 && selected.length === buyable.length;
-  // every remaining subject ticked (and nothing pending) → plain course purchase
-  const buyingFullCourse = allPicked && !anySubjectPending;
-  const selectedTotal = buyingFullCourse
-    ? coursePayable
-    : Math.min(
-        buyable
-          .filter((opt) => selected.includes(opt.subject))
-          .reduce((sum, opt) => sum + (Number(opt.price) || 0), 0),
-        coursePayable,
-      );
-  const toggleSubject = (name: string) =>
-    setPicked(
-      selected.includes(name)
-        ? selected.filter((x) => x !== name)
-        : [...selected, name],
-    );
-
-  const handleOrder = async (subjects?: string[]) => {
+  const handleOrder = () => {
     if (user) {
-      const qs = (subjects ?? [])
-        .map((name) => `subject=${encodeURIComponent(name)}`)
-        .join("&");
-      router.push(`/payment/qr/${data._id}${qs ? `?${qs}` : ""}`);
+      router.push(`/payment/qr/${data._id}`);
     } else {
       setRoute("Login");
       openAuthModal(true);
@@ -216,6 +164,16 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                 {data.description}
               </p>
             </div>
+
+            {/* Subjects of a subject-based batch */}
+            {data.usesSubjects && (
+              <div className="mb-8">
+                <h2 className="text-xl font-bold text-navy dark:text-white font-Poppins mb-4">
+                  Subjects in this batch
+                </h2>
+                <BatchSubjectList batchId={data._id} />
+              </div>
+            )}
 
             {/* Curriculum */}
             <div className="mb-8">
@@ -326,7 +284,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                         : "Continue Learning"}
                     </Link>
                   ) : null}
-                  {!isPurchased && subjectOptions.length <= 1 && (
+                  {!isPurchased && (
                     <button
                       onClick={() => handleOrder()}
                       disabled={coursePending}
@@ -337,125 +295,10 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                         ? "Payment pending verification"
                         : data.price === 0
                           ? "Enroll for Free"
-                          : `Enroll Now · Rs. ${data.price}`}
+                          : `${hasSomeSubjects ? "Get Full Batch" : "Enroll Now"} · Rs. ${coursePayable}`}
                     </button>
                   )}
 
-                  {/* subject-wise purchase: one checklist + one button */}
-                  {!isPurchased && subjectOptions.length > 1 && (
-                    <div className="mt-5">
-                      <div className="flex items-center justify-between mb-2">
-                        <p className="text-sm font-semibold text-navy dark:text-white font-Poppins">
-                          Choose subjects
-                        </p>
-                        {buyable.length > 1 && (
-                          <button
-                            onClick={() =>
-                              setPicked(allPicked ? [] : buyable.map((o) => o.subject))
-                            }
-                            className="text-xs font-semibold font-Poppins text-brand-600 dark:text-brand-400"
-                          >
-                            {allPicked ? "Clear" : "Select all"}
-                          </button>
-                        )}
-                      </div>
-                      <div className="space-y-2">
-                        {subjectOptions.map((opt) => {
-                          const owned = isOwnedOpt(opt);
-                          const pending = !owned && opt.status === "PENDING";
-                          const free = !owned && Number(opt.price) === 0;
-                          const disabled = owned || pending || free;
-                          const checked = owned || free || selected.includes(opt.subject);
-                          return (
-                            <button
-                              key={opt.subject}
-                              type="button"
-                              disabled={disabled}
-                              onClick={() => toggleSubject(opt.subject)}
-                              className={`w-full flex items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
-                                checked && !disabled
-                                  ? "border-brand-500 bg-brand-50/60 dark:bg-brand-950/30"
-                                  : "border-surface-100 dark:border-surface-800"
-                              } ${disabled ? "cursor-default" : "cursor-pointer hover:border-brand-300"}`}
-                            >
-                              <span
-                                className={`shrink-0 ${
-                                  owned || free
-                                    ? "text-emerald-600"
-                                    : checked
-                                      ? "text-brand-600"
-                                      : "text-surface-300"
-                                }`}
-                              >
-                                {checked ? <FiCheckSquare size={20} /> : <FiSquare size={20} />}
-                              </span>
-                              <span className="flex-1 min-w-0">
-                                <span className="block text-sm font-semibold text-navy dark:text-white font-Poppins truncate">
-                                  {opt.subject}
-                                </span>
-                                {Number(opt.estimatedPrice) > Number(opt.price) && !owned && (
-                                  <span className="block text-xs line-through text-surface-400 font-Poppins">
-                                    Rs. {opt.estimatedPrice}
-                                  </span>
-                                )}
-                              </span>
-                              <span
-                                className={`shrink-0 text-sm font-semibold font-Poppins ${
-                                  owned || free
-                                    ? "text-emerald-600"
-                                    : pending
-                                      ? "text-amber-600"
-                                      : "text-navy dark:text-white"
-                                }`}
-                              >
-                                {owned
-                                  ? "Owned"
-                                  : pending
-                                    ? "Pending"
-                                    : free
-                                      ? "Free"
-                                      : `Rs. ${opt.price}`}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {buyable.length > 0 && (
-                        <>
-                          <div className="flex items-center justify-between mt-4 font-Poppins">
-                            <span className="text-sm text-surface-500">
-                              {buyingFullCourse
-                                ? "Full course"
-                                : `${selected.length} subject${selected.length === 1 ? "" : "s"} selected`}
-                            </span>
-                            <span className="text-xl font-bold text-navy dark:text-white">
-                              Rs. {selectedTotal}
-                            </span>
-                          </div>
-                          <button
-                            onClick={() =>
-                              handleOrder(buyingFullCourse ? undefined : selected)
-                            }
-                            disabled={selected.length === 0 || coursePending}
-                            className="mt-3 flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-brand-600 text-white text-sm font-semibold font-Poppins hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
-                          >
-                            <FiLock size={16} />
-                            {coursePending
-                              ? "Payment pending verification"
-                              : selected.length === 0
-                                ? "Select at least one subject"
-                                : buyingFullCourse
-                                  ? `${hasSomeSubjects ? "Get" : "Buy"} Full Course · Rs. ${selectedTotal}`
-                                  : `Buy ${selected.length} Subject${selected.length === 1 ? "" : "s"} · Rs. ${selectedTotal}`}
-                          </button>
-                          <p className="mt-2 text-xs text-center text-surface-400 font-Poppins">
-                            Untick subjects you don&apos;t need. One payment for everything selected.
-                          </p>
-                        </>
-                      )}
-                    </div>
-                  )}
 
                   <div className="mt-6 space-y-3">
                     <p className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 font-Poppins">
@@ -473,6 +316,14 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                     <p className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 font-Poppins">
                       <FiPlay className="text-brand-600" size={15} />
                       {totallessons} video lessons
+                    </p>
+                    <p className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 font-Poppins">
+                      <FiClock className="text-brand-600" size={15} />
+                      {isPurchased && expiry
+                        ? `Access until ${expiry.toLocaleDateString()}`
+                        : Number(data.validityDays) > 0
+                          ? `${data.validityDays} days of access`
+                          : "Lifetime access"}
                     </p>
                   </div>
                 </div>

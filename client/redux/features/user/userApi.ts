@@ -53,6 +53,21 @@ export const userApi = apiSlice.injectEndpoints({
         credentials: "include" as const,
       }),
     }),
+    // admin: a user's login sessions (one device at a time is allowed)
+    getUserSessions: builder.query({
+      query: (id: string) => ({
+        url: `admin/users/${id}/sessions`,
+        method: "GET",
+        credentials: "include" as const,
+      }),
+    }),
+    removeUserSessions: builder.mutation({
+      query: ({ id, sessionId }: { id: string; sessionId?: string }) => ({
+        url: `admin/users/${id}/sessions${sessionId ? `/${sessionId}` : ""}`,
+        method: "DELETE",
+        credentials: "include" as const,
+      }),
+    }),
     getMyNotifications: builder.query({
       query: () => ({
         url: "get-my-notifications",
@@ -91,6 +106,8 @@ export const {
   useGetAllUsersQuery,
   useUpdateUserRoleMutation,
   useDeleteUserMutation,
+  useGetUserSessionsQuery,
+  useRemoveUserSessionsMutation,
   useGetMyNotificationsQuery,
   useUpdateUserNotificationStatusMutation,
   useMarkAllNotificationsReadMutation,

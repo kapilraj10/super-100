@@ -8,7 +8,8 @@ import {
   joinMeeting,
   updateMeeting,
 } from "../controllers/meeting.controller";
-import { authorizeRoles, isAutheticated } from "../middleware/auth";
+import { isAutheticated } from "../middleware/auth";
+import { requireAdminPanel } from "../middleware/permissions";
 
 const meetingRouter = express.Router();
 
@@ -19,13 +20,13 @@ const joinAuth = (req: Request, res: Response, next: NextFunction) =>
     ? authenticateMobileMeetingToken(req, res, next)
     : isAutheticated(req, res, next);
 
-meetingRouter.post("/meetings", isAutheticated, authorizeRoles("admin"), createMeeting);
+meetingRouter.post("/meetings", isAutheticated, requireAdminPanel, createMeeting);
 
 meetingRouter.get("/meetings", isAutheticated, getMeetings);
 
-meetingRouter.put("/meetings/:id", isAutheticated, authorizeRoles("admin"), updateMeeting);
+meetingRouter.put("/meetings/:id", isAutheticated, requireAdminPanel, updateMeeting);
 
-meetingRouter.delete("/meetings/:id", isAutheticated, authorizeRoles("admin"), deleteMeeting);
+meetingRouter.delete("/meetings/:id", isAutheticated, requireAdminPanel, deleteMeeting);
 
 meetingRouter.post("/meetings/:id/join", joinAuth, joinMeeting);
 

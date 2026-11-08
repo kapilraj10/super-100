@@ -6,6 +6,7 @@ import { AiOutlineBarChart, AiOutlineLogout } from "react-icons/ai";
 import { MdOutlineAdminPanelSettings } from "react-icons/md";
 import { FiCalendar, FiClipboard, FiClock, FiGrid, FiMessageSquare } from "react-icons/fi";
 import Link from "next/link";
+import { adminHome, canUseAdminPanel } from "../../utils/roles";
 
 type Props = {
   user: any;
@@ -64,9 +65,9 @@ const SideBarProfile: FC<Props> = ({
         </button>
       ))}
 
-      {user.role === "admin" && (
+      {canUseAdminPanel(user) && (
         <Link
-          href="/admin"
+          href={adminHome(user)}
           className={`flex items-center gap-3 px-4 py-3.5 font-Poppins text-sm transition-all border-l-2 ${
             active === 6
               ? "bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-400 font-semibold border-brand-500"

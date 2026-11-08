@@ -10,6 +10,8 @@ import CourseContent, {
   type SubjectPriceMap,
 } from "./CourseContent";
 import CoursePreview from "./CoursePreview";
+import BatchSubjects, {
+} from "./BatchSubjects";
 import { useEditCourseMutation, useGetAllCoursesQuery } from "../../../../redux/features/courses/coursesApi";
 import { toast } from "react-hot-toast";
 import { redirect } from "next/navigation";
@@ -26,6 +28,17 @@ const EditCourse:FC<Props> = ({id}) => {
       );
     
       const editCourseData = data && data.courses.find((i:any) => i._id === id);
+      // migrated / new batches keep their content in Subjects. An older course
+      // with no lessons opens in subject mode too; one that still has old
+      // lessons can be switched explicitly (its lessons are then replaced).
+      const legacyLessons: number = editCourseData && !editCourseData.usesSubjects
+        ? (editCourseData.courseData ?? []).length
+        : 0;
+      const [switchToSubjects, setSwitchToSubjects] = useState(false);
+      const subjectMode = Boolean(
+        editCourseData && (editCourseData.usesSubjects || legacyLessons === 0 || switchToSubjects)
+      );
+      const [subjectIds, setSubjectIds] = useState<string[]>([]);
       
   useEffect(() => {
     if (isSuccess) {
@@ -43,6 +56,7 @@ const EditCourse:FC<Props> = ({id}) => {
 
   const [active, setActive] = useState(0);
 
+
   useEffect(() => {
     if (editCourseData) {
       setCourseInfo({
@@ -55,7 +69,9 @@ const EditCourse:FC<Props> = ({id}) => {
         categories:editCourseData.categories,
         demoUrl: editCourseData.demoUrl,
         thumbnail: editCourseData?.thumbnail?.url,
+        validityDays: editCourseData?.validityDays ? String(editCourseData.validityDays) : "",
       })
+      setSubjectIds((editCourseData.subjects ?? []).map((x: any) => String(x?._id ?? x)));
       setBenefits(editCourseData.benefits);
       setPrerequisites(editCourseData.prerequisites);
       // older courses only have flat sections — slot them under a default
@@ -118,6 +134,7 @@ const EditCourse:FC<Props> = ({id}) => {
     categories:"",
     demoUrl:  "",
     thumbnail:  "",
+    validityDays: "",
   });
   const [benefits, setBenefits] = useState([{ title: "" }]);
   const [prerequisites, setPrerequisites] = useState([{ title: "" }]);
@@ -167,6 +184,28 @@ const EditCourse:FC<Props> = ({id}) => {
       })
     );
 
+    if (subjectMode) {
+      setCourseData({
+        name: courseInfo.name,
+        description: courseInfo.description,
+        categories: courseInfo.categories,
+        price: Number(courseInfo.price) || 0,
+        // "" clears the discount
+        estimatedPrice: courseInfo.estimatedPrice ?? "",
+        validityDays: courseInfo.validityDays === "" ? 0 : Number(courseInfo.validityDays),
+        tags: courseInfo.tags,
+        thumbnail: courseInfo.thumbnail,
+        level: courseInfo.level,
+        demoUrl: courseInfo.demoUrl,
+        benefits: formattedBenefits,
+        prerequisites: formattedPrerequisites,
+        subjects: subjectIds,
+        liveClasses: linkedLiveClasses,
+        quizzes: linkedQuizzes,
+      });
+      return;
+    }
+
     //   prepare our data object
     const data = {
       name: courseInfo.name,
@@ -211,6 +250,7 @@ const EditCourse:FC<Props> = ({id}) => {
             setCourseInfo={setCourseInfo}
             active={active}
             setActive={setActive}
+            subjectMode={subjectMode}
           />
         )}
 
@@ -236,7 +276,42 @@ const EditCourse:FC<Props> = ({id}) => {
           />
         )}
 
-        {active === 3 && (
+        {active === 3 && subjectMode && (
+          <BatchSubjects
+            active={active}
+            setActive={setActive}
+            subjectIds={subjectIds}
+            setSubjectIds={setSubjectIds}
+            handleSubmit={handleSubmit}
+          />
+        )}
+
+        {active === 3 && !subjectMode && (
+          <div className="w-[90%] m-auto mt-24 -mb-16 rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/20 p-4 font-Poppins text-sm text-amber-800 dark:text-amber-300">
+            <p>
+              This course still uses the old content editor ({legacyLessons} video{legacyLessons === 1 ? "" : "s"}).
+              To keep these videos, move them into Subjects with the migration
+              (<code>npm run migrate:subjects</code>); the course then opens with the subject tick boxes.
+            </p>
+            <button
+              type="button"
+              className="mt-3 underline font-semibold"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Switch to subject tick boxes now? The ${legacyLessons} old video(s) of this course will be replaced by the videos of the subjects you tick when you save.`
+                  )
+                ) {
+                  setSwitchToSubjects(true);
+                }
+              }}
+            >
+              Switch to subject tick boxes anyway
+            </button>
+          </div>
+        )}
+
+        {active === 3 && !subjectMode && (
           <CourseContent
             active={active}
             setActive={setActive}
@@ -263,7 +338,7 @@ const EditCourse:FC<Props> = ({id}) => {
         )}
       </div>
       <div className="w-[20%] mt-[100px] h-screen fixed z-[-1] top-18 right-0">
-        <CourseOptions active={active} setActive={setActive}  />
+        <CourseOptions active={active} setActive={setActive} subjectMode={subjectMode} />
       </div>
     </div>
   );

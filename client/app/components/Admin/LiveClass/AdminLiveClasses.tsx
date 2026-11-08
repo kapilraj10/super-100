@@ -11,6 +11,10 @@ import {
   useUpdateMeetingMutation,
 } from "@/redux/features/liveclass/meetingApi";
 import { useGetAllCoursesQuery } from "@/redux/features/courses/coursesApi";
+import { useGetAdminSubjectsQuery } from "@/redux/features/subjects/subjectsApi";
+import { useSelector } from "react-redux";
+import { useSearchParams } from "next/navigation";
+import { isSuperAdmin } from "@/app/utils/roles";
 
 type Props = {};
 
@@ -29,10 +33,26 @@ const AdminLiveClasses: FC<Props> = () => {
   const [description, setDescription] = useState("");
   const [startLocal, setStartLocal] = useState("");
   const [duration, setDuration] = useState(DEFAULT_DURATION);
-  const [audience, setAudience] = useState<"free" | "courses">("free");
+  const { user } = useSelector((state: any) => state.auth);
+  const superAdmin = isSuperAdmin(user);
+  const searchParams = useSearchParams();
+  const presetSubject = searchParams?.get("subject") ?? "";
+  // subject admins can only schedule classes for their own subjects
+  const [audience, setAudience] = useState<"free" | "courses" | "subject">(
+    !superAdmin || presetSubject ? "subject" : "free"
+  );
   const [courseIds, setCourseIds] = useState<string[]>([]);
+  const [subjectId, setSubjectId] = useState<string>(presetSubject);
+  const { data: subjectsData } = useGetAdminSubjectsQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
+  const subjects: { _id: string; name: string; batches?: { name: string }[] }[] =
+    subjectsData?.subjects ?? [];
+  const subjectName = (id?: string | null) =>
+    subjects.find((s) => s._id === id)?.name ?? "Subject";
 
-  const { data: coursesData } = useGetAllCoursesQuery({});
+  // batch list (and prices) is super-admin data
+  const { data: coursesData } = useGetAllCoursesQuery({}, { skip: !superAdmin });
   const allCourses: { _id: string; name: string; price: number }[] =
     coursesData?.courses ?? [];
   const paidCourses = allCourses.filter((c) => Number(c.price) > 0);
@@ -54,21 +74,26 @@ const AdminLiveClasses: FC<Props> = () => {
       toast.error("Select at least one course, or make the class free.");
       return;
     }
+    if (audience === "subject" && !subjectId) {
+      toast.error("Select the subject this class belongs to.");
+      return;
+    }
     try {
       await createMeeting({
         topic: topic.trim(),
         description: description.trim() || undefined,
         startTime: new Date(startLocal).toISOString(),
         duration,
-        audience,
+        audience: audience === "free" ? "free" : "courses",
         courseIds: audience === "courses" ? courseIds : [],
+        ...(audience === "subject" ? { subjectId } : {}),
       }).unwrap();
       toast.success("Live class created.");
       setTopic("");
       setDescription("");
       setStartLocal("");
       setDuration(DEFAULT_DURATION);
-      setAudience("free");
+      setAudience(!superAdmin || presetSubject ? "subject" : "free");
       setCourseIds([]);
       refetch();
     } catch (error) {
@@ -160,26 +185,54 @@ const AdminLiveClasses: FC<Props> = () => {
         </div>
         <div>
           <label className={`${styles.label}`}>Who can see this class? *</label>
-          <div className="flex gap-6 pt-1 text-black dark:text-white">
+          <div className="flex gap-6 pt-1 text-black dark:text-white flex-wrap">
+            {superAdmin && (
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="audience"
+                  checked={audience === "free"}
+                  onChange={() => setAudience("free")}
+                />
+                Free — all students
+              </label>
+            )}
+            {superAdmin && (
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="audience"
+                  checked={audience === "courses"}
+                  onChange={() => setAudience("courses")}
+                />
+                Paid courses only
+              </label>
+            )}
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="radio"
                 name="audience"
-                checked={audience === "free"}
-                onChange={() => setAudience("free")}
+                checked={audience === "subject"}
+                onChange={() => setAudience("subject")}
               />
-              Free — all students
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="radio"
-                name="audience"
-                checked={audience === "courses"}
-                onChange={() => setAudience("courses")}
-              />
-              Paid courses only
+              A subject — every batch that includes it
             </label>
           </div>
+          {audience === "subject" && (
+            <select
+              className={`${styles.input} mt-3`}
+              value={subjectId}
+              onChange={(e) => setSubjectId(e.target.value)}
+            >
+              <option value="">Select a subject…</option>
+              {subjects.map((s) => (
+                <option key={s._id} value={s._id}>
+                  {s.name}
+                  {s.batches?.length ? ` (${s.batches.map((b) => b.name).join(", ")})` : ""}
+                </option>
+              ))}
+            </select>
+          )}
           {audience === "courses" && (
             <div className="mt-3 border border-surface-200 dark:border-surface-700 rounded-lg p-3 max-h-[220px] overflow-y-auto space-y-2">
               {paidCourses.length === 0 ? (
@@ -248,9 +301,11 @@ const AdminLiveClasses: FC<Props> = () => {
                   {m.zoomMeetingId ? ` · Zoom ${m.zoomMeetingId}` : " · no Zoom meeting"}
                 </p>
                 <p className="text-[13px] text-surface-500">
-                  {m.courseIds?.length
-                    ? `For: ${m.courseIds.map(courseName).join(", ")}`
-                    : "Free — all students"}
+                  {m.subjectId
+                    ? `Subject: ${subjectName(m.subjectId)}`
+                    : m.courseIds?.length
+                      ? `For: ${m.courseIds.map(courseName).join(", ")}`
+                      : "Free — all students"}
                 </p>
               </div>
               <select

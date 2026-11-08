@@ -8,6 +8,8 @@ import React, { FC, useCallback, useEffect, useRef, useState } from "react";
 import { IoMdNotificationsOutline } from "react-icons/io";
 import socketIO from "socket.io-client";
 import { format } from "timeago.js";
+import { useSelector } from "react-redux";
+import { isSuperAdmin } from "@/app/utils/roles";
 const ENDPOINT = process.env.NEXT_PUBLIC_SOCKET_SERVER_URI || "";
 
 type Props = {
@@ -17,9 +19,11 @@ type Props = {
 
 const DashboardHeader: FC<Props> = ({ open, setOpen }) => {
   const socketRef = useRef<ReturnType<typeof socketIO> | null>(null);
+  const { user } = useSelector((state: any) => state.auth);
+  // admin notifications are super-admin data
   const { data, refetch } = useGetAllNotificationsQuery(undefined, {
     refetchOnMountOrArgChange: true,
-    skip: typeof window === "undefined",
+    skip: typeof window === "undefined" || !isSuperAdmin(user),
   });
   const [updateNotificationStatus, { isSuccess }] =
     useUpdateNotificationStatusMutation();

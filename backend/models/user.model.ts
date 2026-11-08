@@ -14,9 +14,12 @@ export interface IUser extends Document {
     public_id: string;
     url: string;
   };
+  // "admin" = SUPER_ADMIN, "subject_admin" = teacher limited to the subjects
+  // in AdminSubject, "user" = STUDENT
   role: string;
   isVerified: boolean;
-  courses: Array<{ courseId: string }>;
+  // batch access. expiresAt missing/null = lifetime (all pre-existing rows)
+  courses: Array<{ courseId: string; grantedAt?: Date; expiresAt?: Date | null }>;
   // individually purchased subjects of a course (full-course owners are in `courses`)
   subjects: Array<{ courseId: string; subject: string }>;
   examType?: string;
@@ -71,6 +74,8 @@ const userSchema: Schema<IUser> = new mongoose.Schema(
     courses: [
       {
         courseId: String,
+        grantedAt: { type: Date },
+        expiresAt: { type: Date, default: null },
       },
     ],
     subjects: [

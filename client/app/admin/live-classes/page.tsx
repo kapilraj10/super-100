@@ -11,7 +11,7 @@ type Props = {};
 const page = (props: Props) => {
   return (
     <div>
-      <AdminProtected>
+      <AdminProtected allowSubjectAdmin>
         <Heading
           title="Live classes · Admin"
           description="Schedule and manage live Zoom classes."

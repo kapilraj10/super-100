@@ -74,6 +74,13 @@ interface ICourseMaterial {
   quizzes: mongoose.Schema.Types.ObjectId[];
   slides: ICourseMaterial[];
   notes: ICourseMaterial[];
+  // batch ↔ subject (many-to-many). When `usesSubjects` is true the content
+  // lives in Subject → Chapter → Content and courseData/notes/slides are a
+  // read-only mirror rebuilt by services/subject.service.ts.
+  subjects: mongoose.Types.ObjectId[];
+  usesSubjects: boolean;
+  // access validity in days after approval; empty/0 = lifetime
+  validityDays?: number;
 }
 
 const reviewSchema = new Schema<IReview>({
@@ -199,6 +206,15 @@ const courseSchema = new Schema<ICourse>({
        url: String,
      },
    ],
+   subjects: [
+     {
+       type: mongoose.Schema.Types.ObjectId,
+       ref: "Subject",
+       index: true,
+     },
+   ],
+   usesSubjects: { type: Boolean, default: false },
+   validityDays: { type: Number, min: 0 },
 },{timestamps: true});
 
 

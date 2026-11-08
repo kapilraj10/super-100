@@ -7,8 +7,15 @@ import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import LiveClassModel, { ILiveClass } from "../models/liveclass.model";
 import userModel from "../models/user.model";
 import CourseModel from "../models/course.model";
+import ChapterModel from "../models/chapter.model";
 import { redis } from "../utils/redis";
 import { ownedCourseIds } from "../services/course.service";
+import {
+  canManageSubject,
+  isSubjectAdmin,
+  managedSubjectIds,
+} from "../middleware/permissions";
+import { batchesWithSubject } from "../services/subject.service";
 import {
   createMeeting as createZoomMeeting,
   deleteMeeting as deleteZoomMeeting,
@@ -33,6 +40,22 @@ const MOBILE_TOKEN_TTL_SECONDS = 120;
 const mobileTokenKey = (token: string) => `zoom:mobile-token:${token}`;
 
 const isAdmin = (req: Request) => req.user?.role === "admin";
+
+// host = super admin, or the subject admin of a subject-tagged class
+const isHost = async (user: any, lc: ILiveClass) => {
+  if (user?.role === "admin") return true;
+  return Boolean(
+    isSubjectAdmin(user) && lc.subjectId && (await canManageSubject(user, String(lc.subjectId)))
+  );
+};
+
+// PUT/DELETE guard: subject admins may only touch their subjects' classes
+const assertCanManage = async (req: Request, lc: ILiveClass) => {
+  if (isAdmin(req)) return;
+  if (!(await isHost(req.user, lc))) {
+    throw new ErrorHandler("You can only manage live classes of your own subjects", 403);
+  }
+};
 
 const joinWindow = (lc: ILiveClass) => {
   const start = new Date(lc.scheduledAt).getTime();
@@ -64,6 +87,8 @@ const serializeMeeting = (lc: ILiveClass, admin: boolean) => {
     courseId: lc.courseId,
     audience: liveClassCourseIds(lc).length > 0 ? "courses" : "free",
     courseIds: liveClassCourseIds(lc),
+    subjectId: lc.subjectId ?? null,
+    chapterId: lc.chapterId ?? null,
     scheduledAt: lc.scheduledAt,
     durationMinutes: lc.durationMinutes,
     status: lc.status,
@@ -88,7 +113,7 @@ const findMeeting = async (id: string, withPassword = false) => {
 };
 
 // shared by /join and /mobile-token so both fail the same way, early
-const assertCanJoin = (user: any, lc: ILiveClass) => {
+const assertCanJoin = (user: any, lc: ILiveClass, host = false) => {
   if (!lc.zoomMeetingId) {
     throw new ErrorHandler(
       "This class has no Zoom meeting (it was created before the Zoom upgrade). Ask an admin to recreate it.",
@@ -98,7 +123,7 @@ const assertCanJoin = (user: any, lc: ILiveClass) => {
   if (lc.status === "cancelled") {
     throw new ErrorHandler("This class was cancelled", 410);
   }
-  if (user?.role === "admin") return;
+  if (host) return;
 
   if (!canSeeMeeting(user, lc)) {
     throw new ErrorHandler("Buy this course to join its live classes", 403);
@@ -122,8 +147,10 @@ const assertCanJoin = (user: any, lc: ILiveClass) => {
 // POST /meetings — admin creates the Zoom meeting, then stores it
 export const createMeeting = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
-    const { title, topic, description, courseId, audience, courseIds, startTime, scheduledAt, duration, durationMinutes } =
+    const { title, topic, description, courseId, audience, courseIds, startTime, scheduledAt, duration, durationMinutes, subjectId, chapterId } =
       req.body as {
+        subjectId?: string;
+        chapterId?: string;
         title?: string;
         topic?: string;
         description?: string;
@@ -154,9 +181,30 @@ export const createMeeting = CatchAsyncError(
       ...(Array.isArray(courseIds) ? courseIds : []),
       ...(courseId ? [courseId] : []),
     ].map(String);
-    const restricted = audience === "courses" || (audience === undefined && requested.length > 0);
+    let restricted = audience === "courses" || (audience === undefined && requested.length > 0);
     let targetCourseIds: string[] = [];
-    if (restricted) {
+
+    // subject-tagged class: required for subject admins, optional for super
+    // admins. Its audience is every batch that includes the subject.
+    let tagSubjectId: string | undefined;
+    let tagChapterId: string | undefined;
+    if (subjectId || !isAdmin(req)) {
+      if (!subjectId || !(await canManageSubject(req.user, String(subjectId)))) {
+        return next(new ErrorHandler("You can only schedule live classes for your own subjects", 403));
+      }
+      tagSubjectId = String(subjectId);
+      if (chapterId) {
+        const chapter = mongoose.Types.ObjectId.isValid(String(chapterId))
+          ? await ChapterModel.findById(chapterId).select("subjectId").lean()
+          : null;
+        if (!chapter || String(chapter.subjectId) !== tagSubjectId) {
+          return next(new ErrorHandler("Chapter does not belong to this subject", 400));
+        }
+        tagChapterId = String(chapterId);
+      }
+      targetCourseIds = (await batchesWithSubject(tagSubjectId)).map((b) => String(b._id));
+      restricted = true;
+    } else if (restricted) {
       const unique = [...new Set(requested)].filter((id) => mongoose.Types.ObjectId.isValid(id));
       const found = await CourseModel.find({ _id: { $in: unique } }).select("_id");
       targetCourseIds = found.map((c) => String(c._id));
@@ -178,6 +226,8 @@ export const createMeeting = CatchAsyncError(
         description: description?.trim() || undefined,
         audience: restricted ? "courses" : "free",
         courseIds: targetCourseIds,
+        ...(tagSubjectId ? { subjectId: tagSubjectId } : {}),
+        ...(tagChapterId ? { chapterId: tagChapterId } : {}),
         scheduledAt: when,
         durationMinutes: minutes,
         zoomMeetingId: zoom.id,
@@ -230,6 +280,18 @@ export const createMeeting = CatchAsyncError(
 export const getMeetings = CatchAsyncError(
   async (req: Request, res: Response) => {
     const admin = isAdmin(req);
+    if (!admin && isSubjectAdmin(req.user)) {
+      const scope = await managedSubjectIds(req.user);
+      const mine = await LiveClassModel.find({
+        subjectId: { $in: scope === "all" ? [] : scope },
+      })
+        .sort({ scheduledAt: -1 })
+        .limit(500);
+      return res.status(200).json({
+        success: true,
+        meetings: mine.map((lc) => serializeMeeting(lc, true)),
+      });
+    }
     const meetings = await LiveClassModel.find(
       admin ? {} : { status: { $ne: "cancelled" } }
     )
@@ -250,6 +312,7 @@ export const getMeetings = CatchAsyncError(
 export const updateMeeting = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     const meeting = await findMeeting(req.params.id);
+    await assertCanManage(req, meeting);
     const { status, description } = req.body as {
       status?: ILiveClass["status"];
       description?: string;
@@ -282,6 +345,7 @@ export const updateMeeting = CatchAsyncError(
 export const deleteMeeting = CatchAsyncError(
   async (req: Request, res: Response) => {
     const meeting = await findMeeting(req.params.id);
+    await assertCanManage(req, meeting);
 
     if (meeting.zoomMeetingId) {
       try {
@@ -308,9 +372,9 @@ export const deleteMeeting = CatchAsyncError(
 export const joinMeeting = CatchAsyncError(
   async (req: Request, res: Response) => {
     const meeting = await findMeeting(req.params.id, true);
-    assertCanJoin(req.user, meeting);
+    const admin = await isHost(req.user, meeting);
+    assertCanJoin(req.user, meeting, admin);
 
-    const admin = isAdmin(req);
     const meetingNumber = String(meeting.zoomMeetingId);
     const zak = admin ? await getZakToken() : undefined;
 
@@ -341,7 +405,7 @@ export const joinMeeting = CatchAsyncError(
 export const createMobileMeetingToken = CatchAsyncError(
   async (req: Request, res: Response) => {
     const meeting = await findMeeting(req.params.id);
-    assertCanJoin(req.user, meeting);
+    assertCanJoin(req.user, meeting, await isHost(req.user, meeting));
 
     const token = crypto.randomBytes(32).toString("base64url");
     await redis.set(

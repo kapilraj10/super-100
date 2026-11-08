@@ -10,6 +10,8 @@ import {
 import { toast } from "react-hot-toast";
 import Modal from "../../ui/Modal";
 import UserStudyModal from "./UserStudyModal";
+import UserSessionsModal from "./UserSessionsModal";
+import { FiLogOut } from "react-icons/fi";
 import { useGetUserStudyAnalyticsQuery } from "@/redux/features/analytics/analyticsApi";
 import { AiOutlineEye } from "react-icons/ai";
 
@@ -24,6 +26,7 @@ const AllUsers = ({ isTeam }: Props) => {
   const [open, setOpen] = useState(false);
   const [userId, setUserId] = useState("");
   const [studyUserId, setStudyUserId] = useState<string | null>(null);
+  const [sessionUserId, setSessionUserId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const PER_PAGE = 15;
@@ -218,6 +221,16 @@ const AllUsers = ({ isTeam }: Props) => {
                               className="text-brand-600 dark:text-brand-400"
                             />
                           </button>
+                          <button
+                            onClick={() => setSessionUserId(row.id)}
+                            className="p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+                            title="Login sessions (log out a stuck device)"
+                          >
+                            <FiLogOut
+                              size={16}
+                              className="text-amber-600 dark:text-amber-400"
+                            />
+                          </button>
                           <a
                             href={`mailto:${row.email}`}
                             className="p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
@@ -325,6 +338,15 @@ const AllUsers = ({ isTeam }: Props) => {
             </button>
           </div>
         </div>
+      </Modal>
+      {/* Login sessions Modal */}
+      <Modal
+        open={Boolean(sessionUserId)}
+        onClose={() => setSessionUserId(null)}
+        title="Login sessions"
+        maxWidth="lg"
+      >
+        {sessionUserId ? <UserSessionsModal userId={sessionUserId} /> : null}
       </Modal>
     {/* Study Analytics Modal */}
       <Modal

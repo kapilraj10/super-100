@@ -5,6 +5,8 @@ import {
   deleteUser,
   forgotPassword,
   getAllUsers,
+  getUserSessionsAdmin,
+  removeUserSessionsAdmin,
   getUserInfo,
   loginUser,
   logoutUser,
@@ -69,6 +71,25 @@ userRouter.delete(
   isAutheticated,
   authorizeRoles("admin"),
   deleteUser
+);
+
+userRouter.get(
+  "/admin/users/:id/sessions",
+  isAutheticated,
+  authorizeRoles("admin"),
+  getUserSessionsAdmin
+);
+userRouter.delete(
+  "/admin/users/:id/sessions",
+  isAutheticated,
+  authorizeRoles("admin"),
+  removeUserSessionsAdmin
+);
+userRouter.delete(
+  "/admin/users/:id/sessions/:sessionId",
+  isAutheticated,
+  authorizeRoles("admin"),
+  removeUserSessionsAdmin
 );
 
 userRouter.delete(

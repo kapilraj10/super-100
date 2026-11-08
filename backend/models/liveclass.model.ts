@@ -10,6 +10,10 @@ export interface ILiveClass extends mongoose.Document {
   // who sees it: "free" = every student, "courses" = owners of courseIds
   audience: "free" | "courses";
   courseIds: string[];
+  // subject-tagged classes are managed by that subject's admins; their
+  // audience is every batch that includes the subject
+  subjectId?: string;
+  chapterId?: string;
   scheduledAt: Date;
   durationMinutes: number;
   zoomMeetingId?: string;
@@ -29,6 +33,8 @@ const liveClassSchema = new mongoose.Schema<ILiveClass>(
     courseId: { type: String },
     audience: { type: String, enum: ["free", "courses"], default: "free" },
     courseIds: { type: [String], default: [], index: true },
+    subjectId: { type: String, index: true },
+    chapterId: { type: String },
     scheduledAt: { type: Date, required: true },
     durationMinutes: { type: Number, required: true, default: 40, min: 5 },
     zoomMeetingId: { type: String, index: true },

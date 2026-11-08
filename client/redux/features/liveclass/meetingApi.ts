@@ -10,6 +10,8 @@ export interface LiveClass {
   // "free" = every student; "courses" = only buyers of courseIds
   audience: "free" | "courses";
   courseIds: string[];
+  subjectId?: string | null;
+  chapterId?: string | null;
   scheduledAt: string;
   durationMinutes: number;
   status: "scheduled" | "live" | "completed" | "cancelled";
@@ -57,6 +59,8 @@ export const meetingApi = apiSlice.injectEndpoints({
         description?: string;
         audience: "free" | "courses";
         courseIds?: string[];
+        subjectId?: string;
+        chapterId?: string;
         startTime: string;
         duration: number;
       }

@@ -4,6 +4,9 @@ WORKDIR /app
 
 COPY package*.json ./
 
+# the test-only in-memory MongoDB must not download a mongod binary here
+ENV MONGOMS_DISABLE_POSTINSTALL=1
+
 RUN npm ci
 
 COPY . .

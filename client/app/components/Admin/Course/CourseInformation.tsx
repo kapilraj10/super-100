@@ -12,6 +12,8 @@ type Props = {
   setCourseInfo: React.Dispatch<React.SetStateAction<any>>;
   active: number;
   setActive: (active: number) => void;
+  // subject-based batch: one course-wise price + original price entered here
+  subjectMode?: boolean;
 };
 
 // The thumbnail is sent to the API as a base64 data-URL, so uploads are limited
@@ -53,6 +55,7 @@ const CourseInformation: FC<Props> = ({
   setCourseInfo,
   active,
   setActive,
+  subjectMode = false,
 }) => {
   const [dragging, setDragging] = useState(false);
   const { data } = useGetHeroDataQuery("Categories", {
@@ -101,6 +104,15 @@ const CourseInformation: FC<Props> = ({
     }
     if (!courseInfo.demoUrl) {
       toast.error("Upload a demo video.");
+      return;
+    }
+    if (subjectMode && (courseInfo.price === "" || courseInfo.price === undefined || Number(courseInfo.price) < 0)) {
+      toast.error("Enter the course price.");
+      return;
+    }
+    if (subjectMode && courseInfo.estimatedPrice !== "" && courseInfo.estimatedPrice !== undefined && courseInfo.estimatedPrice !== null &&
+        Number(courseInfo.estimatedPrice) <= Number(courseInfo.price)) {
+      toast.error("Original price must be higher than the course price (or leave it empty).");
       return;
     }
     setActive(active + 1);
@@ -180,12 +192,26 @@ const CourseInformation: FC<Props> = ({
         <div className="w-full flex justify-between">
           <div className="w-[45%]">
             <label className={`${styles.label}`}>Course price (Rs.)</label>
-            <div className={`${styles.input} flex items-center opacity-80`}>
-              {courseInfo.price !== "" && courseInfo.price !== undefined
-                ? `Rs. ${courseInfo.price} — `
-                : ""}
-              set per subject in the Course Content step
-            </div>
+            {subjectMode ? (
+              <input
+                type="number"
+                min={0}
+                required
+                value={courseInfo.price ?? ""}
+                onChange={(e: any) =>
+                  setCourseInfo({ ...courseInfo, price: e.target.value })
+                }
+                placeholder="e.g. 4999 (0 = free)"
+                className={`${styles.input}`}
+              />
+            ) : (
+              <div className={`${styles.input} flex items-center opacity-80`}>
+                {courseInfo.price !== "" && courseInfo.price !== undefined
+                  ? `Rs. ${courseInfo.price} — `
+                  : ""}
+                set per subject in the Course Content step
+              </div>
+            )}
           </div>
           <div className="w-[50%]">
             <label className={`${styles.label} w-[50%]`}>
@@ -199,12 +225,34 @@ const CourseInformation: FC<Props> = ({
                 setCourseInfo({ ...courseInfo, estimatedPrice: e.target.value })
               }
               id="price"
-              placeholder="Leave empty to use the subjects' total"
+              placeholder={subjectMode ? "e.g. 7999 — shown struck-through as the discount" : "Leave empty to use the subjects' total"}
               className={`
             ${styles.input}`}
             />
           </div>
         </div>
+        {subjectMode && (
+          <>
+            <br />
+            <div className="w-full">
+              <label className={`${styles.label}`}>Access validity (days)</label>
+              <input
+                type="number"
+                min={0}
+                max={3650}
+                value={courseInfo.validityDays ?? ""}
+                onChange={(e: any) =>
+                  setCourseInfo({ ...courseInfo, validityDays: e.target.value })
+                }
+                placeholder="e.g. 365 — leave empty for lifetime access"
+                className={`${styles.input}`}
+              />
+              <p className="text-xs text-surface-400 font-Poppins mt-1">
+                Counted from the day a payment is approved. Existing students keep the access they already have.
+              </p>
+            </div>
+          </>
+        )}
         <br />
         <div className="w-full flex justify-between">
           <div className="w-[45%]">

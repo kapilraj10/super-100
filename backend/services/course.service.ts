@@ -5,17 +5,54 @@ import QuizModel from "../models/quiz.model";
 import { invalidateQuizCache } from "../utils/quizCache";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 
-// a user can open course content when enrolled/purchased, the course is free,
-// or they are an admin.
+// a user.courses entry still grants access (no expiry = lifetime)
+export const isCourseEntryActive = (entry: any, now = Date.now()): boolean => {
+  const exp = entry?.expiresAt;
+  if (!exp) return true;
+  const t = new Date(exp).getTime();
+  return Number.isNaN(t) || t > now;
+};
+
+const entryMatches = (c: any, courseId: string) =>
+  c?.courseId?.toString?.() === courseId || c?._id?.toString?.() === courseId;
+
+// the user's active (non-expired) enrollment in a course, if any
+export const activeCourseEntry = (user: any, courseId: string) =>
+  (user?.courses ?? []).find(
+    (c: any) => entryMatches(c, String(courseId)) && isCourseEntryActive(c)
+  );
+
+// a user can open course content when enrolled/purchased (and not expired),
+// the course is free, or they are a super admin.
 export const canAccessCourse = (user: any, course: any): boolean => {
   if (!user) return false;
   if (user.role === "admin") return true;
-  const isEnrolled = (user.courses ?? []).some(
-    (c: any) =>
-      c.courseId?.toString?.() === String(course?._id) ||
-      c._id?.toString?.() === String(course?._id)
-  );
-  return isEnrolled || Number(course?.price) === 0;
+  return Boolean(activeCourseEntry(user, String(course?._id))) || Number(course?.price) === 0;
+};
+
+// grant (or renew) batch access after an approved payment / manual permit.
+// validityDays on the course sets expiresAt; renewing an active entry extends
+// it from its current expiry. Returns true when the user had no active access.
+export const grantCourseToUser = (user: any, course: any): boolean => {
+  const courseId = String(course._id);
+  if (!Array.isArray(user.courses)) user.courses = [];
+  const days = Number(course?.validityDays) || 0;
+  const existing = user.courses.find((c: any) => entryMatches(c, courseId));
+  const wasActive = existing ? isCourseEntryActive(existing) : false;
+  const computeExpiry = (from: number) =>
+    days > 0 ? new Date(from + days * 24 * 60 * 60 * 1000) : null;
+  if (!existing) {
+    user.courses.push({ courseId, grantedAt: new Date(), expiresAt: computeExpiry(Date.now()) });
+    return true;
+  }
+  if (wasActive && !existing.expiresAt) return false; // already lifetime
+  const base = wasActive && existing.expiresAt
+    ? new Date(existing.expiresAt).getTime()
+    : Date.now();
+  existing.expiresAt = computeExpiry(base);
+  existing.grantedAt = existing.grantedAt || new Date();
+  if (typeof user.markModified === "function") user.markModified("courses");
+  return !wasActive;
 };
 
 // grant a single subject (idempotent). If that completes every priced subject
@@ -32,12 +69,9 @@ export const grantSubjectToUser = (
   );
   if (!has) user.subjects.push({ courseId, subject });
   let courseUnlocked = false;
-  const ownsCourse = (user.courses ?? []).some(
-    (c: any) => String(c.courseId) === courseId
-  );
+  const ownsCourse = Boolean(activeCourseEntry(user, courseId));
   if (!ownsCourse && ownsAllSubjects(user, course)) {
-    user.courses.push({ courseId });
-    courseUnlocked = true;
+    courseUnlocked = grantCourseToUser(user, course);
   }
   return { subjectAdded: !has, courseUnlocked };
 };
@@ -48,6 +82,7 @@ export const ownedCourseIds = (user: any): Set<string> => {
   const ids = new Set<string>();
   if (!user) return ids;
   (user.courses ?? []).forEach((c: any) => {
+    if (!isCourseEntryActive(c)) return;
     const id = c.courseId?.toString?.() || c._id?.toString?.();
     if (id) ids.add(id);
   });

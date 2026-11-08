@@ -4,14 +4,15 @@ import { IoMdCheckmark } from 'react-icons/io';
 type Props = {
     active: number;
     setActive: (active: number) => void;
+    subjectMode?: boolean;
 }
 
-const CourseOptions: FC<Props> = ({ active, setActive }) => {
+const CourseOptions: FC<Props> = ({ active, setActive, subjectMode }) => {
     const options = [
         "Course Information",
         "Course Options",
         "Link Live & Quiz",
-        "Course Content",
+        subjectMode ? "Subjects" : "Course Content",
         "Course Preview",
       ];
     return (

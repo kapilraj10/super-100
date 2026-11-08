@@ -3,6 +3,7 @@ import React, { FC, useState } from "react";
 import toast from "react-hot-toast";
 import {
   useApprovePaymentMutation,
+  useDeletePaymentMutation,
   useGetAdminPaymentsQuery,
   useRejectPaymentMutation,
 } from "@/redux/features/payments/paymentsApi";
@@ -31,6 +32,7 @@ const AdminPayments: FC = () => {
   const [approvePayment, { isLoading: approving }] =
     useApprovePaymentMutation();
   const [rejectPayment, { isLoading: rejecting }] = useRejectPaymentMutation();
+  const [deletePayment, { isLoading: deleting }] = useDeletePaymentMutation();
 
   const payments = data?.payments ?? [];
   const stats = data?.stats;
@@ -38,7 +40,7 @@ const AdminPayments: FC = () => {
   const handleApprove = async (p: any) => {
     if (
       !window.confirm(
-        `Approve payment ${p.transactionCode} and enroll the student in "${p.courseName}"?`,
+        `Approve payment ${p.transactionCode}?\n\nStudent: ${p.userName} (${p.userEmail})\n${p.itemType === "PLAN" ? "Plan" : "Course"}: ${p.itemName ?? p.courseName}\nPaid: Rs. ${p.amount}${p.itemPrice != null ? `  ·  Price: Rs. ${p.itemPrice}` : ""}`,
       )
     )
       return;
@@ -48,6 +50,26 @@ const AdminPayments: FC = () => {
       refetch();
     } catch (error: any) {
       toast.error(error?.data?.message || "Could not approve");
+    }
+  };
+
+  const handleDelete = async (p: any) => {
+    const warning =
+      p.status === "APPROVED"
+        ? "\n\nThis only deletes the payment record. The student keeps the course access it gave."
+        : "";
+    if (
+      !window.confirm(
+        `Delete payment ${p.transactionCode} (${p.userName}, ${p.itemName ?? p.courseName})? This cannot be undone.${warning}`,
+      )
+    )
+      return;
+    try {
+      await deletePayment(p._id).unwrap();
+      toast.success("Payment deleted.");
+      refetch();
+    } catch (error: any) {
+      toast.error(error?.data?.message || "Could not delete");
     }
   };
 
@@ -171,14 +193,49 @@ const AdminPayments: FC = () => {
                       {p.userEmail}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-black dark:text-white max-w-[160px] truncate">
-                    {p.courseName}
+                  <td className="px-3 py-2.5 text-black dark:text-white min-w-[200px] max-w-[280px]">
+                    <div className="flex items-start gap-2">
+                      {p.itemThumbnail && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={p.itemThumbnail}
+                          alt=""
+                          className="w-12 h-8 rounded object-cover shrink-0 mt-0.5"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <span className="block text-[10px] uppercase tracking-wide text-surface-400">
+                          {p.itemType === "PLAN" ? "Quiz plan" : "Course"}
+                        </span>
+                        <span className="block font-semibold break-words">
+                          {p.itemName ?? p.courseName}
+                        </span>
+                        {p.itemSubjects?.length > 0 && (
+                          <span className="block text-[11px] text-surface-500">
+                            Subjects: {p.itemSubjects.join(", ")}
+                          </span>
+                        )}
+                        {p.itemPrice != null && (
+                          <span className="block text-[11px] text-surface-500">
+                            Price Rs. {Number(p.itemPrice).toLocaleString()}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </td>
                   <td className="px-3 py-2.5 text-surface-500">
                     {p.methodName}
                   </td>
                   <td className="px-3 py-2.5 text-black dark:text-white font-semibold whitespace-nowrap">
                     Rs. {p.amount.toLocaleString()}
+                    {p.status === "PENDING" &&
+                      p.itemPrice != null &&
+                      !(p.itemSubjects?.length > 0) &&
+                      Number(p.amount) !== Number(p.itemPrice) && (
+                        <span className="block text-[11px] font-normal text-amber-600">
+                          ≠ price Rs. {Number(p.itemPrice).toLocaleString()}
+                        </span>
+                      )}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-[12px] text-black dark:text-white">
                     {p.transactionCode}
@@ -219,6 +276,13 @@ const AdminPayments: FC = () => {
                           </button>
                         </>
                       )}
+                      <button
+                        disabled={deleting}
+                        onClick={() => handleDelete(p)}
+                        className="text-[12px] px-2.5 py-1 rounded-lg border border-red-300 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-60"
+                      >
+                        Delete
+                      </button>
                     </div>
                     {p.rejectionReason && (
                       <span className="block text-right text-[11px] text-red-500 max-w-[180px] truncate ml-auto">
