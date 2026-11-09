@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FiClock, FiList, FiLayers, FiAward, FiLock, FiArrowRight } from "react-icons/fi";
 import Badge from "../ui/Badge";
 import { Quiz } from "@/app/types";
+import { isMockClosed, mockNotice } from "./mockNotice";
 
 interface QuizCardProps {
   quiz: Quiz;
@@ -16,6 +17,7 @@ const QuizCard: React.FC<QuizCardProps> = ({ quiz }) => {
       : quiz.difficulty === "medium"
         ? "warning"
         : "danger";
+  const notice = mockNotice(quiz);
 
   return (
     <Link
@@ -42,6 +44,11 @@ const QuizCard: React.FC<QuizCardProps> = ({ quiz }) => {
         <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins line-clamp-2 mb-4 leading-relaxed">
           {quiz.description || "Test your knowledge with this quiz."}
         </p>
+        {notice && (
+          <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 font-Poppins mb-3">
+            Mock Test · {notice}
+          </p>
+        )}
         <div className="flex items-center justify-between pt-3 border-t border-surface-100 dark:border-surface-800">
           <div className="flex gap-3 text-xs text-surface-500 dark:text-surface-400 font-Poppins">
             <span className="flex items-center gap-1">
@@ -58,7 +65,7 @@ const QuizCard: React.FC<QuizCardProps> = ({ quiz }) => {
             </span>
           </div>
           <span className="flex items-center gap-1 text-sm font-semibold text-brand-600 dark:text-brand-400 font-Poppins">
-            Start Quiz
+            {isMockClosed(quiz) ? "View" : "Start Quiz"}
             <FiArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
           </span>
         </div>

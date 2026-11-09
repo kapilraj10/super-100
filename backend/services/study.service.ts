@@ -188,7 +188,7 @@ export const quizPerformanceByType = async (userId: string): Promise<
     buckets.set(type, bucket);
   }
 
-  return ["Weekly", "Course", "Mock"]
+  return ["Quiz", "Exam", "Weekly", "Course", "Mock"]
     .map((type) => {
       const bucket = buckets.get(type);
       return {

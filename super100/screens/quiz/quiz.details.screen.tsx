@@ -14,7 +14,7 @@ import { useRouter } from "expo-router";
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
-import { fetchQuizDetail, QuizDetail } from "@utils/api";
+import { fetchQuizDetail, isMockClosed, mockNotice, QuizDetail } from "@utils/api";
 
 export default function QuizDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -78,6 +78,9 @@ export default function QuizDetailsScreen() {
     );
   }
 
+  const closed = isMockClosed(quiz);
+  const notice = mockNotice(quiz);
+
   return (
     <View style={styles.screen}>
       <ScreenHeader title="Quiz Details" onBack={() => router.back()} />
@@ -126,12 +129,14 @@ export default function QuizDetailsScreen() {
           </View>
         </View>
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Questions</Text>
-          <Text style={styles.sectionHint}>
-            Answers are revealed after you submit
-          </Text>
-        </View>
+        {quiz.questions.length > 0 ? (
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Questions</Text>
+            <Text style={styles.sectionHint}>
+              Answers are revealed after you submit
+            </Text>
+          </View>
+        ) : null}
 
         {quiz.questions.map((question, index) => (
           <View key={index} style={styles.questionPreview}>
@@ -152,16 +157,23 @@ export default function QuizDetailsScreen() {
       <View style={styles.footer}>
         <Pressable
           onPress={() => void handleStart()}
-          disabled={starting}
+          disabled={starting || closed}
           style={{ width: "100%" }}
         >
-          <View style={[styles.startButton, starting && styles.startDisabled]}>
+          <View style={[styles.startButton, (starting || closed) && styles.startDisabled]}>
             <Text style={styles.startLabel}>
-              {quiz.isPremium ? "Start Premium Quiz" : "Start Quiz"}
+              {closed
+                ? "Not available"
+                : quiz.isPremium
+                  ? "Start Premium Quiz"
+                  : "Start Quiz"}
             </Text>
             <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
           </View>
         </Pressable>
+        {notice ? (
+          <Text style={styles.footerHint}>Mock Test · {notice}</Text>
+        ) : null}
         {quiz.isPremium || quiz.courseId ? (
           <Text style={styles.footerHint}>
             {quiz.isPremium

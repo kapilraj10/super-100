@@ -18,6 +18,7 @@ import {
   getAllowedCategories,
   matchCategory,
 } from "../utils/categories";
+import { getMockStatus } from "../utils/quizSchedule";
 import CourseModel, { IComment } from "../models/course.model";
 import LiveClassModel from "../models/liveclass.model";
 import QuizModel from "../models/quiz.model";
@@ -581,6 +582,8 @@ export const getCourseResources = CatchAsyncError(
             description: obj.description,
             category: obj.category,
             type: obj.type,
+            mockDate: obj.mockDate ?? "",
+            mockStatus: getMockStatus(obj),
             examType: obj.examType,
             difficulty: obj.difficulty,
             durationMinutes: obj.durationMinutes,

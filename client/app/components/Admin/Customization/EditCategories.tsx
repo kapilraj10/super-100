@@ -9,10 +9,19 @@ import { AiOutlineDelete } from "react-icons/ai";
 import { IoMdAddCircleOutline } from "react-icons/io";
 import { toast } from "react-hot-toast";
 
-type Props = {};
+type Props = {
+  type?: "Categories" | "QuizCategories";
+  title?: string;
+  // shown until the first save, so the admin edits what is already in effect
+  defaults?: string[];
+};
 
-const EditCategories = (props: Props) => {
-  const { data, isLoading,refetch } = useGetHeroDataQuery("Categories", {
+const EditCategories = ({
+  type = "Categories",
+  title = "Categories",
+  defaults,
+}: Props) => {
+  const { data, isLoading,refetch } = useGetHeroDataQuery(type, {
     refetchOnMountOrArgChange: true,
   });
   const [editLayout, { isSuccess: layoutSuccess, error }] =
@@ -22,6 +31,8 @@ const EditCategories = (props: Props) => {
   useEffect(() => {
     if (data && data.layout) {
       setCategories(data.layout.categories || []);
+    } else if (data && defaults) {
+      setCategories(defaults.map((c) => ({ title: c })));
     }
     if (layoutSuccess) {
         refetch();
@@ -34,7 +45,7 @@ const EditCategories = (props: Props) => {
         toast.error(errorData?.data?.message);
       }
     }
-  }, [data, layoutSuccess, error,refetch]);
+  }, [data, layoutSuccess, error,refetch, defaults]);
 
   const handleCategoriesAdd = (id: any, value: string, index: number) => {
     setCategories((prevCategory: any) =>
@@ -75,7 +86,7 @@ const EditCategories = (props: Props) => {
       !isAnyCategoryTitleEmpty(categories)
     ) {
       await editLayout({
-        type: "Categories",
+        type,
         categories,
       });
     }
@@ -87,7 +98,7 @@ const EditCategories = (props: Props) => {
         <Loader />
       ) : (
         <div className="mt-[120px] text-center">
-          <h1 className={`${styles.heading3}`}>Categories</h1>
+          <h1 className={`${styles.heading3}`}>{title}</h1>
           {categories &&
             categories.map((item: any, index: number) => {
               return (

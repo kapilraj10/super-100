@@ -11,6 +11,7 @@ import Badge from "../../../app/components/ui/Badge";
 import EmptyState from "../../../app/components/ui/EmptyState";
 import { Skeleton } from "../../../app/components/ui/Skeleton";
 import { FiClock, FiList, FiLayers, FiShield, FiPlay, FiLock } from "react-icons/fi";
+import { isMockClosed, mockNotice } from "../../../app/components/Quiz/mockNotice";
 
 type Props = {
   params: { id: string };
@@ -24,6 +25,8 @@ const QuizDetailsPage: FC<Props> = ({ params }) => {
   const [startAttempt, { isLoading: starting }] = useStartAttemptMutation();
 
   const quiz = data?.quiz;
+  const closed = !!quiz && isMockClosed(quiz);
+  const notice = quiz ? mockNotice(quiz) : null;
 
   const handleStart = async () => {
     try {
@@ -122,13 +125,18 @@ const QuizDetailsPage: FC<Props> = ({ params }) => {
                   </ul>
                 </div>
 
+                {notice && (
+                  <p className="mb-4 text-sm font-semibold text-amber-600 dark:text-amber-400 font-Poppins">
+                    Mock Test · {notice}
+                  </p>
+                )}
                 <button
                   onClick={() => void handleStart()}
-                  disabled={starting}
+                  disabled={starting || closed}
                   className="inline-flex items-center justify-center gap-2 w-full sm:w-auto h-12 px-8 bg-brand-600 text-white text-sm font-semibold font-Poppins rounded-xl hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <FiPlay size={16} />
-                  {starting ? "Starting…" : "Start Quiz"}
+                  {closed ? "Not available" : starting ? "Starting…" : "Start Quiz"}
                 </button>
               </div>
             </div>
