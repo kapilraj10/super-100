@@ -16,6 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import {
   fetchQuizzes,
   fetchQuizCategories,
+  mockNotice,
   QuizSummary,
 } from "@utils/api";
 
@@ -174,6 +175,9 @@ export default function QuizzesScreen() {
               <Text style={styles.cardDescription} numberOfLines={2}>
                 {quiz.description}
               </Text>
+              {mockNotice(quiz) ? (
+                <Text style={styles.mockNotice}>Mock Test · {mockNotice(quiz)}</Text>
+              ) : null}
 
               <View style={styles.metaRow}>
                 <View style={styles.metaItem}>
@@ -321,6 +325,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: Colors.textMuted,
+  },
+  mockNotice: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 12,
+    color: "#B45309",
   },
   metaRow: {
     flexDirection: "row",

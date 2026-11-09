@@ -43,7 +43,7 @@ export const createLayout = CatchAsyncError(
         );
         await LayoutModel.create({ type: "FAQ", faq: faqItems });
       }
-      if (type === "Categories") {
+      if (type === "Categories" || type === "QuizCategories") {
         const { categories } = req.body;
         const categoriesItems = await Promise.all(
           categories.map(async (item: any) => {
@@ -53,7 +53,7 @@ export const createLayout = CatchAsyncError(
           })
         );
         await LayoutModel.create({
-          type: "Categories",
+          type,
           categories: categoriesItems,
         });
       }
@@ -125,11 +125,9 @@ export const editLayout = CatchAsyncError(
           await LayoutModel.create({ type: "FAQ", faq: faqItems });
         }
       }
-      if (type === "Categories") {
+      if (type === "Categories" || type === "QuizCategories") {
         const { categories } = req.body;
-        const categoriesData = await LayoutModel.findOne({
-          type: "Categories",
-        });
+        const categoriesData = await LayoutModel.findOne({ type });
         const categoriesItems = await Promise.all(
           categories.map(async (item: any) => {
             return {
@@ -139,12 +137,12 @@ export const editLayout = CatchAsyncError(
         );
         if (categoriesData) {
           await LayoutModel.findByIdAndUpdate(categoriesData._id, {
-            type: "Categories",
+            type,
             categories: categoriesItems,
           });
         } else {
           await LayoutModel.create({
-            type: "Categories",
+            type,
             categories: categoriesItems,
           });
         }

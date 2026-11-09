@@ -34,6 +34,7 @@ const AdminQuizzes = () => {
       title: item.title,
       category: item.category,
       type: item.type || "Mock",
+      mock_date: item.mockDate || "",
       difficulty: item.difficulty,
       questions: item.questionCount ?? item.questions?.length ?? 0,
       duration: item.durationMinutes,
@@ -190,15 +191,20 @@ const AdminQuizzes = () => {
                       <td className="px-4 py-3">
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${
-                            row.type === "Weekly"
+                            row.type === "Quiz" || row.type === "Weekly"
                               ? "bg-brand-100 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
-                              : row.type === "Course"
+                              : row.type === "Exam" || row.type === "Course"
                                 ? "bg-accent-100 text-accent-700 dark:bg-accent-950/40 dark:text-accent-300"
                                 : "bg-surface-100 text-surface-700 dark:bg-surface-800 dark:text-surface-300"
                           }`}
                         >
                           {row.type}
                         </span>
+                        {row.mock_date && (
+                          <div className="mt-1 text-[11.5px] text-surface-500 whitespace-nowrap">
+                            {row.mock_date}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span

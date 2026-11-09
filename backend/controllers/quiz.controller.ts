@@ -3,10 +3,11 @@ import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import QuizModel, { IQuiz } from "../models/quiz.model";
 import {
-  categoryError,
-  getAllowedCategories,
+  getAllowedQuizCategories,
   matchCategory,
+  quizCategoryError,
 } from "../utils/categories";
+import { isDateKey, withMockStatus } from "../utils/quizSchedule";
 import mongoose from "mongoose";
 import ExcelJS from "exceljs";
 import { uploadMedia } from "../utils/media";
@@ -30,6 +31,7 @@ export const toPublicQuiz = (quiz: IQuiz) => {
     description: obj.description,
     category: obj.category,
     type: obj.type,
+    mockDate: obj.mockDate ?? "",
     examType: obj.examType,
     difficulty: obj.difficulty,
     durationMinutes: obj.durationMinutes,
@@ -49,7 +51,8 @@ interface ICreateQuizBody {
   title: string;
   description: string;
   category: string;
-  type?: "Weekly" | "Course" | "Mock";
+  type?: IQuiz["type"];
+  mockDate?: string;
   examType?: string;
   difficulty?: string;
   durationMinutes?: number;
@@ -68,6 +71,8 @@ interface ICreateQuizBody {
     timePerQuestion?: number;
   }>;
 }
+
+const MOCK_DATE_REQUIRED = "Please choose the date for this mock test";
 
 const isImageUrl = (v: unknown) =>
   typeof v === "string" && /^https?:\/\//i.test(v.trim());
@@ -107,12 +112,20 @@ export const uploadQuiz = CatchAsyncError(
     try {
       const data = req.body as ICreateQuizBody;
 
-      const allowed = await getAllowedCategories();
+      const allowed = await getAllowedQuizCategories();
       const category = matchCategory(data.category, allowed);
       if (!category) {
-        return next(new ErrorHandler(categoryError(allowed), 400));
+        return next(new ErrorHandler(quizCategoryError(allowed), 400));
       }
       data.category = category;
+
+      if (data.type === "Mock") {
+        if (!isDateKey(data.mockDate)) {
+          return next(new ErrorHandler(MOCK_DATE_REQUIRED, 400));
+        }
+      } else {
+        data.mockDate = "";
+      }
 
       if (!data.questions || !Array.isArray(data.questions) || data.questions.length === 0) {
         return next(new ErrorHandler("A quiz must contain at least one question", 400));
@@ -155,14 +168,27 @@ export const editQuiz = CatchAsyncError(
       if (data.title !== undefined) quiz.title = data.title;
       if (data.description !== undefined) quiz.description = data.description;
       if (data.category !== undefined) {
-        const allowed = await getAllowedCategories();
+        const allowed = await getAllowedQuizCategories();
         const category = matchCategory(data.category, allowed);
         if (!category) {
-          return next(new ErrorHandler(categoryError(allowed), 400));
+          return next(new ErrorHandler(quizCategoryError(allowed), 400));
         }
         quiz.category = category;
       }
       if (data.type !== undefined) quiz.type = data.type;
+      // the Premium/Active toggles send neither field, so an undated older mock
+      // can still be toggled; the edit form always sends type
+      if (data.type !== undefined || data.mockDate !== undefined) {
+        if (quiz.type === "Mock") {
+          const date = data.mockDate ?? quiz.mockDate;
+          if (!isDateKey(date)) {
+            return next(new ErrorHandler(MOCK_DATE_REQUIRED, 400));
+          }
+          quiz.mockDate = date;
+        } else {
+          quiz.mockDate = "";
+        }
+      }
       if (data.examType !== undefined) quiz.examType = data.examType!;
       if (data.difficulty !== undefined) quiz.difficulty = data.difficulty!;
       if (data.durationMinutes !== undefined) quiz.durationMinutes = data.durationMinutes!;
@@ -248,7 +274,7 @@ export const getAllQuizzes = CatchAsyncError(
 
       res.status(200).json({
         success: true,
-        quizzes,
+        quizzes: quizzes.map(withMockStatus),
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
@@ -277,7 +303,7 @@ export const getSingleQuiz = CatchAsyncError(
 
       res.status(200).json({
         success: true,
-        quiz,
+        quiz: withMockStatus(quiz),
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
@@ -325,7 +351,7 @@ export const getQuizCategories = CatchAsyncError(
 export const downloadQuizTemplate = CatchAsyncError(
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
-      const allowed = await getAllowedCategories();
+      const allowed = await getAllowedQuizCategories();
       // Excel caps an inline dropdown list at 255 chars and splits on commas
       const categoryList = allowed.filter((c) => !c.includes(",")).join(",");
 
@@ -399,7 +425,7 @@ export const downloadQuizTemplate = CatchAsyncError(
             formulae: [`"${categoryList}"`],
             showErrorMessage: true,
             errorTitle: "Invalid category",
-            error: categoryError(allowed),
+            error: quizCategoryError(allowed),
           };
         }
         sheet.getCell(`E${row}`).dataValidation = {
@@ -445,7 +471,7 @@ export const downloadQuizTemplate = CatchAsyncError(
       const instructions = [
         { field: "Quiz Title*", required: "Yes", description: "Title of the quiz. Rows with the same title are grouped into one quiz." },
         { field: "Description*", required: "Yes", description: "Short description of the quiz." },
-        { field: "Category*", required: "Yes", description: `Pick from the dropdown. Allowed: ${allowed.join(", ")}. Manage the list under Customization → Categories.` },
+        { field: "Category*", required: "Yes", description: `Pick from the dropdown. Allowed: ${allowed.join(", ")}. Manage the list under Quiz Categories.` },
         { field: "Exam Type", required: "No", description: "Exam type. Default: CEE." },
         { field: "Difficulty", required: "No", description: "easy, medium, or hard. Default: medium." },
         { field: "Duration (min)", required: "No", description: "Quiz duration in minutes. Default: 15." },
@@ -526,7 +552,7 @@ export const bulkImportQuiz = CatchAsyncError(
       }
 
       // Parse rows (skip header row 1)
-      const allowed = await getAllowedCategories();
+      const allowed = await getAllowedQuizCategories();
       const rows: IExcelRow[] = [];
       const errors: string[] = [];
 
@@ -569,7 +595,7 @@ export const bulkImportQuiz = CatchAsyncError(
           return;
         }
         if (!category) {
-          errors.push(`Row ${rowNumber}: "${categoryRaw}" is not allowed. ${categoryError(allowed)}`);
+          errors.push(`Row ${rowNumber}: "${categoryRaw}" is not allowed. ${quizCategoryError(allowed)}`);
           return;
         }
         if (!questionText) {

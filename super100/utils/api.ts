@@ -317,6 +317,8 @@ export interface QuizSummary {
   description: string;
   category: string;
   examType: string;
+  mockDate?: string;
+  mockStatus?: "upcoming" | "open" | "ended" | null;
   difficulty: "easy" | "medium" | "hard";
   durationMinutes: number;
   isPremium: boolean;
@@ -326,6 +328,21 @@ export interface QuizSummary {
   courseId?: string | null;
   createdAt?: string;
 }
+
+export const isMockClosed = (quiz: QuizSummary) =>
+  quiz.mockStatus === "upcoming" || quiz.mockStatus === "ended";
+
+export const mockNotice = (quiz: QuizSummary): string | null => {
+  if (!quiz.mockStatus || !quiz.mockDate) return null;
+  const date = new Date(`${quiz.mockDate}T00:00:00`).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  if (quiz.mockStatus === "upcoming") return `Opens on ${date}`;
+  if (quiz.mockStatus === "ended") return `Closed · held on ${date}`;
+  return "Open today only";
+};
 
 export interface QuizQuestion {
   questionText: string;

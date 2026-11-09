@@ -8,6 +8,7 @@ import AttemptModel, { IAttemptAnswer } from "../models/attempt.model";
 import { hasActiveSubscription } from "../services/subscription.service";
 import { canAccessCourse } from "../services/course.service";
 import { recordStudyActivity } from "../services/study.service";
+import { getMockStatus, isMockClosed, mockClosedMessage } from "../utils/quizSchedule";
 
 // start (or resume) an attempt for a quiz
 export const startAttempt = CatchAsyncError(
@@ -63,6 +64,18 @@ export const startAttempt = CatchAsyncError(
         quizId,
         status: "in-progress",
       }).sort({ createdAt: -1 });
+
+      // a mock runs only on its date; someone who started in time can still
+      // finish across midnight, within the quiz's duration
+      const mockStatus = getMockStatus(quiz);
+      if (!isAdmin && isMockClosed(mockStatus)) {
+        const stillRunning =
+          existing &&
+          new Date(existing.startedAt).getTime() + quiz.durationMinutes * 60 * 1000 > Date.now();
+        if (!stillRunning) {
+          return next(new ErrorHandler(mockClosedMessage(mockStatus, quiz.mockDate), 403));
+        }
+      }
 
       let attempt = existing;
       if (!attempt) {

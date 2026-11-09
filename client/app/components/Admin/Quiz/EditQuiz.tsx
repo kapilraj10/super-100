@@ -9,6 +9,7 @@ import {
 import { useRouter } from "next/navigation";
 import Loader from "../../Loader/Loader";
 import { useQuizCategories } from "./quizCategories";
+import QuizCategorySelect from "./QuizCategorySelect";
 import QuestionsEditor, {
   FormQuestion,
   toFormQuestion,
@@ -39,7 +40,8 @@ const EditQuiz: FC<Props> = ({ id }) => {
     description: "",
     category: "",
     examType: "CEE",
-    type: "Mock",
+    type: "Quiz",
+    mockDate: "",
     difficulty: "medium",
     durationMinutes: 15,
     isPremium: false,
@@ -55,7 +57,9 @@ const EditQuiz: FC<Props> = ({ id }) => {
         description: quiz.description || "",
         category: quiz.category || "",
         examType: quiz.examType || "CEE",
-        type: quiz.type || "Mock",
+        // older Weekly/Course quizzes follow the same anytime rule as Quiz
+        type: ["Quiz", "Exam", "Mock"].includes(quiz.type) ? quiz.type : "Quiz",
+        mockDate: quiz.mockDate || "",
         difficulty: quiz.difficulty || "medium",
         durationMinutes: quiz.durationMinutes || 15,
         isPremium: !!quiz.isPremium,
@@ -84,6 +88,8 @@ const EditQuiz: FC<Props> = ({ id }) => {
     if (!quizMeta.description.trim()) return "Description is required";
     if (!categories.includes(quizMeta.category))
       return "Please select a category";
+    if (quizMeta.type === "Mock" && !quizMeta.mockDate)
+      return "Please choose the date for this mock test";
     return validateQuestions(questions);
   };
 
@@ -151,28 +157,12 @@ const EditQuiz: FC<Props> = ({ id }) => {
               onChange={handleMetaChange}
             />
           </div>
-          <div>
-            <label className={`${styles.label}`}>Category *</label>
-            <select
-              name="category"
-              className={`${styles.input}`}
-              value={quizMeta.category}
-              onChange={handleMetaChange}
-            >
-              <option value="">Select category</option>
-              {/* keep a retired category visible so the admin sees why saving fails */}
-              {quizMeta.category && !categories.includes(quizMeta.category) && (
-                <option value={quizMeta.category} disabled>
-                  {quizMeta.category} (no longer a category)
-                </option>
-              )}
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
+          <QuizCategorySelect
+            value={quizMeta.category}
+            onChange={(category) =>
+              setQuizMeta((prev) => ({ ...prev, category }))
+            }
+          />
           <div>
             <label className={`${styles.label}`}>Quiz type</label>
             <select
@@ -181,11 +171,26 @@ const EditQuiz: FC<Props> = ({ id }) => {
               value={quizMeta.type}
               onChange={handleMetaChange}
             >
-              <option value="Weekly">Weekly</option>
-              <option value="Course">Course</option>
-              <option value="Mock">Mock</option>
+              <option value="Quiz">Quiz</option>
+              <option value="Exam">Exam</option>
+              <option value="Mock">Mock Test</option>
             </select>
           </div>
+          {quizMeta.type === "Mock" && (
+            <div>
+              <label className={`${styles.label}`}>Mock test date *</label>
+              <input
+                name="mockDate"
+                type="date"
+                className={`${styles.input}`}
+                value={quizMeta.mockDate}
+                onChange={handleMetaChange}
+              />
+              <p className="mt-1 text-[12px] text-surface-500">
+                Students can take this test on this date only (Nepal time).
+              </p>
+            </div>
+          )}
           <div>
             <label className={`${styles.label}`}>Exam type</label>
             <input

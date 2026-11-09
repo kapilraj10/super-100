@@ -1,6 +1,7 @@
 import mongoose, { Document, Model, Schema } from "mongoose";
 
-export type QuizType = "Weekly" | "Course" | "Mock";
+// Weekly and Course are legacy values kept so older quizzes still validate
+export type QuizType = "Quiz" | "Exam" | "Mock" | "Weekly" | "Course";
 
 export interface IQuizQuestion {
   questionText: string;
@@ -18,6 +19,7 @@ export interface IQuiz extends Document {
   description: string;
   category: string;
   type: QuizType;
+  mockDate: string; // "YYYY-MM-DD", Mock only — see utils/quizSchedule.ts
   examType: string;
   difficulty: string;
   durationMinutes: number;
@@ -92,8 +94,12 @@ const quizSchema = new Schema<IQuiz>(
     },
     type: {
       type: String,
-      enum: ["Weekly", "Course", "Mock"],
-      default: "Mock",
+      enum: ["Quiz", "Exam", "Mock", "Weekly", "Course"],
+      default: "Quiz",
+    },
+    mockDate: {
+      type: String,
+      default: "",
     },
     examType: {
       type: String,
