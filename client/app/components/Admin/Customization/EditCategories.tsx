@@ -9,17 +9,71 @@ import { AiOutlineDelete } from "react-icons/ai";
 import { IoMdAddCircleOutline } from "react-icons/io";
 import { toast } from "react-hot-toast";
 
+const UnitsEditor = ({
+  units,
+  onChange,
+}: {
+  units: string[];
+  onChange: (units: string[]) => void;
+}) => {
+  const [draft, setDraft] = useState("");
+
+  const add = () => {
+    const unit = draft.trim().replace(/\s+/g, " ");
+    if (!unit) return;
+    if (!units.some((u) => u.toLowerCase() === unit.toLowerCase())) {
+      onChange([...units, unit]);
+    }
+    setDraft("");
+  };
+
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+      {units.map((unit) => (
+        <span
+          key={unit}
+          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
+        >
+          {unit}
+          <button
+            type="button"
+            aria-label={`Remove ${unit}`}
+            onClick={() => onChange(units.filter((u) => u !== unit))}
+          >
+            ×
+          </button>
+        </span>
+      ))}
+      <input
+        className="px-2 py-0.5 text-[13px] rounded border border-surface-200 dark:border-surface-700 bg-transparent text-black dark:text-white"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={add}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            add();
+          }
+        }}
+        placeholder="Add unit, press Enter"
+      />
+    </div>
+  );
+};
+
 type Props = {
   type?: "Categories" | "QuizCategories";
   title?: string;
   // shown until the first save, so the admin edits what is already in effect
   defaults?: string[];
+  withUnits?: boolean;
 };
 
 const EditCategories = ({
   type = "Categories",
   title = "Categories",
   defaults,
+  withUnits = false,
 }: Props) => {
   const { data, isLoading,refetch } = useGetHeroDataQuery(type, {
     refetchOnMountOrArgChange: true,
@@ -32,7 +86,7 @@ const EditCategories = ({
     if (data && data.layout) {
       setCategories(data.layout.categories || []);
     } else if (data && defaults) {
-      setCategories(defaults.map((c) => ({ title: c })));
+      setCategories(defaults.map((c) => ({ title: c, units: [] })));
     }
     if (layoutSuccess) {
         refetch();
@@ -126,6 +180,18 @@ const EditCategories = ({
                       }}
                     />
                   </div>
+                  {withUnits && (
+                    <UnitsEditor
+                      units={item.units || []}
+                      onChange={(units) =>
+                        setCategories((prev: any) =>
+                          prev.map((c: any, idx: number) =>
+                            idx === index ? { ...c, units } : c
+                          )
+                        )
+                      }
+                    />
+                  )}
                 </div>
               );
             })}
@@ -147,7 +213,7 @@ const EditCategories = ({
                 ? "!cursor-not-allowed"
                 : "!cursor-pointer !bg-brand-600"
             }
-            !rounded absolute bottom-12 right-12`}
+            !rounded ${withUnits ? "mt-8 mx-auto mb-12" : "absolute bottom-12 right-12"}`}
             onClick={
               areCategoriesUnchanged(data?.layout?.categories, categories) ||
               isAnyCategoryTitleEmpty(categories)

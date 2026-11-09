@@ -581,6 +581,7 @@ export const getCourseResources = CatchAsyncError(
             title: obj.title,
             description: obj.description,
             category: obj.category,
+            unit: obj.unit ?? "",
             type: obj.type,
             mockDate: obj.mockDate ?? "",
             mockStatus: getMockStatus(obj),

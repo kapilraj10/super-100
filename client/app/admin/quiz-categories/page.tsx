@@ -28,6 +28,7 @@ const page = (props: Props) => {
               type="QuizCategories"
               title="Quiz Categories"
               defaults={DEFAULT_QUIZ_CATEGORIES}
+              withUnits
             />
           </div>
         </div>

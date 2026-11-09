@@ -33,6 +33,7 @@ const AdminQuizzes = () => {
       id: item._id,
       title: item.title,
       category: item.category,
+      unit: item.unit || "",
       type: item.type || "Mock",
       mock_date: item.mockDate || "",
       difficulty: item.difficulty,
@@ -187,6 +188,11 @@ const AdminQuizzes = () => {
                         <span className="inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300">
                           {row.category}
                         </span>
+                        {row.unit && (
+                          <div className="mt-1 text-[11.5px] text-surface-500 whitespace-nowrap">
+                            {row.unit}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span

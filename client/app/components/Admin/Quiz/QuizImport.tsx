@@ -133,7 +133,7 @@ const QuizImport: FC<Props> = () => {
       </div>
 
       <div className="mt-6 text-[13px] text-surface-500 space-y-1">
-        <p>Columns: Quiz Title, Description, Category, Exam Type, Difficulty, Duration (min), Is Premium, Negative Marking, Question Text, Option A-D, Correct Answer (A/B/C/D), Explanation, Marks, Time per Question (sec).</p>
+        <p>Columns: Quiz Title, Description, Category, Exam Type, Difficulty, Duration (min), Is Premium, Negative Marking, Question Text, Option A-D, Correct Answer (A/B/C/D), Explanation, Marks, Time per Question (sec), Unit (optional, must exist under Quiz Categories).</p>
         <p>Category must be one of: {categories.join(", ")} (managed under Quiz Categories).</p>
         <p>Minimum: 2 options (A and B) and one correct answer per question.</p>
       </div>

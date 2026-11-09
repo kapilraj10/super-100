@@ -7,6 +7,7 @@ export interface FaqItem extends Document{
 
 export interface Category extends Document{
     title:string;
+    units: string[]; // quiz categories only, e.g. Physics → Mechanics
 }
 
 export interface BannerImage extends Document{
@@ -32,6 +33,7 @@ const faqSchema = new Schema<FaqItem> ({
 
 const categorySchema = new Schema<Category> ({
     title: {type:String},
+    units: [{type:String}],
 });
 
 const bannerImageSchema = new Schema<BannerImage> ({

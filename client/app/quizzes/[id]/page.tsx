@@ -66,7 +66,7 @@ const QuizDetailsPage: FC<Props> = ({ params }) => {
             <div>
               <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-8 shadow-soft dark:shadow-none">
                 <div className="flex items-center gap-2 mb-4">
-                  <Badge variant="info">{quiz.category}</Badge>
+                  <Badge variant="info">{quiz.unit ? `${quiz.category} · ${quiz.unit}` : quiz.category}</Badge>
                   <Badge variant={quiz.difficulty === "easy" ? "success" : quiz.difficulty === "hard" ? "danger" : "warning"}>
                     {quiz.difficulty}
                   </Badge>

@@ -64,6 +64,7 @@ export interface Quiz {
   title: string;
   description: string;
   category: string;
+  unit?: string;
   type?: "Quiz" | "Exam" | "Mock" | "Weekly" | "Course";
   mockDate?: string;
   mockStatus?: "upcoming" | "open" | "ended" | null;
@@ -259,6 +260,6 @@ export interface Layout {
   _id: string;
   type: "Banner" | "FAQ" | "Categories" | "QuizCategories";
   faq?: { question: string; answer: string }[];
-  categories?: { title: string }[];
+  categories?: { title: string; units?: string[] }[];
   banner?: { image: { public_id: string; url: string }; title: string; subTitle: string };
 }

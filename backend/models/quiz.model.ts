@@ -18,6 +18,7 @@ export interface IQuiz extends Document {
   title: string;
   description: string;
   category: string;
+  unit: string; // optional, one of the category's units; "" for a full-subject test
   type: QuizType;
   mockDate: string; // "YYYY-MM-DD", Mock only — see utils/quizSchedule.ts
   examType: string;
@@ -91,6 +92,10 @@ const quizSchema = new Schema<IQuiz>(
     category: {
       type: String,
       required: [true, "Please enter quiz category"],
+    },
+    unit: {
+      type: String,
+      default: "",
     },
     type: {
       type: String,

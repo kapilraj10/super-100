@@ -92,7 +92,9 @@ export default function QuizDetailsScreen() {
         <View style={styles.heroCard}>
           <View style={styles.categoryRow}>
             <View style={styles.categoryChip}>
-              <Text style={styles.categoryText}>{quiz.category}</Text>
+              <Text style={styles.categoryText}>
+                {quiz.unit ? `${quiz.category} · ${quiz.unit}` : quiz.category}
+              </Text>
             </View>
             {quiz.isPremium ? (
               <View style={styles.premiumChip}>
