@@ -45,13 +45,7 @@ export const createLayout = CatchAsyncError(
       }
       if (type === "Categories" || type === "QuizCategories") {
         const { categories } = req.body;
-        const categoriesItems = await Promise.all(
-          categories.map(async (item: any) => {
-            return {
-              title: item.title,
-            };
-          })
-        );
+        const categoriesItems = toCategoryItems(type, categories);
         await LayoutModel.create({
           type,
           categories: categoriesItems,
@@ -67,6 +61,27 @@ export const createLayout = CatchAsyncError(
     }
   }
 );
+
+const cleanUnits = (units: unknown): string[] => {
+  if (!Array.isArray(units)) return [];
+  const seen = new Set<string>();
+  return units
+    .map((u) => String(u ?? "").trim().replace(/\s+/g, " "))
+    .filter((u) => {
+      const k = u.toLowerCase();
+      if (!u || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+};
+
+// only quiz categories carry units
+const toCategoryItems = (type: string, categories: any[]) =>
+  categories.map((item) =>
+    type === "QuizCategories"
+      ? { title: item.title, units: cleanUnits(item.units) }
+      : { title: item.title }
+  );
 
 // Edit layout
 export const editLayout = CatchAsyncError(
@@ -128,13 +143,7 @@ export const editLayout = CatchAsyncError(
       if (type === "Categories" || type === "QuizCategories") {
         const { categories } = req.body;
         const categoriesData = await LayoutModel.findOne({ type });
-        const categoriesItems = await Promise.all(
-          categories.map(async (item: any) => {
-            return {
-              title: item.title,
-            };
-          })
-        );
+        const categoriesItems = toCategoryItems(type, categories);
         if (categoriesData) {
           await LayoutModel.findByIdAndUpdate(categoriesData._id, {
             type,

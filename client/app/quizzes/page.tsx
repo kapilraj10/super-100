@@ -17,6 +17,7 @@ const QuizzesPage: FC<Props> = () => {
   const [open, setOpen] = useState(false);
   const [route, setRoute] = useState("Login");
   const [category, setCategory] = useState("All");
+  const [unit, setUnit] = useState("All");
   const { data } = useGetQuizCategoriesQuery(undefined, {
     refetchOnMountOrArgChange: true,
     refetchOnReconnect: true,
@@ -35,6 +36,14 @@ const QuizzesPage: FC<Props> = () => {
 
   const quizzes: any[] = quizzesData?.quizzes ?? [];
   const categories: string[] = ["All", ...((data?.categories ?? []) as string[])];
+  // only units that have a quiz right now, within the chosen category
+  const units: string[] =
+    category === "All"
+      ? []
+      : Array.from(new Set(quizzes.map((q) => q.unit).filter(Boolean)));
+  const visibleQuizzes = units.includes(unit)
+    ? quizzes.filter((q) => q.unit === unit)
+    : quizzes;
 
   return (
     <div className="min-h-screen bg-white dark:bg-surface-900">
@@ -60,11 +69,14 @@ const QuizzesPage: FC<Props> = () => {
           </div>
 
           {/* Categories */}
-          <div className="flex flex-wrap gap-2 justify-center mb-10">
+          <div className={`flex flex-wrap gap-2 justify-center ${units.length ? "mb-4" : "mb-10"}`}>
             {categories.map((cat) => (
               <button
                 key={cat}
-                onClick={() => setCategory(cat)}
+                onClick={() => {
+                  setCategory(cat);
+                  setUnit("All");
+                }}
                 className={`px-4 py-2 rounded-full font-Poppins text-sm font-medium transition-all ${
                   category === cat
                     ? "bg-brand-600 text-white shadow-brand"
@@ -75,6 +87,25 @@ const QuizzesPage: FC<Props> = () => {
               </button>
             ))}
           </div>
+
+          {/* Units */}
+          {units.length > 0 && (
+            <div className="flex flex-wrap gap-2 justify-center mb-10">
+              {["All", ...units].map((u) => (
+                <button
+                  key={u}
+                  onClick={() => setUnit(u)}
+                  className={`px-3 py-1.5 rounded-full font-Poppins text-[13px] font-medium transition-all ${
+                    unit === u
+                      ? "bg-accent-600 text-white"
+                      : "border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800"
+                  }`}
+                >
+                  {u === "All" ? "All units" : u}
+                </button>
+              ))}
+            </div>
+          )}
 
           {isError ? (
             <ErrorState
@@ -96,7 +127,7 @@ const QuizzesPage: FC<Props> = () => {
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pb-8">
-              {quizzes.map((quiz) => (
+              {visibleQuizzes.map((quiz) => (
                 <QuizCard key={quiz._id} quiz={quiz} />
               ))}
             </div>

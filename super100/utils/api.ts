@@ -316,6 +316,7 @@ export interface QuizSummary {
   title: string;
   description: string;
   category: string;
+  unit?: string;
   examType: string;
   mockDate?: string;
   mockStatus?: "upcoming" | "open" | "ended" | null;

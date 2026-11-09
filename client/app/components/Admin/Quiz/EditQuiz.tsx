@@ -40,6 +40,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
     description: "",
     category: "",
     examType: "CEE",
+    unit: "",
     type: "Quiz",
     mockDate: "",
     difficulty: "medium",
@@ -56,6 +57,7 @@ const EditQuiz: FC<Props> = ({ id }) => {
         title: quiz.title || "",
         description: quiz.description || "",
         category: quiz.category || "",
+        unit: quiz.unit || "",
         examType: quiz.examType || "CEE",
         // older Weekly/Course quizzes follow the same anytime rule as Quiz
         type: ["Quiz", "Exam", "Mock"].includes(quiz.type) ? quiz.type : "Quiz",
@@ -159,9 +161,8 @@ const EditQuiz: FC<Props> = ({ id }) => {
           </div>
           <QuizCategorySelect
             value={quizMeta.category}
-            onChange={(category) =>
-              setQuizMeta((prev) => ({ ...prev, category }))
-            }
+            unit={quizMeta.unit}
+            onChange={(patch) => setQuizMeta((prev) => ({ ...prev, ...patch }))}
           />
           <div>
             <label className={`${styles.label}`}>Quiz type</label>

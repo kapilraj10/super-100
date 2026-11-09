@@ -4,8 +4,11 @@ import ErrorHandler from "../utils/ErrorHandler";
 import QuizModel, { IQuiz } from "../models/quiz.model";
 import {
   getAllowedQuizCategories,
+  getQuizCategoryTree,
   matchCategory,
   quizCategoryError,
+  resolveUnit,
+  unitError,
 } from "../utils/categories";
 import { isDateKey, withMockStatus } from "../utils/quizSchedule";
 import mongoose from "mongoose";
@@ -30,6 +33,7 @@ export const toPublicQuiz = (quiz: IQuiz) => {
     title: obj.title,
     description: obj.description,
     category: obj.category,
+    unit: obj.unit ?? "",
     type: obj.type,
     mockDate: obj.mockDate ?? "",
     examType: obj.examType,
@@ -51,6 +55,7 @@ interface ICreateQuizBody {
   title: string;
   description: string;
   category: string;
+  unit?: string;
   type?: IQuiz["type"];
   mockDate?: string;
   examType?: string;
@@ -112,12 +117,19 @@ export const uploadQuiz = CatchAsyncError(
     try {
       const data = req.body as ICreateQuizBody;
 
-      const allowed = await getAllowedQuizCategories();
+      const tree = await getQuizCategoryTree();
+      const allowed = tree.map((c) => c.title);
       const category = matchCategory(data.category, allowed);
       if (!category) {
         return next(new ErrorHandler(quizCategoryError(allowed), 400));
       }
       data.category = category;
+
+      const unit = resolveUnit(data.unit, category, tree);
+      if (unit === null) {
+        return next(new ErrorHandler(unitError(data.unit, category), 400));
+      }
+      data.unit = unit;
 
       if (data.type === "Mock") {
         if (!isDateKey(data.mockDate)) {
@@ -167,13 +179,22 @@ export const editQuiz = CatchAsyncError(
       const data = req.body as Partial<ICreateQuizBody>;
       if (data.title !== undefined) quiz.title = data.title;
       if (data.description !== undefined) quiz.description = data.description;
-      if (data.category !== undefined) {
-        const allowed = await getAllowedQuizCategories();
-        const category = matchCategory(data.category, allowed);
-        if (!category) {
-          return next(new ErrorHandler(quizCategoryError(allowed), 400));
+      if (data.category !== undefined || data.unit !== undefined) {
+        const tree = await getQuizCategoryTree();
+        if (data.category !== undefined) {
+          const allowed = tree.map((c) => c.title);
+          const category = matchCategory(data.category, allowed);
+          if (!category) {
+            return next(new ErrorHandler(quizCategoryError(allowed), 400));
+          }
+          quiz.category = category;
         }
-        quiz.category = category;
+        const requested = data.unit ?? quiz.unit;
+        const unit = resolveUnit(requested, quiz.category, tree);
+        if (unit === null) {
+          return next(new ErrorHandler(unitError(requested, quiz.category), 400));
+        }
+        quiz.unit = unit;
       }
       if (data.type !== undefined) quiz.type = data.type;
       // the Premium/Active toggles send neither field, so an undated older mock
@@ -382,6 +403,7 @@ export const downloadQuizTemplate = CatchAsyncError(
         { header: "Explanation", key: "explanation", width: 40 },
         { header: "Marks", key: "marks", width: 10 },
         { header: "Time per Question (sec)", key: "timePerQuestion", width: 24 },
+        { header: "Unit", key: "unit", width: 20 },
       ];
 
       // Style header row
@@ -486,6 +508,7 @@ export const downloadQuizTemplate = CatchAsyncError(
         { field: "Explanation", required: "No", description: "Explanation shown after the quiz." },
         { field: "Marks", required: "No", description: "Marks per question. Default: 1." },
         { field: "Time per Question (sec)", required: "No", description: "Time limit per question in seconds. Default: 30." },
+        { field: "Unit", required: "No", description: "Unit inside the category, e.g. Mechanics in Physics. Must already exist under Quiz Categories. Blank for a full-subject test." },
       ];
       instructions.forEach((row) => instrSheet.addRow(row));
 
@@ -513,6 +536,7 @@ interface IExcelRow {
   quizTitle: string;
   description: string;
   category: string;
+  unit?: string;
   examType?: string;
   difficulty?: string;
   durationMinutes?: number;
@@ -552,7 +576,8 @@ export const bulkImportQuiz = CatchAsyncError(
       }
 
       // Parse rows (skip header row 1)
-      const allowed = await getAllowedQuizCategories();
+      const tree = await getQuizCategoryTree();
+      const allowed = tree.map((c) => c.title);
       const rows: IExcelRow[] = [];
       const errors: string[] = [];
 
@@ -577,6 +602,7 @@ export const bulkImportQuiz = CatchAsyncError(
         const negativeMarkingRaw = String(row.getCell(8).text || "").trim();
         const marksRaw = row.getCell(16).text;
         const timePerQuestionRaw = row.getCell(17).text;
+        const unitRaw = String(row.getCell(18).text || "").trim();
 
         // Skip completely empty rows
         if (!quizTitle && !questionText) return;
@@ -596,6 +622,11 @@ export const bulkImportQuiz = CatchAsyncError(
         }
         if (!category) {
           errors.push(`Row ${rowNumber}: "${categoryRaw}" is not allowed. ${quizCategoryError(allowed)}`);
+          return;
+        }
+        const unit = resolveUnit(unitRaw, category, tree);
+        if (unit === null) {
+          errors.push(`Row ${rowNumber}: ${unitError(unitRaw, category)}`);
           return;
         }
         if (!questionText) {
@@ -643,6 +674,7 @@ export const bulkImportQuiz = CatchAsyncError(
           quizTitle,
           description,
           category,
+          unit,
           examType: examType || "CEE",
           difficulty: difficulty || "medium",
           durationMinutes: isNaN(durationMinutes) ? 15 : durationMinutes,
@@ -682,6 +714,7 @@ export const bulkImportQuiz = CatchAsyncError(
           title: string;
           description: string;
           category: string;
+          unit: string;
           examType: string;
           difficulty: string;
           durationMinutes: number;
@@ -697,6 +730,7 @@ export const bulkImportQuiz = CatchAsyncError(
             title: row.quizTitle,
             description: row.description,
             category: row.category,
+            unit: row.unit || "",
             examType: row.examType || "CEE",
             difficulty: row.difficulty || "medium",
             durationMinutes: row.durationMinutes || 15,

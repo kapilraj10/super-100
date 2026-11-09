@@ -27,6 +27,7 @@ export default function QuizzesScreen() {
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [activeUnit, setActiveUnit] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -49,6 +50,7 @@ export default function QuizzesScreen() {
 
   useEffect(() => {
     void load(activeCategory);
+    setActiveUnit(null);
   }, [activeCategory, load]);
 
   useEffect(() => {
@@ -62,6 +64,15 @@ export default function QuizzesScreen() {
     await load(activeCategory);
     setRefreshing(false);
   }, [activeCategory, load]);
+
+  // only units that have a quiz right now, within the chosen category
+  const units = activeCategory
+    ? [...new Set(quizzes.map((q) => q.unit).filter(Boolean) as string[])]
+    : [];
+  const visibleQuizzes =
+    activeUnit && units.includes(activeUnit)
+      ? quizzes.filter((q) => q.unit === activeUnit)
+      : quizzes;
 
   return (
     <View style={styles.screen}>
@@ -116,6 +127,33 @@ export default function QuizzesScreen() {
         </ScrollView>
       </View>
 
+      {units.length > 0 ? (
+        <View style={styles.chipBar}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+          >
+            {[null, ...units].map((unit) => (
+              <Pressable
+                key={unit ?? "all"}
+                onPress={() => setActiveUnit(unit)}
+                style={[styles.chip, activeUnit === unit && styles.chipActive]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    activeUnit === unit && styles.chipTextActive,
+                  ]}
+                >
+                  {unit ?? "All units"}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
       <ScrollView
         contentContainerStyle={[
           styles.list,
@@ -144,7 +182,7 @@ export default function QuizzesScreen() {
             }
           />
         ) : (
-          quizzes.map((quiz) => (
+          visibleQuizzes.map((quiz) => (
             <Pressable
               key={quiz._id}
               style={styles.card}
@@ -157,7 +195,9 @@ export default function QuizzesScreen() {
             >
               <View style={styles.cardTopRow}>
                 <View style={styles.categoryChip}>
-                  <Text style={styles.categoryText}>{quiz.category}</Text>
+                  <Text style={styles.categoryText}>
+                    {quiz.unit ? `${quiz.category} · ${quiz.unit}` : quiz.category}
+                  </Text>
                 </View>
                 {quiz.isPremium ? (
                   <View style={styles.premiumChip}>

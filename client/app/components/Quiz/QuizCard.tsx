@@ -26,7 +26,7 @@ const QuizCard: React.FC<QuizCardProps> = ({ quiz }) => {
     >
       <div className="h-full rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-5 shadow-soft dark:shadow-none transition-all duration-300 group-hover:shadow-soft-lg group-hover:-translate-y-1">
         <div className="flex items-center justify-between mb-3">
-          <Badge variant="info">{quiz.category}</Badge>
+          <Badge variant="info">{quiz.unit ? `${quiz.category} · ${quiz.unit}` : quiz.category}</Badge>
           <div className="flex items-center gap-2">
             {quiz.isPremium && (
               <Badge variant="warning">

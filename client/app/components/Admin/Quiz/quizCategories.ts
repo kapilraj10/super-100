@@ -13,14 +13,25 @@ export const DEFAULT_QUIZ_CATEGORIES = [
   "DAILY TEST",
 ];
 
-// quizzes have their own website-managed list, separate from course categories
-export const useQuizCategories = (): string[] => {
+export type QuizCategoryNode = { title: string; units: string[] };
+
+// quizzes have their own website-managed list, separate from course categories;
+// each category can hold units (Physics → Mechanics)
+export const useQuizCategoryTree = (): QuizCategoryNode[] => {
   const { data } = useGetHeroDataQuery("QuizCategories", {
     refetchOnMountOrArgChange: true,
   });
   if (!data) return [];
-  if (!data.layout) return DEFAULT_QUIZ_CATEGORIES;
+  if (!data.layout) {
+    return DEFAULT_QUIZ_CATEGORIES.map((title) => ({ title, units: [] }));
+  }
   return (data.layout.categories || [])
-    .map((c: any) => String(c?.title ?? "").trim())
-    .filter(Boolean);
+    .map((c: any) => ({
+      title: String(c?.title ?? "").trim(),
+      units: (c?.units ?? []) as string[],
+    }))
+    .filter((c: QuizCategoryNode) => c.title);
 };
+
+export const useQuizCategories = (): string[] =>
+  useQuizCategoryTree().map((c) => c.title);

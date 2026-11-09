@@ -32,6 +32,7 @@ const CreateQuiz: FC<Props> = () => {
     description: "",
     category: "",
     examType: "CEE",
+    unit: "",
     type: "Quiz",
     mockDate: "",
     difficulty: "medium",
@@ -126,9 +127,8 @@ const CreateQuiz: FC<Props> = () => {
           </div>
           <QuizCategorySelect
             value={quizMeta.category}
-            onChange={(category) =>
-              setQuizMeta((prev) => ({ ...prev, category }))
-            }
+            unit={quizMeta.unit}
+            onChange={(patch) => setQuizMeta((prev) => ({ ...prev, ...patch }))}
           />
           <div>
             <label className={`${styles.label}`}>Quiz type</label>
