@@ -14,7 +14,6 @@ import BatchSubjectList from "../Batch/BatchSubjectList";
 import { activeCourseEntry, courseExpiry } from "@/app/utils/access";
 import {
   FiCheck,
-  FiUsers,
   FiClock,
   FiPlay,
   FiStar,
@@ -103,10 +102,6 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                 <span className="text-sm text-surface-400 font-Poppins">
                   ({data.reviews?.length} reviews)
                 </span>
-              </div>
-              <div className="flex items-center gap-1.5 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
-                <FiUsers size={15} />
-                {data.purchased} Students
               </div>
               <div className="flex items-center gap-1.5 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
                 <FiLayers size={15} />

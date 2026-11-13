@@ -2,6 +2,7 @@
 import React from "react";
 import Header from "./components/Header";
 import Hero from "./components/Route/Hero";
+import RankersStrip from "./components/Route/RankersStrip";
 import Features from "./components/Route/Features";
 import HowItWorks from "./components/Route/HowItWorks";
 import Courses from "./components/Route/Courses";
@@ -41,6 +42,7 @@ const Home = () => {
       />
       <main id="main">
         <Hero isLoggedIn={isLoggedIn} onGetStarted={openSignUp} />
+        <RankersStrip />
         <Features />
         <HowItWorks />
         <Courses />

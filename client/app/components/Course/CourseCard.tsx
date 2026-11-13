@@ -17,13 +17,15 @@ const CourseCard: FC<Props> = ({ item, isProfile }) => {
       className="group block h-full"
     >
       <div className="h-full rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 overflow-hidden shadow-soft dark:shadow-none transition-all duration-300 group-hover:shadow-soft-lg group-hover:-translate-y-1">
-        <SafeImage
-          src={item.thumbnail}
-          width={500}
-          height={300}
-          className="w-full h-44 object-cover transition-transform duration-300 group-hover:scale-105"
-          alt={item.name}
-        />
+        <div className="relative w-full aspect-video bg-surface-50 dark:bg-surface-800 overflow-hidden">
+          <SafeImage
+            src={item.thumbnail}
+            width={640}
+            height={360}
+            className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+            alt={item.name}
+          />
+        </div>
         <div className="p-5">
           <div className="flex items-center justify-between mb-2">
             <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-400 font-Poppins">
