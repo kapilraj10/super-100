@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
 import {
+  ApiError,
   AttemptAnswerPayload,
   AttemptQuizPayload,
   QuizQuestion,
@@ -103,13 +104,14 @@ export default function QuizTakeScreen() {
         const answered = Object.keys(selections).length;
         const remaining = questions.length - answered;
         const confirmMessage =
-          remaining > 0
-            ? `You have ${remaining} unanswered question${
-                remaining === 1 ? "" : "s"
-              }. Submit anyway?`
-            : "Are you ready to submit your quiz?";
+          `You have answered ${answered} of ${questions.length} question${
+            questions.length === 1 ? "" : "s"
+          }.` +
+          (remaining > 0
+            ? " Unanswered questions will be marked as skipped."
+            : "");
         const confirmed = await new Promise<boolean>((resolve) => {
-          Alert.alert("Submit Quiz", confirmMessage, [
+          Alert.alert("Submit quiz?", confirmMessage, [
             { text: "Keep Solving", style: "cancel", onPress: () => resolve(false) },
             {
               text: "Submit",
@@ -137,13 +139,13 @@ export default function QuizTakeScreen() {
       } catch (err) {
         submittedRef.current = false;
         setSubmitting(false);
-        Alert.alert(
-          "Submission Failed",
-          err instanceof Error
+        // keep specific server messages (e.g. "already submitted"); anything
+        // else is most likely a network problem
+        const message =
+          err instanceof ApiError && err.status < 500
             ? err.message
-            : "Something went wrong while submitting.",
-          [{ text: "OK" }],
-        );
+            : "Couldn't submit your quiz. Check your connection and try again.";
+        Alert.alert("Submission failed", message, [{ text: "OK" }]);
       }
     },
     [
