@@ -78,7 +78,9 @@ const QuizTakePage: FC = () => {
         timeTaken: undefined,
       }).unwrap();
       toast.success("Quiz submitted.");
-      router.push(`/results/${result.attempt._id}`);
+      // the API responds with { success, result: { _id, ... } }
+      const resultId = result?.result?._id ?? attemptId;
+      router.push(`/results/${resultId}`);
     } catch (err: any) {
       submittedRef.current = false;
       toast.error(err?.data?.message || "Couldn't submit your quiz. Check your connection and try again.");
