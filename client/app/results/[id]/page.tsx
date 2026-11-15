@@ -5,7 +5,7 @@ import Heading from "../../../app/utils/Heading";
 import Header from "../../../app/components/Header";
 import Footer from "../../../app/components/Footer";
 import Link from "next/link";
-import { useGetAttemptQuery, useGetQuizQuery } from "@/redux/features/quiz/quizzesApi";
+import { useGetAttemptQuery } from "@/redux/features/quiz/quizzesApi";
 import { Skeleton } from "../../../app/components/ui/Skeleton";
 import {
   FiCheckCircle,
@@ -30,12 +30,6 @@ const ResultPage: FC<Props> = ({ params }) => {
   const { data, isLoading } = useGetAttemptQuery(params.id);
   const attempt = data?.attempt;
 
-  const attemptQuizId = attempt?.quiz?._id || attempt?.quiz;
-  const shouldFetchReview = showReview && !!attempt && attempt.status === "completed";
-  const quizIdForReview = typeof attemptQuizId === "string" ? attemptQuizId : "";
-  const { data: quizData } = useGetQuizQuery(quizIdForReview, {
-    skip: !shouldFetchReview || !quizIdForReview,
-  });
 
   if (isLoading) {
     return (
@@ -68,11 +62,9 @@ const ResultPage: FC<Props> = ({ params }) => {
   }
 
   const passed = attempt.percentage >= 40;
-  const questions: any[] = quizData?.quiz?.questions ?? [];
-  const answersByIndex: Record<number, number> = {};
-  (attempt.answers ?? []).forEach((a: any) => {
-    answersByIndex[a.questionIndex] = a.selectedIndex;
-  });
+  // the attempt API returns a per-question review (selected + correct answer,
+  // explanation) for completed attempts; the public quiz API hides answers
+  const questions: any[] = attempt.review ?? [];
 
   const timeTaken = attempt.timeTaken || 0;
   const minutes = Math.floor(timeTaken / 60);
@@ -181,8 +173,9 @@ const ResultPage: FC<Props> = ({ params }) => {
                 Answer review
               </h2>
               {questions.map((q, qi) => {
-                const selected = answersByIndex[qi];
-                const isCorrect = selected === q.correctIndex;
+                const selected: number | null = q.selectedIndex ?? null;
+                const skipped = selected === null;
+                const isCorrect = !skipped && selected === q.correctIndex;
                 return (
                   <div
                     key={qi}
@@ -191,7 +184,7 @@ const ResultPage: FC<Props> = ({ params }) => {
                     <div className="flex items-start gap-3 mb-3">
                       <span
                         className={`shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-lg text-white text-xs font-bold ${
-                          selected === undefined
+                          skipped
                             ? "bg-surface-400"
                             : isCorrect
                               ? "bg-emerald-600"
@@ -236,9 +229,19 @@ const ResultPage: FC<Props> = ({ params }) => {
                           )}
                         </div>
                       ))}
-                      {selected === undefined && (
+                      {skipped ? (
                         <p className="text-xs font-Poppins text-surface-400 italic pl-1">
                           Not attempted
+                        </p>
+                      ) : (
+                        <p
+                          className={`text-xs font-Poppins font-semibold pl-1 ${
+                            isCorrect ? "text-emerald-600 dark:text-emerald-400" : "text-red-500 dark:text-red-400"
+                          }`}
+                        >
+                          {isCorrect
+                            ? "Correct"
+                            : `Wrong. You chose ${LETTERS[selected as number]}, correct answer is ${LETTERS[q.correctIndex]}.`}
                         </p>
                       )}
                     </div>
