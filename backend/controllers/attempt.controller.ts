@@ -137,11 +137,28 @@ export const submitAttempt = CatchAsyncError(
         return next(new ErrorHandler("You are not allowed to access this attempt", 403));
       }
 
-      if (attempt.status === "completed") {
-        return next(new ErrorHandler("This attempt has already been submitted", 400));
-      }
-
       const quiz: IQuiz | null = await QuizModel.findById(attempt.quizId);
+
+      // already submitted (double tap, timer + button, or a retry after the
+      // first response was lost) — return the stored result instead of failing
+      if (attempt.status === "completed") {
+        return res.status(200).json({
+          success: true,
+          result: {
+            _id: attempt._id,
+            quizId: attempt.quizId,
+            quizTitle: quiz?.title ?? "",
+            score: attempt.score,
+            totalMarks: attempt.totalMarks,
+            percentage: attempt.percentage,
+            correctCount: attempt.correctCount,
+            wrongCount: attempt.wrongCount,
+            skippedCount: attempt.skippedCount,
+            timeTaken: attempt.timeTaken,
+            submittedAt: attempt.submittedAt,
+          },
+        });
+      }
 
       if (!quiz) {
         return next(new ErrorHandler("Quiz no longer available", 404));

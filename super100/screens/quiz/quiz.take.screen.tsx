@@ -156,22 +156,34 @@ export default function QuizTakeScreen() {
     ],
   );
 
-  // countdown timer with auto-submit
+  // keep the latest submit so the timer never fires a stale closure
+  // (which would send the answers as they were when the quiz started)
+  const submitRef = useRef(submit);
+  useEffect(() => {
+    submitRef.current = submit;
+  }, [submit]);
+
+  // countdown timer
   useEffect(() => {
     if (phase !== "active") return;
     const interval = setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           clearInterval(interval);
-          void submit(true);
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
+
+  // auto-submit once time runs out (outside the state updater, with fresh answers)
+  useEffect(() => {
+    if (phase === "active" && secondsLeft === 0 && durationSeconds > 0) {
+      void submitRef.current(true);
+    }
+  }, [phase, secondsLeft, durationSeconds]);
 
   const answeredCount = Object.keys(selections).length;
 
