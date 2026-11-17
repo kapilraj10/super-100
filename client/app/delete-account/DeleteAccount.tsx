@@ -216,7 +216,7 @@ const DeleteAccount = (props: Props) => {
               >
                 support@super100.com
               </a>{" "}
-              or call +977 9704167805.
+              or call +977 9749714576.
             </p>
           </div>
         </div>

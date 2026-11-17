@@ -6,6 +6,7 @@ import { ThemeProvider } from "./utils/theme-provider";
 import { Providers } from "./Provider";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
 import HomePopup from "./components/Route/HomePopup";
+import WhatsAppButton from "./components/WhatsAppButton";
 
 type Props = {
   children: React.ReactNode;
@@ -18,6 +19,7 @@ const AppProviders: FC<Props> = ({ children }) => {
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
         {children}
         <HomePopup />
+        <WhatsAppButton />
         <Toaster
           position="top-center"
           reverseOrder={false}

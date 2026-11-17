@@ -2,6 +2,8 @@ import Link from "next/link";
 import React from "react";
 import { FiMail, FiPhone, FiMapPin } from "react-icons/fi";
 import { Logo } from "./ui";
+import { FaWhatsapp } from "react-icons/fa";
+import { CONTACT_PHONE_DISPLAY, CONTACT_PHONE_TEL, WHATSAPP_URL } from "../utils/contact";
 
 const Footer = () => {
   return (
@@ -80,8 +82,14 @@ const Footer = () => {
               </li>
               <li className="flex items-center gap-2 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
                 <FiPhone size={14} className="flex-shrink-0" />
-                <a href="tel:+9779704167805" className="hover:text-brand-700 dark:hover:text-brand-300 transition-colors">
-                  +977 9704167805
+                <a href={CONTACT_PHONE_TEL} className="hover:text-brand-700 dark:hover:text-brand-300 transition-colors">
+                  {CONTACT_PHONE_DISPLAY}
+                </a>
+              </li>
+              <li className="flex items-center gap-2 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
+                <FaWhatsapp size={14} className="flex-shrink-0 text-[#25D366]" />
+                <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="hover:text-brand-700 dark:hover:text-brand-300 transition-colors">
+                  WhatsApp us
                 </a>
               </li>
               <li className="flex items-center gap-2 text-sm text-surface-500 dark:text-surface-400 font-Poppins">
@@ -98,6 +106,15 @@ const Footer = () => {
             &copy; {new Date().getFullYear()} Super 100. All rights reserved.
           </p>
           <div className="flex items-center gap-4">
+            <a
+              href={WHATSAPP_URL}
+              aria-label="WhatsApp"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-surface-400 hover:text-[#25D366] transition-colors"
+            >
+              <FaWhatsapp aria-hidden className="w-5 h-5" />
+            </a>
             <a
               href="https://www.youtube.com/"
               aria-label="YouTube"
