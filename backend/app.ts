@@ -23,6 +23,7 @@ import subscriptionRouter from "./routes/subscription.route";
 import chatRouter from "./routes/chat.route";
 import routineRouter from "./routes/routine.route";
 import subjectRouter from "./routes/subject.route";
+import aboutRouter from "./routes/about.route";
 import { rateLimit } from "express-rate-limit";
 import connectDB from "./utils/db";
 import { initSocketServer } from "./socketServer";
@@ -113,6 +114,7 @@ app.use(
   chatRouter,
   routineRouter,
   subjectRouter,
+  aboutRouter,
 );
 
 // testing api

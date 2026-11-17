@@ -194,7 +194,7 @@ const Policy = (props: Props) => {
             </p>
             <ul className="list-disc pl-6 space-y-1">
               <li>Email: support@super100.com</li>
-              <li>Phone: +977 9704167805</li>
+              <li>Phone: +977 9749714576</li>
               <li>Address: Kathmandu, Nepal</li>
             </ul>
           </div>
