@@ -119,9 +119,9 @@ const MyRoutine = () => {
                   {entries.map((e, i) => (
                     <div
                       key={i}
-                      className="flex items-start gap-4 rounded-xl border border-surface-100 dark:border-surface-800 p-3.5"
+                      className="flex flex-col sm:flex-row items-start gap-1.5 sm:gap-4 rounded-xl border border-surface-100 dark:border-surface-800 p-3.5"
                     >
-                      <div className="shrink-0 w-[118px] text-[13px] font-Poppins text-brand-700 dark:text-brand-400 flex items-center gap-1.5">
+                      <div className="shrink-0 sm:w-[118px] text-[13px] font-Poppins text-brand-700 dark:text-brand-400 flex items-center gap-1.5">
                         <FiClock size={13} />
                         {to12h(e.startTime)} – {to12h(e.endTime)}
                       </div>

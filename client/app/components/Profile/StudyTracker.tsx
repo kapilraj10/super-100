@@ -184,7 +184,7 @@ const StudyTracker = () => {
         ))}
       </div>
 
-      <div className="inline-flex gap-1 p-1 rounded-xl bg-surface-100 dark:bg-surface-800 mb-4">
+      <div className="flex sm:inline-flex w-full sm:w-auto gap-1 p-1 rounded-xl bg-surface-100 dark:bg-surface-800 mb-4">
         {([
           ["app", "Learn with Super100", <FiWatch key="w" size={14} />],
           ["manual", "Learn without Super100", <FiEdit3 key="e" size={14} />],
@@ -192,7 +192,7 @@ const StudyTracker = () => {
           <button
             key={value}
             onClick={() => setMode(value)}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 h-9 rounded-lg font-Poppins text-[13px] ${
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2 sm:px-4 min-h-9 py-1.5 rounded-lg font-Poppins text-[12px] sm:text-[13px] text-center ${
               mode === value
                 ? "bg-white dark:bg-surface-900 text-brand-700 dark:text-brand-400 font-semibold shadow-sm"
                 : "text-surface-500"

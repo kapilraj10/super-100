@@ -1752,6 +1752,22 @@ export async function fetchChatMentor(): Promise<ChatParticipant | null> {
   return (data as ApiEnvelope & { mentor?: ChatParticipant | null }).mentor ?? null;
 }
 
+// every admin is a mentor — students can chat with any of them
+export async function fetchChatMentors(): Promise<ChatParticipant[]> {
+  const data = await request("/chat-mentors", { method: "GET", auth: true });
+  return (data as ApiEnvelope & { mentors?: ChatParticipant[] }).mentors ?? [];
+}
+
+// admin only: removes the conversation and all of its messages
+export async function deleteConversation(conversationId: string): Promise<void> {
+  await request(`/conversation/${conversationId}`, { method: "DELETE", auth: true });
+}
+
+// admin only: removes one message
+export async function deleteChatMessage(messageId: string): Promise<void> {
+  await request(`/conversation/message/${messageId}`, { method: "DELETE", auth: true });
+}
+
 interface SentMessageEnvelope {
   success: boolean;
   message?: ChatMessage;

@@ -114,11 +114,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    await unregisterPushNotifications();
+    try {
+      await unregisterPushNotifications();
+    } catch {
+      // never let a push-token failure keep the user signed in
+    }
     disconnectSocket();
-    await logoutUser();
-    setUser(null);
-    setStatus("unauthenticated");
+    try {
+      await logoutUser();
+    } finally {
+      setUser(null);
+      setStatus("unauthenticated");
+    }
   }, []);
 
   const value = useMemo(

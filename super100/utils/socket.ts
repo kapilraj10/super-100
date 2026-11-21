@@ -59,3 +59,26 @@ export const setActiveConversation = (id: string | null) => {
 };
 
 export const getActiveConversation = () => activeConversationId;
+
+// an admin deleted a whole conversation or a single message. returns an
+// unsubscribe function.
+export function subscribeToChatDeletes(handlers: {
+  onConversationDeleted?: (conversationId: string) => void;
+  onMessageDeleted?: (conversationId: string, messageId: string) => void;
+}): () => void {
+  const s = getSocket();
+  const handleConversation = (payload: { conversationId?: string }) => {
+    if (payload?.conversationId) handlers.onConversationDeleted?.(String(payload.conversationId));
+  };
+  const handleMessage = (payload: { conversationId?: string; messageId?: string }) => {
+    if (payload?.conversationId && payload?.messageId) {
+      handlers.onMessageDeleted?.(String(payload.conversationId), String(payload.messageId));
+    }
+  };
+  s.on("chatDeleted", handleConversation);
+  s.on("chatMessageDeleted", handleMessage);
+  return () => {
+    s.off("chatDeleted", handleConversation);
+    s.off("chatMessageDeleted", handleMessage);
+  };
+}

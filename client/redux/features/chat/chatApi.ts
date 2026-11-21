@@ -10,6 +10,14 @@ export const chatApi = apiSlice.injectEndpoints({
         credentials: "include" as const,
       }),
     }),
+    // every admin is a mentor — students can chat with any of them
+    getChatMentors: builder.query<any, void>({
+      query: () => ({
+        url: "chat-mentors",
+        method: "GET",
+        credentials: "include" as const,
+      }),
+    }),
     getConversations: builder.query({
       query: () => ({
         url: "conversations",
@@ -57,11 +65,35 @@ export const chatApi = apiSlice.injectEndpoints({
         { type: "Message", id: arg.conversationId },
       ],
     }),
+    // admin only
+    deleteConversation: builder.mutation({
+      query: (conversationId: string) => ({
+        url: `conversation/${conversationId}`,
+        method: "DELETE",
+        credentials: "include" as const,
+      }),
+      invalidatesTags: ["Conversation"],
+    }),
+    // admin only
+    deleteMessage: builder.mutation({
+      query: (arg: { messageId: string; conversationId: string }) => ({
+        url: `conversation/message/${arg.messageId}`,
+        method: "DELETE",
+        credentials: "include" as const,
+      }),
+      invalidatesTags: (_result, _error, arg) => [
+        "Conversation",
+        { type: "Message", id: arg.conversationId },
+      ],
+    }),
   }),
 });
 
 export const {
   useGetChatMentorQuery,
+  useGetChatMentorsQuery,
+  useDeleteConversationMutation,
+  useDeleteMessageMutation,
   useGetConversationsQuery,
   useGetOrCreateConversationMutation,
   useGetConversationMessagesQuery,

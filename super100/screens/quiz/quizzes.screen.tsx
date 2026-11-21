@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
@@ -31,6 +32,7 @@ export default function QuizzesScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState("");
 
   const load = useCallback(async (category: string | null) => {
     setError(null);
@@ -69,10 +71,18 @@ export default function QuizzesScreen() {
   const units = activeCategory
     ? [...new Set(quizzes.map((q) => q.unit).filter(Boolean) as string[])]
     : [];
-  const visibleQuizzes =
+  const unitQuizzes =
     activeUnit && units.includes(activeUnit)
       ? quizzes.filter((q) => q.unit === activeUnit)
       : quizzes;
+  const query = search.trim().toLowerCase();
+  const visibleQuizzes = query
+    ? unitQuizzes.filter((q) =>
+        [q.title, q.unit, q.category, q.description]
+          .filter(Boolean)
+          .some((field) => String(field).toLowerCase().includes(query)),
+      )
+    : unitQuizzes;
 
   return (
     <View style={styles.screen}>
@@ -81,6 +91,28 @@ export default function QuizzesScreen() {
         <Text style={styles.subtitle}>
           Practice. Attempt. Improve your score.
         </Text>
+      </View>
+
+      {/* search */}
+      <View style={styles.searchBar}>
+        <View style={styles.searchBox}>
+          <Ionicons name="search" size={17} color={Colors.textMuted} />
+          <TextInput
+            style={styles.searchInput}
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search quizzes, units, subjects..."
+            placeholderTextColor="#9AABC2"
+            returnKeyType="search"
+            autoCorrect={false}
+            autoCapitalize="none"
+          />
+          {search ? (
+            <Pressable onPress={() => setSearch("")} hitSlop={8}>
+              <Ionicons name="close-circle" size={17} color={Colors.textMuted} />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       {/* categories */}
@@ -181,6 +213,12 @@ export default function QuizzesScreen() {
                 : "Check back soon — new quizzes are on the way."
             }
           />
+        ) : visibleQuizzes.length === 0 ? (
+          <EmptyState
+            emoji="🔍"
+            title="No matching quizzes"
+            message={query ? `Nothing matches “${search.trim()}”. Try another word.` : "Try another unit."}
+          />
         ) : (
           visibleQuizzes.map((quiz) => (
             <Pressable
@@ -261,6 +299,29 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.textMuted,
     marginTop: 2,
+  },
+  searchBar: {
+    backgroundColor: Colors.background,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    height: 42,
+    paddingHorizontal: 12,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.softBackground,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: "Nunito_400Regular",
+    fontSize: 14,
+    color: Colors.textPrimary,
+    paddingVertical: 0,
   },
   chipBar: {
     backgroundColor: Colors.background,

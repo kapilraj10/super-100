@@ -59,7 +59,7 @@ const ProfileInfo: FC<Props> = ({ avatar, user }) => {
 
   return (
     <div className="max-w-xl mx-auto">
-      <h1 className="text-2xl font-bold font-Poppins text-navy dark:text-white mb-8">
+      <h1 className="text-xl sm:text-2xl font-bold font-Poppins text-navy dark:text-white mb-5 sm:mb-8">
         My Account
       </h1>
 
@@ -89,7 +89,7 @@ const ProfileInfo: FC<Props> = ({ avatar, user }) => {
         </div>
       </div>
 
-      <div className="rounded-3xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-6 sm:p-8">
+      <div className="rounded-3xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-4 sm:p-8">
         <form onSubmit={handleSubmit}>
           <div className="space-y-6">
             <div>

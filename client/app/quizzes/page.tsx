@@ -9,7 +9,7 @@ import QuizCard from "../components/Quiz/QuizCard";
 import { QuizCardSkeleton } from "../components/ui/Skeleton";
 import EmptyState from "../components/ui/EmptyState";
 import ErrorState from "../components/ui/ErrorState";
-import { FiTarget } from "react-icons/fi";
+import { FiSearch, FiTarget, FiX } from "react-icons/fi";
 
 type Props = {};
 
@@ -18,6 +18,7 @@ const QuizzesPage: FC<Props> = () => {
   const [route, setRoute] = useState("Login");
   const [category, setCategory] = useState("All");
   const [unit, setUnit] = useState("All");
+  const [search, setSearch] = useState("");
   const { data } = useGetQuizCategoriesQuery(undefined, {
     refetchOnMountOrArgChange: true,
     refetchOnReconnect: true,
@@ -41,9 +42,17 @@ const QuizzesPage: FC<Props> = () => {
     category === "All"
       ? []
       : Array.from(new Set(quizzes.map((q) => q.unit).filter(Boolean)));
-  const visibleQuizzes = units.includes(unit)
+  const unitQuizzes = units.includes(unit)
     ? quizzes.filter((q) => q.unit === unit)
     : quizzes;
+  const query = search.trim().toLowerCase();
+  const visibleQuizzes = query
+    ? unitQuizzes.filter((q) =>
+        [q.title, q.unit, q.category, q.description]
+          .filter(Boolean)
+          .some((field) => String(field).toLowerCase().includes(query))
+      )
+    : unitQuizzes;
 
   return (
     <div className="min-h-screen bg-white dark:bg-surface-900">
@@ -66,6 +75,27 @@ const QuizzesPage: FC<Props> = () => {
             <p className="mt-3 text-surface-500 dark:text-surface-400 font-Poppins max-w-xl mx-auto">
               Test your knowledge with subject-wise quizzes and timed, exam-style mock tests.
             </p>
+          </div>
+
+          {/* Search */}
+          <div className="relative max-w-md mx-auto mb-5">
+            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-surface-400" size={16} />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search quizzes, units, subjects…"
+              className="w-full h-11 pl-10 pr-10 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-navy dark:text-white font-Poppins text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
+            />
+            {search && (
+              <button
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-surface-400 hover:text-surface-600"
+              >
+                <FiX size={15} />
+              </button>
+            )}
           </div>
 
           {/* Categories */}
@@ -124,6 +154,12 @@ const QuizzesPage: FC<Props> = () => {
               icon={<FiTarget size={28} />}
               title="No quizzes found"
               description="There are no quizzes in this category yet. Try another category."
+            />
+          ) : visibleQuizzes.length === 0 ? (
+            <EmptyState
+              icon={<FiSearch size={28} />}
+              title="No matching quizzes"
+              description={query ? `Nothing matches "${search.trim()}". Try another word.` : "Try another unit."}
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pb-8">

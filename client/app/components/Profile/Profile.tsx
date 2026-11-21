@@ -74,14 +74,14 @@ const Profile: FC<Props> = ({ user }) => {
   }, [data]);
 
   return (
-    <div className="container-main flex flex-col lg:flex-row gap-8 py-10">
+    <div className="container-main flex flex-col lg:flex-row gap-5 lg:gap-8 py-5 sm:py-8 lg:py-10">
       <div
         className={`lg:w-[260px] flex-shrink-0 ${
           scroll ? "lg:top-24" : "lg:top-28"
         } lg:sticky lg:self-start`}
       >
         <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 shadow-soft-sm dark:shadow-none overflow-hidden">
-          <div className="px-5 pt-6 pb-4 border-b border-surface-100 dark:border-surface-800 block lg:hidden">
+          <div className="px-4 pt-4 pb-3 border-b border-surface-100 dark:border-surface-800 block lg:hidden">
             <p className="font-Poppins font-semibold text-navy dark:text-white text-sm truncate">
               {user?.name}
             </p>
@@ -107,10 +107,10 @@ const Profile: FC<Props> = ({ user }) => {
 
         {active === 3 && (
           <div>
-            <h1 className="text-2xl font-bold font-Poppins text-navy dark:text-white mb-6">
+            <h1 className="text-xl sm:text-2xl font-bold font-Poppins text-navy dark:text-white mb-4 sm:mb-6">
               Enrolled courses
             </h1>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
               {courses.map((item: any, index: number) => (
                 <CourseCard item={item} key={index} isProfile={true} />
               ))}
