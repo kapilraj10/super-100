@@ -58,7 +58,7 @@ const DashboardSection: FC = () => {
   return (
     <div className="w-full">
       {/* Stats grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 mb-6 sm:mb-8">
         {[
           { label: "Accuracy", value: `${stats.accuracy ?? 0}%`, icon: <FiTarget size={18} />, color: "blue" as const, sub: stats.averagePercentage ? `${stats.averagePercentage}% avg score` : "Take tests to begin" },
           { label: "Questions Solved", value: stats.totalCorrect ?? 0, icon: <FiBookOpen size={18} />, color: "green" as const, sub: `${stats.totalWrong ?? 0} wrong` },
@@ -93,7 +93,7 @@ const DashboardSection: FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         {/* Recent attempts */}
         <div className="lg:col-span-2">
-          <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-6 shadow-soft dark:shadow-none mb-6">
+          <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-4 sm:p-6 shadow-soft dark:shadow-none mb-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-navy dark:text-white font-Poppins flex items-center gap-2">
                 <FiPlay size={16} className="text-brand-600" />
@@ -124,7 +124,7 @@ const DashboardSection: FC = () => {
                   <Link
                     key={attempt._id}
                     href={`/results/${attempt._id}`}
-                    className="flex items-center justify-between p-4 rounded-xl border border-surface-100 dark:border-surface-800 hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors group"
+                    className="flex items-center justify-between gap-3 p-3 sm:p-4 rounded-xl border border-surface-100 dark:border-surface-800 hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors group"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
@@ -168,7 +168,7 @@ const DashboardSection: FC = () => {
         {/* Right column */}
         <div className="space-y-6">
           {/* Recommended */}
-          <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-6 shadow-soft dark:shadow-none">
+          <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-4 sm:p-6 shadow-soft dark:shadow-none">
             <h2 className="text-lg font-bold text-navy dark:text-white font-Poppins flex items-center gap-2 mb-4">
               <FiAward size={16} className="text-accent-600" />
               Recommended for you
@@ -198,7 +198,7 @@ const DashboardSection: FC = () => {
           </div>
 
           {/* Study stats */}
-          <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-6 shadow-soft dark:shadow-none">
+          <div className="rounded-2xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-4 sm:p-6 shadow-soft dark:shadow-none">
             <h2 className="text-lg font-bold text-navy dark:text-white font-Poppins flex items-center gap-2 mb-4">
               <FiTrendingUp size={16} className="text-emerald-600" />
               Weekly activity

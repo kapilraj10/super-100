@@ -6,6 +6,7 @@ import React, {
 } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Image,
   Keyboard,
@@ -26,10 +27,16 @@ import { Colors } from "@constants/Colors";
 import { useAuth } from "@hooks/useAuth";
 import {
   ChatMessage,
+  deleteChatMessage,
+  deleteConversation,
   fetchConversationThread,
   sendChatMessage,
 } from "@utils/api";
-import { setActiveConversation, subscribeToChat } from "@utils/socket";
+import {
+  setActiveConversation,
+  subscribeToChat,
+  subscribeToChatDeletes,
+} from "@utils/socket";
 
 const PLACEHOLDER_AVATAR =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -41,6 +48,7 @@ export default function ChatWindowScreen() {
   const conversationId = Array.isArray(params.id) ? params.id[0] : params.id;
   const { user } = useAuth();
   const currentUserId = user?._id;
+  const isAdmin = user?.role === "admin";
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,11 +119,23 @@ export default function ChatWindowScreen() {
         // came back online — fetch whatever arrived while disconnected
         () => void load(),
       );
+      const unsubscribeDeletes = subscribeToChatDeletes({
+        onConversationDeleted: (id) => {
+          if (id !== conversationId) return;
+          Alert.alert("Chat deleted", "This conversation was deleted by an admin.");
+          router.back();
+        },
+        onMessageDeleted: (id, messageId) => {
+          if (id !== conversationId) return;
+          setMessages((prev) => prev.filter((m) => m._id !== messageId));
+        },
+      });
       return () => {
         unsubscribe();
+        unsubscribeDeletes();
         setActiveConversation(null);
       };
-    }, [load, conversationId, currentUserId, appendMessage])
+    }, [load, conversationId, currentUserId, appendMessage, router])
   );
 
   const onRefresh = useCallback(() => {
@@ -181,6 +201,45 @@ export default function ChatWindowScreen() {
     }
   };
 
+  // admin only
+  const confirmDeleteMessage = (message: ChatMessage) => {
+    Alert.alert("Delete message", "Delete this message for everyone?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteChatMessage(message._id);
+            setMessages((prev) => prev.filter((m) => m._id !== message._id));
+          } catch (err) {
+            Alert.alert("Error", err instanceof Error ? err.message : "Could not delete the message.");
+          }
+        },
+      },
+    ]);
+  };
+
+  // admin only
+  const confirmDeleteChat = () => {
+    if (!conversationId) return;
+    Alert.alert("Delete chat", `Delete the whole chat with ${peerName}? This can't be undone.`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteConversation(conversationId);
+            router.back();
+          } catch (err) {
+            Alert.alert("Error", err instanceof Error ? err.message : "Could not delete the chat.");
+          }
+        },
+      },
+    ]);
+  };
+
 const mine = (message: ChatMessage) =>
   String(
     typeof message.sender === "string" ? message.sender : message.sender?._id
@@ -201,7 +260,9 @@ const mine = (message: ChatMessage) =>
             style={styles.msgAvatar}
           />
         ) : null}
-        <View
+        <Pressable
+          onLongPress={isAdmin ? () => confirmDeleteMessage(item) : undefined}
+          delayLongPress={350}
           style={[
             styles.bubble,
             isMine ? styles.bubbleMine : styles.bubbleOther,
@@ -226,7 +287,7 @@ const mine = (message: ChatMessage) =>
               minute: "2-digit",
             })}
           </Text>
-        </View>
+        </Pressable>
       </View>
     );
   };
@@ -241,8 +302,15 @@ const mine = (message: ChatMessage) =>
     >
       <ScreenHeader
         title={peerName}
-        subtitle="Conversation"
+        subtitle={isAdmin ? "Long-press a message to delete" : "Conversation"}
         onBack={() => router.back()}
+        right={
+          isAdmin ? (
+            <Pressable hitSlop={8} onPress={confirmDeleteChat} accessibilityLabel="Delete chat">
+              <Ionicons name="trash-outline" size={21} color={Colors.danger} />
+            </Pressable>
+          ) : undefined
+        }
       />
 
       {loading ? (

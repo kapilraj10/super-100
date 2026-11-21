@@ -79,7 +79,7 @@ const MockTests = () => {
             ["Average", `${average}%`],
             ["Best", `${best}%`],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-2xl border border-surface-100 dark:border-surface-800 p-4">
+            <div key={label} className="rounded-2xl border border-surface-100 dark:border-surface-800 p-3 sm:p-4 min-w-0">
               <p className="text-[12px] font-Poppins text-surface-400">{label}</p>
               <p className="text-xl font-bold font-Poppins text-navy dark:text-white">{value}</p>
             </div>

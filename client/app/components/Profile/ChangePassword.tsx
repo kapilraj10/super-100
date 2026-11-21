@@ -40,12 +40,12 @@ const ChangePassword: FC<Props> = (props) => {
 
   return (
     <div className="max-w-xl mx-auto">
-      <h1 className="text-2xl font-bold font-Poppins text-navy dark:text-white mb-8">
+      <h1 className="text-xl sm:text-2xl font-bold font-Poppins text-navy dark:text-white mb-5 sm:mb-8">
         Change password
       </h1>
       <form
         onSubmit={passwordChangeHandler}
-        className="rounded-3xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-6 sm:p-8 space-y-6"
+        className="rounded-3xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-4 sm:p-8 space-y-6"
       >
         <div>
           <label className="block font-Poppins text-sm font-medium text-surface-700 dark:text-surface-300 mb-2" htmlFor="old-password">

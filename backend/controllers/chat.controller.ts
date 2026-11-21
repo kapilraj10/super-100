@@ -38,6 +38,22 @@ export const getChatMentor = CatchAsyncError(
   }
 );
 
+// every admin is a mentor: students can pick any of them to chat with
+export const getChatMentors = CatchAsyncError(
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const mentors = await userModel
+        .find({ role: "admin" })
+        .sort({ createdAt: 1 })
+        .select(PUBLIC_USER_FIELDS)
+        .lean();
+      res.status(200).json({ success: true, mentors });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
 function isValidObjectId(id: any): boolean {
   return id && String(id).match(/^[0-9a-fA-F]{24}$/) !== null;
 }
@@ -267,6 +283,77 @@ export const sendMessage = CatchAsyncError(
       }
 
       res.status(200).json({ success: true, message: populatedMessage });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// admin only: delete a whole conversation and all of its messages
+export const deleteConversation = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { conversationId } = req.params;
+      if (!isValidObjectId(conversationId)) {
+        return next(new ErrorHandler("Invalid conversation id", 400));
+      }
+      const conversation = await ConversationModel.findById(conversationId);
+      if (!conversation) {
+        return next(new ErrorHandler("Conversation not found", 404));
+      }
+
+      await MessageModel.deleteMany({ conversationId });
+      await conversation.deleteOne();
+
+      const participantIds = (conversation.participants ?? []).map((p: any) => String(p));
+      emitToRooms([...participantIds.map(userRoom), ADMINS_ROOM], "chatDeleted", {
+        conversationId: String(conversationId),
+      });
+
+      res.status(200).json({ success: true, message: "Conversation deleted" });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// admin only: delete a single message
+export const deleteMessage = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { messageId } = req.params;
+      if (!isValidObjectId(messageId)) {
+        return next(new ErrorHandler("Invalid message id", 400));
+      }
+      const message = await MessageModel.findById(messageId);
+      if (!message) {
+        return next(new ErrorHandler("Message not found", 404));
+      }
+      const conversationId = String(message.conversationId);
+      await message.deleteOne();
+
+      // keep the conversation preview in sync with the newest remaining message
+      const conversation = await ConversationModel.findById(conversationId);
+      if (conversation) {
+        const latest = await MessageModel.findOne({ conversationId }).sort({ createdAt: -1 });
+        conversation.lastMessage = latest
+          ? {
+              text: latest.text || "Photo",
+              image: latest.image?.url,
+              senderId: latest.sender,
+              createdAt: (latest as any).createdAt,
+            }
+          : null;
+        await conversation.save();
+      }
+
+      const participantIds = (conversation?.participants ?? []).map((p: any) => String(p));
+      emitToRooms([...participantIds.map(userRoom), ADMINS_ROOM], "chatMessageDeleted", {
+        conversationId,
+        messageId: String(messageId),
+      });
+
+      res.status(200).json({ success: true, message: "Message deleted" });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
     }
