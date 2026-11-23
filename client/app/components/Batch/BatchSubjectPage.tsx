@@ -158,8 +158,10 @@ const BatchSubjectPage = ({ batchId, subjectId }: { batchId: string; subjectId: 
                         {lc.title}
                         <span className="text-surface-400"> · {new Date(lc.scheduledAt).toLocaleString()} · {lc.status}</span>
                       </span>
-                      {!lc.locked && lc.hasMeeting && lc.status !== "completed" && (
-                        <Link href="/live-classes" className="text-sm font-semibold font-Poppins text-brand-600">Join</Link>
+                      {!lc.locked && lc.hasMeeting && lc.status !== "completed" && lc.status !== "cancelled" && (
+                        <Link href={`/meeting/${lc._id}`} className="text-sm font-semibold font-Poppins text-brand-600">
+                          {lc.status === "live" ? "Join Live" : "Join"}
+                        </Link>
                       )}
                     </li>
                   ))}

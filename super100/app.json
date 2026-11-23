@@ -2,7 +2,7 @@
   "expo": {
     "name": "super100",
     "slug": "super100",
-    "version": "1.2.4",
+    "version": "1.2.5",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "super100",
@@ -22,7 +22,7 @@
     "android": {
       "package": "com.kapil.super100",
       "allowBackup": false,
-      "versionCode": 14,
+      "versionCode": 16,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/icon-adaptive.png"
@@ -91,7 +91,8 @@
         }
       ],
       "expo-font",
-      "expo-status-bar"
+      "expo-status-bar",
+      "./plugins/withOptionalScreenFeatures"
     ],
     "experiments": {
       "typedRoutes": true,
