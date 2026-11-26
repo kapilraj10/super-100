@@ -4,7 +4,7 @@ import Loader from "@/app/components/Loader/Loader";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
 import { useGetCourseDetailsQuery } from "@/redux/features/courses/coursesApi";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
 import React, { useEffect } from "react";
 import { FiBookOpen, FiLock } from "react-icons/fi";
 import { hasActiveCourse } from "@/app/utils/access";
@@ -14,6 +14,7 @@ type Props = {
 };
 
 const Page = ({ params }: Props) => {
+  const router = useRouter();
   const id = params.id;
   const { isLoading, error, data } = useLoadUserQuery(undefined, {});
   const { data: courseData } = useGetCourseDetailsQuery(id);
@@ -33,7 +34,7 @@ const Page = ({ params }: Props) => {
 
   useEffect(() => {
     if (error) {
-      redirect("/");
+      router.replace("/");
     }
   }, [error]);
 

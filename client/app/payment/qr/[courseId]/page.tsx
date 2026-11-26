@@ -1,5 +1,6 @@
 "use client";
 import React, { FC, useEffect, useState } from "react";
+import useAuthState from "@/app/hooks/useAuthState";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import Heading from "@/app/utils/Heading";
@@ -13,7 +14,6 @@ import {
   useSubmitPaymentMutation,
   PaymentMethod,
 } from "@/redux/features/payments/paymentsApi";
-import { useSelector } from "react-redux";
 import { FiClock, FiUpload, FiLock, FiGrid, FiCheckCircle } from "react-icons/fi";
 
 type Props = {};
@@ -27,7 +27,7 @@ const QrPaymentPage: FC<Props> = () => {
   // ?subject=Biology&subject=Physics → buying those subjects, not the whole course
   const subjectList: string[] = isPlan ? [] : searchParams?.getAll("subject") ?? [];
   const subject = subjectList.length ? subjectList.join(", ") : null;
-  const { user } = useSelector((state: any) => state.auth);
+  const { user, ready: authReady } = useAuthState();
 
   const { data: methodsData, isLoading: methodsLoading } =
     useGetActivePaymentMethodsQuery(undefined, {});
@@ -151,7 +151,9 @@ const QrPaymentPage: FC<Props> = () => {
       />
       <Header open={open} setOpen={setOpen} activeItem={9} setRoute={setRoute} route={route} />
 
-      {!user ? (
+      {!authReady ? (
+        <Loader />
+      ) : !user ? (
         <main className="container-main py-16 min-h-[50vh] flex items-center justify-center">
           <div className="max-w-md w-full text-center">
             <p className="text-navy dark:text-white font-Poppins pb-5">

@@ -1,5 +1,6 @@
 "use client";
 import React, { FC, useState } from "react";
+import useAuthState from "@/app/hooks/useAuthState";
 import Link from "next/link";
 import Heading from "../utils/Heading";
 import Header from "../components/Header";
@@ -9,7 +10,6 @@ import {
   useGetLeaderboardCategoriesQuery,
   useGetLeaderboardQuery,
 } from "@/redux/features/leaderboard/leaderboardApi";
-import { useSelector } from "react-redux";
 import { TableSkeleton } from "../components/ui/Skeleton";
 import EmptyState from "../components/ui/EmptyState";
 import { FiAward, FiChevronLeft, FiChevronRight } from "react-icons/fi";
@@ -23,7 +23,7 @@ const LeaderboardPage: FC<Props> = () => {
   const [route, setRoute] = useState("Login");
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(1);
-  const { user } = useSelector((state: any) => state.auth);
+  const { user } = useAuthState();
   const { data: catData } = useGetLeaderboardCategoriesQuery(undefined, {});
   const { data, isLoading, isFetching } = useGetLeaderboardQuery({
     page,

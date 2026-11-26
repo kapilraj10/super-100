@@ -1,5 +1,5 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
-import { userLoggedIn } from "../auth/authSlice";
+import { authCheckFinished, userLoggedIn } from "../auth/authSlice";
 
 export const apiSlice = createApi({
   reducerPath: "api",
@@ -32,7 +32,8 @@ export const apiSlice = createApi({
             }),
           );
         } catch (error: any) {
-          // handled by RTK Query error state in components
+          // not signed in (or offline) — gates can stop waiting now
+          dispatch(authCheckFinished());
         }
       },
     }),

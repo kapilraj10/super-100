@@ -1,8 +1,8 @@
 "use client";
 import React, { useEffect, useRef } from "react";
+import useAuthState from "@/app/hooks/useAuthState";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useSelector } from "react-redux";
 import Heading from "@/app/utils/Heading";
 import ZoomMeetingClient from "@/app/components/LiveClass/ZoomMeetingClient";
 import {
@@ -13,7 +13,7 @@ import {
 // signed-in meeting page — students join, admins start as host
 const MeetingPage = ({ params }: { params: { id: string } }) => {
   const router = useRouter();
-  const { user } = useSelector((state: any) => state.auth);
+  const { user } = useAuthState();
   const [joinMeeting, { data, error, isLoading, isUninitialized }] =
     useJoinMeetingMutation();
 
