@@ -20,7 +20,7 @@ const QuizTakePage: FC = () => {
   const params: any = useParams();
   const quizId = params?.id as string;
 
-  const { data, isLoading } = useGetQuizQuery(quizId, {
+  const { data, isLoading, isError } = useGetQuizQuery(quizId, {
     skip: !quizId,
   });
   const [startAttempt] = useStartAttemptMutation();
@@ -116,6 +116,29 @@ const QuizTakePage: FC = () => {
     if (answers[i] !== undefined) return "answered";
     return "unanswered";
   };
+
+  // a missing/removed quiz would otherwise spin on the loader forever
+  if (!isLoading && (isError || !quiz)) {
+    return (
+      <div className="min-h-screen bg-white dark:bg-surface-900">
+        <Protected>
+          <Heading title="Quiz not found" description="Quiz unavailable." keywords="Quiz" />
+          <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 px-6 text-center">
+            <h1 className="text-xl font-bold font-Josefin text-navy dark:text-white">Quiz not available</h1>
+            <p className="max-w-md text-sm font-Poppins text-surface-500 dark:text-surface-400">
+              This quiz may have been removed, or the link is incorrect.
+            </p>
+            <button
+              onClick={() => router.push("/quizzes")}
+              className="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold font-Poppins"
+            >
+              Back to quizzes
+            </button>
+          </div>
+        </Protected>
+      </div>
+    );
+  }
 
   if (isLoading || !quiz) {
     return (

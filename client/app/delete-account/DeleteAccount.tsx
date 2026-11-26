@@ -1,6 +1,6 @@
 "use client";
 import React, { useState } from "react";
-import { useSelector } from "react-redux";
+import useAuthState from "@/app/hooks/useAuthState";
 import { useRouter } from "next/navigation";
 import { useDeleteMyAccountMutation } from "@/redux/features/auth/authApi";
 import CustomModal from "../utils/CustomModal";
@@ -10,7 +10,7 @@ type Props = {};
 
 const DeleteAccount = (props: Props) => {
   const router = useRouter();
-  const { user } = useSelector((state: any) => state.auth);
+  const { user } = useAuthState();
   const [deleteMyAccount, { isLoading, isSuccess, error }] =
     useDeleteMyAccountMutation();
   const [confirmText, setConfirmText] = useState("");

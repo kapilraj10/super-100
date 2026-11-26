@@ -366,11 +366,16 @@ export const getSingleCourse = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const courseId = req.params.id;
+      if (!mongoose.Types.ObjectId.isValid(courseId)) {
+        return next(new ErrorHandler("Course not found", 404));
+      }
 
       const isCacheExist = await redis.get(courseId);
+      // an older version cached "null" for missing courses — treat as a miss
+      const cached = isCacheExist ? JSON.parse(isCacheExist) : null;
 
-      if (isCacheExist) {
-        const course = JSON.parse(isCacheExist);
+      if (cached) {
+        const course = cached;
         // the redis cache may hold a post-edit full course document — never
         // leak paid materials (slides/notes/video urls) to public viewers
         delete course.slides;
@@ -383,6 +388,9 @@ export const getSingleCourse = CatchAsyncError(
         const course = await CourseModel.findById(req.params.id).select(
           "-courseData.videoUrl -courseData.suggestion -courseData.questions -courseData.links -slides -notes"
         );
+        if (!course) {
+          return next(new ErrorHandler("Course not found", 404));
+        }
 
         await redis.set(courseId, JSON.stringify(course), "EX", 604800); // 7days
 

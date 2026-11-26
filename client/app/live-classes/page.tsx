@@ -1,5 +1,6 @@
 "use client";
 import React, { FC, useEffect, useState } from "react";
+import useAuthState from "@/app/hooks/useAuthState";
 import Link from "next/link";
 import Heading from "../utils/Heading";
 import Header from "../components/Header";
@@ -9,7 +10,6 @@ import {
   canJoinNow,
   useGetMeetingsQuery,
 } from "@/redux/features/liveclass/meetingApi";
-import { useSelector } from "react-redux";
 import Badge from "../components/ui/Badge";
 import EmptyState from "../components/ui/EmptyState";
 import { FiVideo, FiCalendar } from "react-icons/fi";
@@ -19,7 +19,7 @@ type Props = {};
 const LiveClassesPage: FC<Props> = () => {
   const [open, setOpen] = useState(false);
   const [route, setRoute] = useState("Login");
-  const { user } = useSelector((state: any) => state.auth);
+  const { user, ready: authReady } = useAuthState();
   const { data, isLoading, error } = useGetMeetingsQuery(undefined, {
     skip: !user,
     refetchOnMountOrArgChange: true,
@@ -63,7 +63,9 @@ const LiveClassesPage: FC<Props> = () => {
           </h1>
         </div>
 
-        {!user ? (
+        {!authReady ? (
+          <Loader />
+        ) : !user ? (
           <EmptyState
             icon={<FiVideo size={28} />}
             title="Sign in to see live classes"

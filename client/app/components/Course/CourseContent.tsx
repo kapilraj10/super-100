@@ -21,7 +21,7 @@ type SubjectSummary = {
 };
 
 const CourseContent = ({ id, user }: Props) => {
-  const { data: contentData, isLoading, refetch } = useGetCourseContentQuery(
+  const { data: contentData, isLoading, isError, refetch } = useGetCourseContentQuery(
     id,
     { refetchOnMountOrArgChange: true },
   );
@@ -83,6 +83,43 @@ const CourseContent = ({ id, user }: Props) => {
   };
 
   if (isLoading) return <Loader />;
+
+  // failed to load, or a course with no lessons yet — the player below
+  // indexes into `data`, so it must never render without lessons
+  if (isError || !data?.length) {
+    return (
+      <>
+        <Header activeItem={1} open={open} setOpen={setOpen} route={route} setRoute={setRoute} />
+        <div className="bg-white dark:bg-surface-900 min-h-[70vh] flex flex-col items-center justify-center gap-4 px-6 text-center">
+          <Heading title="Course content" description="Course lessons" keywords="course" />
+          <h1 className="text-xl font-bold font-Josefin text-navy dark:text-white">
+            {isError ? "Couldn't load this course" : "No lessons yet"}
+          </h1>
+          <p className="max-w-md text-sm font-Poppins text-surface-500 dark:text-surface-400">
+            {isError
+              ? "Please check your connection and try again."
+              : "Lessons for this course will appear here once they are added."}
+          </p>
+          <div className="flex gap-3">
+            {isError && (
+              <button
+                onClick={() => refetch()}
+                className="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold font-Poppins"
+              >
+                Try again
+              </button>
+            )}
+            <Link
+              href={`/course/${id}`}
+              className="bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 text-navy dark:text-white px-5 py-2.5 rounded-xl text-sm font-semibold font-Poppins"
+            >
+              Back to course
+            </Link>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>

@@ -1,7 +1,9 @@
-import { redirect } from "next/navigation";
-import React from "react";
-import { useSelector } from "react-redux";
+"use client";
+import React, { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Loader from "../components/Loader/Loader";
 import { isSubjectAdmin, isSuperAdmin } from "../utils/roles";
+import useAuthState from "./useAuthState";
 
 interface ProtectedProps {
   children: React.ReactNode;
@@ -11,13 +13,17 @@ interface ProtectedProps {
 
 // UI gate only — every admin API enforces role + subject permissions itself
 export default function AdminProtected({ children, allowSubjectAdmin = false }: ProtectedProps) {
-  const { user } = useSelector((state: any) => state.auth);
+  const router = useRouter();
+  const { ready, user } = useAuthState();
 
-  if (user) {
-    if (isSuperAdmin(user)) return children;
-    if (isSubjectAdmin(user)) {
-      return allowSubjectAdmin ? children : redirect("/admin/subjects");
-    }
-    return redirect("/");
-  }
+  const allowed =
+    !!user && (isSuperAdmin(user) || (allowSubjectAdmin && isSubjectAdmin(user)));
+  const target = !user ? "/" : isSubjectAdmin(user) ? "/admin/subjects" : "/";
+
+  useEffect(() => {
+    if (ready && !allowed) router.replace(target);
+  }, [ready, allowed, target, router]);
+
+  if (!ready || !allowed) return <Loader />;
+  return <>{children}</>;
 }

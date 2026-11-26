@@ -14,13 +14,14 @@ import BatchSubjects, {
 } from "./BatchSubjects";
 import { useEditCourseMutation, useGetAllCoursesQuery } from "../../../../redux/features/courses/coursesApi";
 import { toast } from "react-hot-toast";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 type Props = {
     id: string;
 };
 
 const EditCourse:FC<Props> = ({id}) => {
+  const router = useRouter();
     const [editCourse,{isSuccess,error}] = useEditCourseMutation();
     const { data, refetch } = useGetAllCoursesQuery(
         {},
@@ -43,7 +44,7 @@ const EditCourse:FC<Props> = ({id}) => {
   useEffect(() => {
     if (isSuccess) {
       toast.success("Course updated.");
-      redirect("/admin/courses");
+      router.replace("/admin/courses");
     }
     if (error) {
       if ("data" in error) {

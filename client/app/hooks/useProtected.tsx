@@ -1,13 +1,23 @@
-import { redirect } from "next/navigation";
-import UserAuth from "./userAuth";
-import React from "react";
+"use client";
+import React, { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Loader from "../components/Loader/Loader";
+import useAuthState from "./useAuthState";
 
-interface ProtectedProps{
-    children: React.ReactNode;
+interface ProtectedProps {
+  children: React.ReactNode;
 }
 
-export default function Protected({children}: ProtectedProps){
-    const isAuthenticated = UserAuth();
+// signed-in pages: wait for the /me check, then show the page or send home.
+// (redirect() during a client render/effect crashes the app — use the router)
+export default function Protected({ children }: ProtectedProps) {
+  const router = useRouter();
+  const { ready, user } = useAuthState();
 
-    return isAuthenticated ? children : redirect("/");
+  useEffect(() => {
+    if (ready && !user) router.replace("/");
+  }, [ready, user, router]);
+
+  if (!ready || !user) return <Loader />;
+  return <>{children}</>;
 }

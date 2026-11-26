@@ -7,6 +7,9 @@ import Header from "../Header";
 import Footer from "../Footer";
 import CourseDetails from "./CourseDetails";
 import { Skeleton } from "../ui/Skeleton";
+import EmptyState from "../ui/EmptyState";
+import Link from "next/link";
+import { FiBookOpen } from "react-icons/fi";
 
 type Props = {
   id: string;
@@ -16,6 +19,7 @@ const CourseDetailsPage = ({ id }: Props) => {
   const [route, setRoute] = useState("Login");
   const [open, setOpen] = useState(false);
   const { data, isLoading } = useGetCourseDetailsQuery(id);
+  const course = data?.course;
 
   return (
     <div className="min-h-screen bg-white dark:bg-surface-900">
@@ -35,6 +39,24 @@ const CourseDetailsPage = ({ id }: Props) => {
           </main>
           <Footer />
         </div>
+      ) : !course ? (
+        <div>
+          <Heading title="Course not found" description="This course is not available." keywords="Super 100" />
+          <Header route={route} setRoute={setRoute} open={open} setOpen={setOpen} activeItem={1} />
+          <main className="container-main py-10 min-h-[60vh]">
+            <EmptyState
+              icon={<FiBookOpen size={28} />}
+              title="Course not found"
+              description="This course may have been removed, or the link is incorrect."
+              action={
+                <Link href="/courses" className="inline-flex px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-[14px] font-semibold font-Poppins">
+                  Browse courses
+                </Link>
+              }
+            />
+          </main>
+          <Footer />
+        </div>
       ) : (
         <>
           <Heading
@@ -44,7 +66,7 @@ const CourseDetailsPage = ({ id }: Props) => {
           />
           <Header route={route} setRoute={setRoute} open={open} setOpen={setOpen} activeItem={1} />
           <CourseDetails
-            data={data.course}
+            data={course}
             setRoute={setRoute}
             setOpen={setOpen}
           />

@@ -13,7 +13,13 @@ const POLL_MS = 2 * 60 * 1000;
 // on every page of the site except the admin panel
 const HomePopup = () => {
   const pathname = usePathname();
-  const isAdmin = pathname?.startsWith("/admin") ?? false;
+  // never cover the admin panel, a live class, or a quiz in progress
+  const isAdmin =
+    !!pathname &&
+    (pathname.startsWith("/admin") ||
+      pathname.startsWith("/meeting") ||
+      pathname.startsWith("/mobile-meeting") ||
+      /^\/quizzes\/[^/]+\/take/.test(pathname));
   const { data } = useGetActivePopupQuery(undefined, { skip: isAdmin, pollingInterval: POLL_MS });
   const popup = isAdmin ? undefined : data?.popup;
   const [open, setOpen] = useState(false);
