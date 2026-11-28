@@ -4,7 +4,7 @@ import { RiLockPasswordLine } from "react-icons/ri";
 import { SiCoursera } from "react-icons/si";
 import { AiOutlineBarChart, AiOutlineLogout } from "react-icons/ai";
 import { MdOutlineAdminPanelSettings } from "react-icons/md";
-import { FiCalendar, FiClipboard, FiClock, FiGrid, FiMessageSquare } from "react-icons/fi";
+import { FiCalendar, FiClipboard, FiClock, FiGrid, FiMessageSquare, FiVideo } from "react-icons/fi";
 import Link from "next/link";
 import { adminHome, canUseAdminPanel } from "../../utils/roles";
 
@@ -64,6 +64,16 @@ const SideBarProfile: FC<Props> = ({
           <span>{link.label}</span>
         </button>
       ))}
+
+      <Link
+        href="/live-classes"
+        className="shrink-0 whitespace-nowrap flex items-center gap-2 lg:gap-3 px-3.5 lg:px-4 py-3 lg:py-3.5 font-Poppins text-[13px] lg:text-sm transition-all border-b-2 lg:border-b-0 lg:border-l-2 border-transparent text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-800"
+      >
+        <span className="shrink-0">
+          <FiVideo size={20} />
+        </span>
+        <span>Live Classes</span>
+      </Link>
 
       {canUseAdminPanel(user) && (
         <Link

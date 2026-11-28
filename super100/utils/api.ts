@@ -29,6 +29,7 @@ export interface AuthTokens {
 interface ApiEnvelope {
   success: boolean;
   message?: string;
+  code?: string;
   user?: AuthUser;
   accessToken?: string;
   refreshToken?: string;
@@ -37,13 +38,16 @@ interface ApiEnvelope {
 
 export class ApiError extends Error {
   status: number;
+  code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
+const RATE_LIMIT_MESSAGE = "Too many requests. Please try again shortly.";
 const AUTH_FAILURE_MESSAGES = ["please login", "access token expired"];
 
 async function parseResponse(response: Response): Promise<ApiEnvelope> {
@@ -55,8 +59,11 @@ async function parseResponse(response: Response): Promise<ApiEnvelope> {
   }
   if (!response.ok || !data?.success) {
     throw new ApiError(
-      data?.message ?? "Something went wrong. Please try again.",
+      response.status === 429
+        ? RATE_LIMIT_MESSAGE
+        : (data?.message ?? "Something went wrong. Please try again."),
       response.status,
+      data?.code,
     );
   }
   return data;
@@ -147,6 +154,8 @@ async function request(
   try {
     return (await rawRequest(path, options)).data;
   } catch (error) {
+    if (error instanceof ApiError && error.status === 429) throw error;
+
     const isAuthFailure =
       error instanceof ApiError &&
       options.auth &&
@@ -290,6 +299,17 @@ export async function fetchCurrentUser(): Promise<AuthUser | null> {
     }
     throw error;
   }
+}
+
+let currentUserPromise: Promise<AuthUser | null> | null = null;
+
+export function fetchCurrentUserOnce(): Promise<AuthUser | null> {
+  if (!currentUserPromise) {
+    currentUserPromise = fetchCurrentUser().finally(() => {
+      currentUserPromise = null;
+    });
+  }
+  return currentUserPromise;
 }
 
 export async function logoutUser(): Promise<void> {
