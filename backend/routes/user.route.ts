@@ -22,19 +22,20 @@ import {
   updateUserRole,
 } from "../controllers/user.controller";
 import { authorizeRoles, isAutheticated, optionalAuth } from "../middleware/auth";
+import { strictLimiter } from "../utils/rateLimit";
 const userRouter = express.Router();
 
-userRouter.post("/registration", registrationUser);
+userRouter.post("/registration", strictLimiter, registrationUser);
 
-userRouter.post("/activate-user", activateUser);
+userRouter.post("/activate-user", strictLimiter, activateUser);
 
-userRouter.post("/resend-activation-otp", resendActivationOtp);
+userRouter.post("/resend-activation-otp", strictLimiter, resendActivationOtp);
 
-userRouter.post("/login",  loginUser);
+userRouter.post("/login", strictLimiter, loginUser);
 
-userRouter.post("/forgot-password", forgotPassword);
+userRouter.post("/forgot-password", strictLimiter, forgotPassword);
 
-userRouter.post("/reset-password", resetPassword);
+userRouter.post("/reset-password", strictLimiter, resetPassword);
 
 userRouter.get("/refreshtoken", refreshTokenUser);
 

@@ -35,12 +35,18 @@ const LiveClassesPage: FC<Props> = () => {
 
   const liveClasses = data?.meetings ?? [];
 
-  const formatWhen = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, {
+  const formatWhen = (iso: string) => {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "Date unavailable";
+    return date.toLocaleString(undefined, {
       weekday: "short",
-      dateStyle: "medium",
-      timeStyle: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
     });
+  };
 
   const isUpcoming = (iso: string) => new Date(iso).getTime() > Date.now();
 

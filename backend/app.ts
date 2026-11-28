@@ -1,6 +1,7 @@
 require("dotenv").config();
 import express, { NextFunction, Request, Response } from "express";
 export const app = express();
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
 import http from "http";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -24,7 +25,7 @@ import chatRouter from "./routes/chat.route";
 import routineRouter from "./routes/routine.route";
 import subjectRouter from "./routes/subject.route";
 import aboutRouter from "./routes/about.route";
-import { rateLimit } from "express-rate-limit";
+import { globalLimiter } from "./utils/rateLimit";
 import connectDB from "./utils/db";
 import { initSocketServer } from "./socketServer";
 import { assertZoomConfig } from "./services/zoom.service";
@@ -76,22 +77,8 @@ app.get("/", (_req, res) => {
   });
 });
 
-// api requests limit
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 300,
-  standardHeaders: "draft-7",
-  legacyHeaders: false,
-  handler: (req: Request, res: Response) => {
-    res.status(429).json({
-      success: false,
-      message: "Too many requests, please try again later.",
-    });
-  },
-});
-
 // apply the limiter BEFORE routes so it actually protects them
-app.use(limiter);
+app.use(globalLimiter);
 
 // routes
 app.use(

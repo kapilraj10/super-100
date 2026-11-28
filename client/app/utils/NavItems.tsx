@@ -6,7 +6,6 @@ export const navItemsData = [
   { name: "Home", url: "/" },
   { name: "Features", url: "/#features" },
   { name: "Courses", url: "/courses" },
-  { name: "Live Classes", url: "/live-classes" },
   { name: "Quizzes", url: "/quizzes" },
   { name: "Leaderboard", url: "/leaderboard" },
   { name: "About", url: "/about" },
@@ -44,8 +43,7 @@ const NavItems: React.FC<Props> = ({ isMobile, isLoggedIn, onNavigate }) => {
   const onHome = pathname === "/";
   const homeSection = useHomeSection(onHome);
   const navItems = navItemsData.filter(
-    (item) =>
-      (item.name !== "Quizzes" && item.name !== "Live Classes") || isLoggedIn,
+    (item) => item.name !== "Quizzes" || isLoggedIn,
   );
 
   const isActive = (url: string) => {

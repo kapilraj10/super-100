@@ -9,7 +9,7 @@ import React, {
 
 import {
   activateAccount,
-  fetchCurrentUser,
+  fetchCurrentUserOnce,
   loginUser,
   logoutUser,
   registerUser,
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       let currentUser: AuthUser | null;
       try {
-        currentUser = await fetchCurrentUser();
+        currentUser = await fetchCurrentUserOnce();
       } catch {
         // offline / server hiccup — keep the stored session rather than
         // silently dropping tokens the server still considers active
