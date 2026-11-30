@@ -109,6 +109,7 @@ const ResetPassword: FC<Props> = ({ onLogin, onRequestNew }) => {
                 <input
                   type={show ? "text" : "password"}
                   name={name}
+                  autoComplete="new-password"
                   value={values[name]}
                   onChange={handleChange}
                   placeholder={name === "password" ? "At least 6 characters" : "Re-enter your password"}

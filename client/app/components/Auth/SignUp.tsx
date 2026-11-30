@@ -71,6 +71,7 @@ const SignUp: FC<Props> = ({ setRoute }) => {
           <input
             type="text"
             name="name"
+            autoComplete="name"
             value={values.name}
             onChange={handleChange}
             placeholder="Your full name"
@@ -90,6 +91,7 @@ const SignUp: FC<Props> = ({ setRoute }) => {
           <input
             type="email"
             name="email"
+            autoComplete="email"
             value={values.email}
             onChange={handleChange}
             placeholder="you@example.com"
@@ -131,6 +133,7 @@ const SignUp: FC<Props> = ({ setRoute }) => {
             <input
               type={show ? "text" : "password"}
               name="password"
+              autoComplete="new-password"
               value={values.password}
               onChange={handleChange}
               placeholder="At least 6 characters"

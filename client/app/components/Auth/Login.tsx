@@ -60,6 +60,7 @@ const Login: FC<Props> = ({ setRoute, setOpen, refetch }) => {
           <input
             type="email"
             name="email"
+            autoComplete="username"
             value={values.email}
             onChange={handleChange}
             placeholder="you@example.com"
@@ -81,6 +82,7 @@ const Login: FC<Props> = ({ setRoute, setOpen, refetch }) => {
             <input
               type={show ? "text" : "password"}
               name="password"
+              autoComplete="current-password"
               value={values.password}
               onChange={handleChange}
               placeholder="Enter your password"

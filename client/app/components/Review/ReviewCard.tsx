@@ -1,5 +1,5 @@
 import Ratings from "@/app/utils/Ratings";
-import Image from "next/image";
+import SafeImage from "@/app/utils/SafeImage";
 import React from "react";
 
 type Props = {
@@ -10,7 +10,7 @@ const ReviewCard = (props: Props) => {
   return (
     <div className="w-full h-max pb-4  dark:bg-surface-500 dark:bg-opacity-[0.20] border border-[#00000028] dark:border-[#ffffff1d] backdrop-blur shadow-[bg-surface-700] rounded-lg p-3 shadow-inner">
       <div className="flex w-full">
-        <Image
+        <SafeImage
           src={props.item.avatar}
           alt=""
           width={50}

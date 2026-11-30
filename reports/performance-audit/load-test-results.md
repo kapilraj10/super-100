@@ -216,3 +216,22 @@ Corresponding HTTP latency for those endpoints (5 requests each): dashboard avg 
 - MongoDB profiling was done on the small synthetic staging dataset (1,200 users / 600 attempts); index plans are verified there, but absolute query cost at production data volume is `[Unknown]`.
 - App was run via `ts-node --transpile-only` with dummy external credentials; compiled Docker image behavior is `[Estimated]` to be equivalent at steady state.
 - Access tokens expire in 5 minutes; long scripts without refresh produce 401s. Real clients that refresh tokens will not see those 401s.
+
+## 9. Compiled single-process catalog benchmark `[Measured]` (2026-12-01)
+
+A fresh local benchmark was run against the compiled backend using isolated MongoDB (`super100_capacity_test`) and Redis instances. It did not contact production services or use production data. The API ran as **one Node.js process** on loopback; global and strict rate-limit thresholds were raised only for this isolated run.
+
+The k6 scenario staged load up to 100 virtual users for 40 seconds and repeatedly requested `GET /api/v1/get-courses` with 20 synthetic courses. This exercised the real route, MongoDB query, Redis global limiter, traffic collector and IP-reputation writes.
+
+| Metric | Result |
+|---|---:|
+| Requests completed | 2,939 |
+| Average throughput | 73.46 requests/s |
+| Average latency | 546 ms |
+| P50 / P90 / P95 latency | 471 / 1,097 / 1,242 ms |
+| Maximum latency | 2,189 ms |
+| Failed requests | 0 / 2,939 |
+| Checks passed | 2,939 / 2,939 |
+| Highest configured virtual-user level | 100 |
+
+This is **not** a measurement of 73 requests per second of arbitrary real-user activity, nor does it establish a production concurrency ceiling. It covers one lightweight, anonymous catalog-read workload on one application process with a small dataset. Authentication, bcrypt, course dashboards, writes, payments, uploads, WebSockets, multi-instance behavior and production hardware were not measured in this run. The report's earlier mixed-workload and login results remain more relevant for those paths. The k6 summary did not provide a valid P99 value for this run, so none is reported.
