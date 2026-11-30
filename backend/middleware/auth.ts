@@ -1,10 +1,10 @@
 import { Request, Response, NextFunction } from "express";
 import { CatchAsyncError } from "./catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
-import jwt from "jsonwebtoken";
-import { redis } from "../utils/redis";
 import { updateAccessToken } from "../controllers/user.controller";
-import { AuthTokenPayload, userSessionKey } from "../utils/session";
+import { getCachedUser, getOwnedSession } from "../utils/session";
+import { verifyAccessToken } from "../utils/token";
+import { isAllowedOrigin } from "../utils/originSecurity";
 
 // authenticated user — supports Authorization: Bearer header (mobile) and cookies (web)
 export const isAutheticated = CatchAsyncError(
@@ -21,13 +21,9 @@ export const isAutheticated = CatchAsyncError(
       return next(new ErrorHandler("Please login to access this resource", 401));
     }
 
-    let decoded: AuthTokenPayload;
+    let decoded: ReturnType<typeof verifyAccessToken>;
     try {
-      // verify signature — decode() alone accepts forged tokens
-      decoded = jwt.verify(
-        access_token,
-        process.env.ACCESS_TOKEN as string
-      ) as AuthTokenPayload;
+      decoded = verifyAccessToken(access_token);
     } catch (error: any) {
       if (error?.name === "TokenExpiredError") {
         // mobile clients refresh via /refreshtoken using their stored refresh token
@@ -50,13 +46,12 @@ export const isAutheticated = CatchAsyncError(
 
     // the server-side session is the source of truth — a valid JWT whose
     // session was revoked/expired must NOT authenticate the request
-    let session: string | null = null;
+    let session: Awaited<ReturnType<typeof getOwnedSession>> = null;
+    let user: any = null;
     try {
-      session = await redis.get(
-        userSessionKey(decoded.id, decoded.sessionId)
-      );
+      session = await getOwnedSession(decoded.id, decoded.sessionId);
+      user = session ? await getCachedUser(decoded.id) : null;
     } catch (redisError) {
-      // Redis outage must not masquerade as an invalid request (400)
       console.error("Redis error in authentication:", redisError);
       return next(
         new ErrorHandler("Session service unavailable, please try again", 503)
@@ -69,22 +64,11 @@ export const isAutheticated = CatchAsyncError(
       );
     }
 
-    let user: string | null = null;
-    try {
-      user = await redis.get(decoded.id);
-    } catch (redisError) {
-      // Redis outage must not masquerade as an invalid request (400)
-      console.error("Redis error in authentication:", redisError);
-      return next(
-        new ErrorHandler("Session service unavailable, please try again", 503)
-      );
-    }
-
     if (!user) {
       return next(new ErrorHandler("Please login to access this resource", 401));
     }
 
-    req.user = JSON.parse(user);
+    req.user = user;
     req.sessionId = decoded.sessionId;
     next();
   }
@@ -105,6 +89,36 @@ export const authorizeRoles = (...roles: string[]) => {
   };
 };
 
+export const protectLogout = (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+) => {
+  const authorization = req.headers.authorization;
+  if (authorization?.startsWith("Bearer ")) return next();
+
+  if (!req.cookies?.access_token && !req.cookies?.refresh_token) return next();
+
+  const origin = req.get("origin");
+
+  if (
+    !origin ||
+    !isAllowedOrigin(origin) ||
+    req.get("sec-fetch-site") === "cross-site"
+  ) {
+    return next(new ErrorHandler("Cross-site logout request rejected", 403));
+  }
+  next();
+};
+
+export const rejectLegacyLogout = (_req: Request, res: Response) => {
+  res.setHeader("Allow", "POST");
+  return res.status(405).json({
+    success: false,
+    message: "Logout requires POST",
+  });
+};
+
 // attach req.user when a valid token is present, but never block the request.
 // used by public endpoints that personalise their response (e.g. leaderboard rank)
 export const optionalAuth = CatchAsyncError(
@@ -119,22 +133,16 @@ export const optionalAuth = CatchAsyncError(
       const access_token = (bearerToken || req.cookies.access_token) as string;
       if (!access_token) return next();
 
-      const decoded = jwt.verify(
-        access_token,
-        process.env.ACCESS_TOKEN as string
-      ) as AuthTokenPayload;
+      const decoded = verifyAccessToken(access_token);
 
       if (!decoded?.id || !decoded?.sessionId) return next();
 
-      // an invalidated session should simply behave as anonymous
-      const session = await redis.get(
-        userSessionKey(decoded.id, decoded.sessionId)
-      );
+      const session = await getOwnedSession(decoded.id, decoded.sessionId);
       if (!session) return next();
 
-      const user = await redis.get(decoded.id);
+      const user = await getCachedUser(decoded.id);
       if (user) {
-        req.user = JSON.parse(user);
+        req.user = user;
         req.sessionId = decoded.sessionId;
       }
       next();

@@ -1,25 +1,37 @@
 import { randomUUID } from "crypto";
 import { Request, Response } from "express";
-import { JwtPayload } from "jsonwebtoken";
 import { redis } from "./redis";
+import { hashTokenId, REFRESH_TOKEN_TTL_SECONDS } from "./token";
 
+export type { AuthTokenPayload } from "./token";
 
-export interface AuthTokenPayload extends JwtPayload {
-  id: string;
-  sessionId: string;
-}
-
-
+export const userCacheKey = (userId: string) => `user:cache:${userId}`;
 export const userSessionsKey = (userId: string) => `user:${userId}:sessions`;
 
 export const userSessionKey = (userId: string, sessionId: string) =>
   `user:${userId}:session:${sessionId}`;
 
-const refreshTokenExpire = parseInt(
-  process.env.REFRESH_TOKEN_EXPIRE || "1200",
-  10
-);
-export const SESSION_TTL_SECONDS = refreshTokenExpire * 24 * 60 * 60;
+export const getCachedUser = async (userId: string): Promise<any | null> => {
+  const cached =
+    (await redis.get(userCacheKey(userId))) ?? (await redis.get(userId));
+  return cached ? JSON.parse(cached) : null;
+};
+
+export const setCachedUser = async (
+  userId: string,
+  user: any,
+  ttlSeconds = 7 * 24 * 60 * 60
+): Promise<void> => {
+  const payload = { ...(user?.toJSON?.() ?? user) } as Record<string, any>;
+  delete payload.password;
+  await redis.set(userCacheKey(userId), JSON.stringify(payload), "EX", ttlSeconds);
+};
+
+export const deleteCachedUser = async (userId: string): Promise<void> => {
+  await redis.del(userCacheKey(userId), userId);
+};
+
+export const SESSION_TTL_SECONDS = REFRESH_TOKEN_TTL_SECONDS;
 
 export interface UserSession {
   userId: string;
@@ -29,6 +41,9 @@ export interface UserSession {
   userAgent: string;
   createdAt: string;
   lastActiveAt: string;
+  tokenFamily?: string;
+  refreshJtiHash?: string;
+  rotatedAt?: string;
 }
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -80,7 +95,11 @@ export const createUserSession = async (
     "EX",
     SESSION_TTL_SECONDS
   );
-  await redis.sadd(userSessionsKey(userId), sessionId);
+  await redis
+    .multi()
+    .sadd(userSessionsKey(userId), sessionId)
+    .expire(userSessionsKey(userId), SESSION_TTL_SECONDS)
+    .exec();
 };
 
 export const getUserSession = async (
@@ -92,6 +111,92 @@ export const getUserSession = async (
   return JSON.parse(raw) as UserSession;
 };
 
+export const getOwnedSession = async (
+  userId: string,
+  sessionId: string
+): Promise<UserSession | null> => {
+  const session = await getUserSession(userId, sessionId);
+  return session && String(session.userId) === String(userId) ? session : null;
+};
+
+export const setSessionRefreshState = async (
+  userId: string,
+  sessionId: string,
+  familyId: string,
+  jti: string
+): Promise<void> => {
+  const session = await getUserSession(userId, sessionId);
+  if (!session) return;
+  session.tokenFamily = familyId;
+  session.refreshJtiHash = hashTokenId(jti);
+  session.rotatedAt = new Date().toISOString();
+  await redis.set(
+    userSessionKey(userId, sessionId),
+    JSON.stringify(session),
+    "EX",
+    SESSION_TTL_SECONDS
+  );
+  await redis.expire(userSessionsKey(userId), SESSION_TTL_SECONDS);
+};
+
+export const rotateSessionRefreshToken = async (
+  userId: string,
+  sessionId: string,
+  familyId: string,
+  expectedJtiHash: string | undefined,
+  nextJti: string
+): Promise<"ok" | "reuse" | null> => {
+  const key = userSessionKey(userId, sessionId);
+  if (!expectedJtiHash || typeof (redis as any).eval !== "function") {
+    throw new Error("Atomic refresh-token rotation is unavailable");
+  }
+
+  const timestamp = new Date().toISOString();
+  const script = `
+    local raw = redis.call("GET", KEYS[1])
+    if not raw then return 0 end
+    local session = cjson.decode(raw)
+    if session.userId ~= ARGV[1] or session.sessionId ~= ARGV[2] then return -1 end
+    if session.tokenFamily ~= ARGV[3] or session.refreshJtiHash ~= ARGV[4] then return -1 end
+    session.refreshJtiHash = ARGV[5]
+    session.rotatedAt = ARGV[6]
+    session.lastActiveAt = ARGV[6]
+    redis.call("SET", KEYS[1], cjson.encode(session), "EX", ARGV[7])
+    redis.call("EXPIRE", KEYS[2], ARGV[7])
+    return 1
+  `;
+  const result = Number(
+    await (redis as any).eval(
+      script,
+      2,
+      key,
+      userSessionsKey(userId),
+      String(userId),
+      String(sessionId),
+      String(familyId),
+      expectedJtiHash,
+      hashTokenId(nextJti),
+      timestamp,
+      String(SESSION_TTL_SECONDS)
+    )
+  );
+  if (result === 1) return "ok";
+  if (result === -1) return "reuse";
+  return null;
+};
+
+export const revokeTokenFamily = async (
+  userId: string,
+  familyId: string
+): Promise<void> => {
+  const sessions = await listUserSessions(userId);
+  for (const session of sessions) {
+    if ((session.tokenFamily ?? session.sessionId) === familyId) {
+      await deleteUserSession(userId, session.sessionId);
+    }
+  }
+  await deleteCachedUser(userId);
+};
 
 export const touchUserSession = async (
   userId: string,
@@ -106,6 +211,7 @@ export const touchUserSession = async (
     "EX",
     SESSION_TTL_SECONDS
   );
+  await redis.expire(userSessionsKey(userId), SESSION_TTL_SECONDS);
 };
 
 export const deleteUserSession = async (

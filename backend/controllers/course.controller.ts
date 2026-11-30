@@ -12,7 +12,9 @@ import {
   normalizeSubjectPrices,
   sumSubjectPrices,
   courseSubjectNames,
+  authorizeVideoPlayback,
 } from "../services/course.service";
+import { effectiveCourseAccess } from "../services/access.service";
 import {
   categoryError,
   getAllowedCategories,
@@ -92,6 +94,50 @@ export const buildCourseProgress = async (userId: string, courseId: string, tota
       (doc?.lectures ?? []).map((l) => [l.lectureId, l.positionSeconds])
     ),
   };
+};
+
+const sanitizedCourseContent = (
+  course: any,
+  access: { full: boolean; subjects: string[] }
+) => {
+  const unlocked = new Set(access.subjects);
+  const items = access.full
+    ? course.courseData ?? []
+    : (course.courseData ?? []).filter((item: any) => unlocked.has(String(item.subject)));
+  return items.map((item: any) => {
+    const plain = item.toObject?.() ?? item;
+    return {
+      ...plain,
+      questions: (plain.questions ?? []).map((question: any) => ({
+        _id: question._id,
+        question: question.question,
+        questionReplies: (question.questionReplies ?? []).map((reply: any) => ({
+          _id: reply._id,
+          answer: reply.answer,
+          createdAt: reply.createdAt,
+        })),
+      })),
+    };
+  });
+};
+
+const publicCourseCacheKey = (courseId: string) => `course:public:${courseId}`;
+
+const publicCourseDto = (course: any) => {
+  const plain = course?.toObject?.() ?? { ...course };
+  delete plain.slides;
+  delete plain.notes;
+  if (Array.isArray(plain.courseData)) {
+    plain.courseData = plain.courseData.map((item: any) => {
+      const content = item?.toObject?.() ?? { ...item };
+      delete content.videoUrl;
+      delete content.suggestion;
+      delete content.questions;
+      delete content.links;
+      return content;
+    });
+  }
+  return plain;
 };
 
 // courseData items carry a subject → unit → chapter hierarchy. Trim the
@@ -339,7 +385,12 @@ export const editCourse = CatchAsyncError(
         }
         course = await CourseModel.findById(courseId);
       }
-      await redis.set(courseId, JSON.stringify(course)); // update course in redis
+      await redis.set(
+        publicCourseCacheKey(courseId),
+        JSON.stringify(publicCourseDto(course)),
+        "EX",
+        604800
+      );
 
       // keep the reverse courseId field in sync on linked live classes/quizzes
       if (Array.isArray(data.liveClasses) || Array.isArray(data.quizzes)) {
@@ -370,16 +421,13 @@ export const getSingleCourse = CatchAsyncError(
         return next(new ErrorHandler("Course not found", 404));
       }
 
-      const isCacheExist = await redis.get(courseId);
+      const cacheKey = publicCourseCacheKey(courseId);
+      const isCacheExist = await redis.get(cacheKey);
       // an older version cached "null" for missing courses — treat as a miss
       const cached = isCacheExist ? JSON.parse(isCacheExist) : null;
 
       if (cached) {
-        const course = cached;
-        // the redis cache may hold a post-edit full course document — never
-        // leak paid materials (slides/notes/video urls) to public viewers
-        delete course.slides;
-        delete course.notes;
+        const course = publicCourseDto(cached);
         res.status(200).json({
           success: true,
           course,
@@ -392,11 +440,12 @@ export const getSingleCourse = CatchAsyncError(
           return next(new ErrorHandler("Course not found", 404));
         }
 
-        await redis.set(courseId, JSON.stringify(course), "EX", 604800); // 7days
+        const publicCourse = publicCourseDto(course);
+        await redis.set(cacheKey, JSON.stringify(publicCourse), "EX", 604800);
 
         res.status(200).json({
           success: true,
-          course,
+          course: publicCourse,
         });
       }
     } catch (error: any) {
@@ -487,26 +536,21 @@ export const getCourseByUser = CatchAsyncError(
         return next(new ErrorHandler("Invalid course id", 400));
       }
 
-      const course = await CourseModel.findById(courseId);
+      const course = res.locals.course ?? (await CourseModel.findById(courseId));
 
       if (!course) {
         return next(new ErrorHandler("Course not found", 404));
       }
 
-      const access = getCourseAccess(req.user, course);
+      const access = res.locals.courseAccess ?? (await effectiveCourseAccess(req.user, course));
       if (!access.full && access.subjects.length === 0) {
-        // the course exists but this user may not open its content
         return next(
           new ErrorHandler("You are not eligible to access this course", 403)
         );
       }
 
-      // subject buyers only receive the lessons of the subjects they own;
-      // slides/notes are course-wide and stay with full-course access
       const unlocked = new Set(access.subjects);
-      const content = access.full
-        ? course.courseData
-        : course.courseData.filter((item: any) => unlocked.has(item.subject));
+      const content = sanitizedCourseContent(course, access);
       const progress = await buildCourseProgress(
         String(req.user?._id),
         courseId,
@@ -561,7 +605,8 @@ export const getCourseResources = CatchAsyncError(
         return next(new ErrorHandler("Course not found", 404));
       }
 
-      const owned = canAccessCourse(req.user, course);
+      const access = await effectiveCourseAccess(req.user, course);
+      const owned = access.full || access.subjects.length > 0;
 
       const [liveClasses, quizzes] = await Promise.all([
         LiveClassModel.find({ _id: { $in: course.liveClasses ?? [] } }),
@@ -732,16 +777,38 @@ export const getCourseProgress = CatchAsyncError(
     try {
       const courseId = req.params.id;
 
-      const course = await CourseModel.findById(courseId).select("courseData");
+      const course = res.locals.course ?? (await CourseModel.findById(courseId));
       if (!course) {
         return next(new ErrorHandler("Course not found", 404));
       }
 
+      const access = res.locals.courseAccess ?? (await effectiveCourseAccess(req.user, course));
+      const visibleLectures = access.full
+        ? course.courseData ?? []
+        : (course.courseData ?? []).filter((lecture: any) =>
+            access.subjects.includes(String(lecture.subject))
+          );
+
       const progress = await buildCourseProgress(
         String(req.user?._id),
         courseId,
-        course.courseData?.length ?? 0
+        visibleLectures.length
       );
+      if (!access.full) {
+        const visibleIds = new Set(
+          visibleLectures.map((lecture: any) => String(lecture._id))
+        );
+        progress.completedLectureIds = progress.completedLectureIds.filter((id: string) =>
+          visibleIds.has(String(id))
+        );
+        progress.lecturesCompleted = progress.completedLectureIds.length;
+        progress.percentage = visibleLectures.length
+          ? Math.round((progress.lecturesCompleted / visibleLectures.length) * 100)
+          : 0;
+        for (const lectureId of Object.keys(progress.lastPositionByLecture)) {
+          if (!visibleIds.has(lectureId)) delete progress.lastPositionByLecture[lectureId];
+        }
+      }
 
       res.status(200).json({
         success: true,
@@ -769,16 +836,20 @@ export const updateCourseProgress = CatchAsyncError(
         return next(new ErrorHandler("lectureId is required", 400));
       }
 
-      const course = await CourseModel.findById(courseId).select("_id courseData");
+      const course = res.locals.course ?? (await CourseModel.findById(courseId));
       if (!course) {
         return next(new ErrorHandler("Course not found", 404));
       }
 
-      const lectureExists = (course.courseData ?? []).some(
-        (lecture: any) => String(lecture._id) === String(lectureId)
+      const access = res.locals.courseAccess ?? (await effectiveCourseAccess(req.user, course));
+      const lecture = (course.courseData ?? []).find(
+        (item: any) => String(item._id) === String(lectureId)
       );
-      if (!lectureExists) {
+      if (!lecture) {
         return next(new ErrorHandler("Lecture not found in this course", 404));
+      }
+      if (!access.full && !access.subjects.includes(String(lecture.subject))) {
+        return next(new ErrorHandler("You are not eligible to access this lecture", 403));
       }
 
       const userId = String(req.user?._id);
@@ -867,19 +938,23 @@ interface IAddQuestionData {
 export const addQuestion = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { question, courseId, contentId }: IAddQuestionData = req.body;
-      const course = await CourseModel.findById(courseId);
+      const { question, contentId }: IAddQuestionData = req.body;
+      const course = res.locals.course;
+      const access = res.locals.courseAccess;
 
       if (!mongoose.Types.ObjectId.isValid(contentId)) {
         return next(new ErrorHandler("Invalid content id", 400));
       }
 
       const couseContent = course?.courseData?.find((item: any) =>
-        item._id.equals(contentId)
+        String(item._id) === String(contentId)
       );
 
       if (!couseContent) {
         return next(new ErrorHandler("Invalid content id", 400));
+      }
+      if (!access.full && !access.subjects.includes(String(couseContent.subject))) {
+        return next(new ErrorHandler("You are not eligible to access this content", 403));
       }
 
       // create a new question object
@@ -903,7 +978,8 @@ export const addQuestion = CatchAsyncError(
 
       res.status(200).json({
         success: true,
-        course,
+        content: sanitizedCourseContent(course, access),
+        access,
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
@@ -922,21 +998,24 @@ interface IAddAnswerData {
 export const addAnwser = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { answer, courseId, contentId, questionId }: IAddAnswerData =
-        req.body;
+      const { answer, contentId, questionId }: IAddAnswerData = req.body;
 
-      const course = await CourseModel.findById(courseId);
+      const course = res.locals.course;
+      const access = res.locals.courseAccess;
 
       if (!mongoose.Types.ObjectId.isValid(contentId)) {
         return next(new ErrorHandler("Invalid content id", 400));
       }
 
       const couseContent = course?.courseData?.find((item: any) =>
-        item._id.equals(contentId)
+        String(item._id) === String(contentId)
       );
 
       if (!couseContent) {
         return next(new ErrorHandler("Invalid content id", 400));
+      }
+      if (!access.full && !access.subjects.includes(String(couseContent.subject))) {
+        return next(new ErrorHandler("You are not eligible to access this content", 403));
       }
 
       const question = couseContent?.questions?.find((item: any) =>
@@ -992,7 +1071,8 @@ export const addAnwser = CatchAsyncError(
 
       res.status(200).json({
         success: true,
-        course,
+        content: sanitizedCourseContent(course, access),
+        access,
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
@@ -1010,22 +1090,14 @@ interface IAddReviewData {
 export const addReview = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const userCourseList = req.user?.courses;
+      const course = res.locals.course;
+      const access = res.locals.courseAccess;
 
-      const courseId = req.params.id;
-
-      // check if courseId already exists in userCourseList based on _id
-      const courseExists = userCourseList?.some(
-        (course: any) => course._id.toString() === courseId.toString()
-      );
-
-      if (!courseExists) {
+      if (!access.full && access.subjects.length === 0) {
         return next(
-          new ErrorHandler("You are not eligible to access this course", 404)
+          new ErrorHandler("You are not eligible to access this course", 403)
         );
       }
-
-      const course = await CourseModel.findById(courseId);
 
       const { review, rating } = req.body as IAddReviewData;
 
@@ -1049,19 +1121,23 @@ export const addReview = CatchAsyncError(
 
       await course?.save();
 
-      await redis.set(courseId, JSON.stringify(course), "EX", 604800); // 7days
+      await redis.set(
+        publicCourseCacheKey(String(course?._id)),
+        JSON.stringify(publicCourseDto(course)),
+        "EX",
+        604800
+      );
 
-      // create notification
       await NotificationModel.create({
         user: req.user?._id,
         title: "New Review Received",
         message: `${req.user?.name} has given a review in ${course?.name}`,
       });
 
-
       res.status(200).json({
         success: true,
-        course,
+        reviews: course?.reviews ?? [],
+        ratings: course?.ratings ?? 0,
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
@@ -1109,7 +1185,12 @@ export const addReplyToReview = CatchAsyncError(
 
       await course?.save();
 
-      await redis.set(courseId, JSON.stringify(course), "EX", 604800); // 7days
+      await redis.set(
+        publicCourseCacheKey(courseId),
+        JSON.stringify(publicCourseDto(course)),
+        "EX",
+        604800
+      );
 
       res.status(200).json({
         success: true,
@@ -1196,9 +1277,21 @@ export const uploadCourseVideo = CatchAsyncError(
 export const generateVideoUrl = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { videoId } = req.body;
+      const { videoId } = req.body as { videoId?: string };
+      const authorization = await authorizeVideoPlayback(req.user, String(videoId ?? ""));
+      if (!authorization.allowed) {
+        return next(
+          new ErrorHandler(
+            authorization.reason === "forbidden"
+              ? "You are not eligible to access this video"
+              : "Video not found",
+            authorization.reason === "video_not_found" ? 404 : 403
+          )
+        );
+      }
+
       const response = await axios.post(
-        `https://dev.vdocipher.com/api/videos/${videoId}/otp`,
+        `https://dev.vdocipher.com/api/videos/${encodeURIComponent(videoId as string)}/otp`,
         { ttl: 300 },
         {
           headers: {
@@ -1208,9 +1301,7 @@ export const generateVideoUrl = CatchAsyncError(
           },
         }
       );
-      // `success` lets the mobile app's API client accept this response; the
-      // web player only reads otp + playbackInfo
-      res.json({ success: true, ...response.data });
+      res.json({ success: true, preview: Boolean(authorization.preview), ...response.data });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));
     }
@@ -1230,6 +1321,18 @@ export const resolveDirectVideo = CatchAsyncError(
 
       if (!videoId || typeof videoId !== "string") {
         return next(new ErrorHandler("videoId is required", 400));
+      }
+
+      const authorization = await authorizeVideoPlayback(req.user, videoId);
+      if (!authorization.allowed) {
+        return next(
+          new ErrorHandler(
+            authorization.reason === "forbidden"
+              ? "You are not eligible to access this video"
+              : "Video not found",
+            authorization.reason === "video_not_found" ? 404 : 403
+          )
+        );
       }
 
       if (!process.env.VDOCIPHER_API_SECRET) {

@@ -23,6 +23,12 @@ import {
   uploadCourseVideo,
 } from "../controllers/course.controller";
 import { authorizeRoles, isAutheticated, optionalAuth } from "../middleware/auth";
+import { requireCourseAccess } from "../middleware/courseAccess";
+import {
+  adminSensitiveLimiter,
+  uploadLimiter,
+  videoLimiter,
+} from "../utils/rateLimit";
 const courseRouter = express.Router();
 
 // lesson videos are streamed to a temp file on disk (not memory) before being
@@ -37,6 +43,8 @@ courseRouter.post(
   "/create-course",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  uploadLimiter,
   uploadCourse
 );
 
@@ -44,6 +52,8 @@ courseRouter.post(
   "/upload-course-video",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  uploadLimiter,
   videoUpload.single("video"),
   uploadCourseVideo
 );
@@ -52,6 +62,8 @@ courseRouter.put(
   "/edit-course/:id",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  uploadLimiter,
   editCourse
 );
 
@@ -66,47 +78,83 @@ courseRouter.get(
   "/get-admin-courses",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   getAdminAllCourses
 );
 
-courseRouter.get("/get-course-content/:id", isAutheticated, getCourseByUser);
+courseRouter.get(
+  "/get-course-content/:id",
+  isAutheticated,
+  requireCourseAccess(),
+  getCourseByUser
+);
 
 // linked live classes + quizzes for a course (unlocked for owners/free/admin)
 courseRouter.get("/get-course-resources/:id", optionalAuth, getCourseResources);
 
 // enrolled courses + progress tracking
 courseRouter.get("/my-courses", isAutheticated, getMyCourses);
-courseRouter.get("/get-course-progress/:id", isAutheticated, getCourseProgress);
+courseRouter.get(
+  "/get-course-progress/:id",
+  isAutheticated,
+  requireCourseAccess(),
+  getCourseProgress
+);
 courseRouter.put(
   "/update-course-progress/:id",
   isAutheticated,
+  requireCourseAccess(),
   updateCourseProgress
 );
 
-courseRouter.put("/add-question", isAutheticated, addQuestion);
+courseRouter.put(
+  "/add-question",
+  isAutheticated,
+  requireCourseAccess("body"),
+  addQuestion
+);
 
-courseRouter.put("/add-answer", isAutheticated, addAnwser);
+courseRouter.put(
+  "/add-answer",
+  isAutheticated,
+  requireCourseAccess("body"),
+  addAnwser
+);
 
-courseRouter.put("/add-review/:id", isAutheticated, addReview);
+courseRouter.put(
+  "/add-review/:id",
+  isAutheticated,
+  requireCourseAccess(),
+  addReview
+);
 
 courseRouter.put(
   "/add-reply",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   addReplyToReview
 );
 
-courseRouter.post("/getVdoCipherOTP", generateVideoUrl);
+courseRouter.post(
+  "/getVdoCipherOTP",
+  isAutheticated,
+  videoLimiter,
+  generateVideoUrl
+);
 
-// exchange a VdoCipher video ID for a directly playable stream URL (native apps).
-// optionalAuth so the demo/preview video can be previewed before login+purchase;
-// the VdoCipher secret stays server-side and an id is required either way.
-courseRouter.post("/resolve-video-url", optionalAuth, resolveDirectVideo);
+courseRouter.post(
+  "/resolve-video-url",
+  isAutheticated,
+  videoLimiter,
+  resolveDirectVideo
+);
 
 courseRouter.delete(
   "/delete-course/:id",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   deleteCourse
 );
 

@@ -9,6 +9,7 @@ export interface ISubscription extends Document {
   startDate: Date;
   endDate: Date;
   payment_info?: object;
+  paymentIntentId?: string;
 }
 
 const subscriptionSchema = new Schema<ISubscription>(
@@ -45,6 +46,11 @@ const subscriptionSchema = new Schema<ISubscription>(
     },
     payment_info: {
       type: Schema.Types.Mixed,
+    },
+    paymentIntentId: {
+      type: String,
+      unique: true,
+      sparse: true,
     },
   },
   { timestamps: true }

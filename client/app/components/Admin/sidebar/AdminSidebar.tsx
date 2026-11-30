@@ -35,6 +35,7 @@ import {
   FiX,
   FiBook,
   FiUserCheck,
+  FiShield,
 } from "react-icons/fi";
 
 interface ItemProps {
@@ -234,6 +235,7 @@ const Sidebar = () => {
           <Item title="Team" to="/admin/team" icon={<FiSliders />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
 
           <SectionLabel expanded={!isCollapsed || mobileOpen}>Analytics</SectionLabel>
+          <Item title="Traffic & Security" to="/admin/traffic" icon={<FiShield />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Course Analytics" to="/admin/courses-analytics" icon={<FiBarChart2 />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="Order Analytics" to="/admin/orders-analytics" icon={<FiShoppingBag />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />
           <Item title="User Analytics" to="/admin/users-analytics" icon={<FiUsers />} activePath={pathname ?? "/"} collapsed={isCollapsed && !mobileOpen} onNavigate={() => setMobileOpen(false)} />

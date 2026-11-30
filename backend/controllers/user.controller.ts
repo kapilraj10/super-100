@@ -4,13 +4,14 @@ import { Request, Response, NextFunction } from "express";
 import userModel from "../models/user.model";
 import ErrorHandler from "../utils/ErrorHandler";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
-import jwt, { JwtPayload, Secret } from "jsonwebtoken";
 import {
   accessTokenOptions,
+  clearAuthCookies,
   refreshTokenOptions,
   sendToken,
 } from "../utils/jwt";
 import { redis } from "../utils/redis";
+import { getVerifiedClientIp } from "../utils/proxySecurity";
 import {
   getAllUsersService,
   getUserById,
@@ -28,21 +29,35 @@ import StudyActivityModel from "../models/studyActivity.model";
 import StudySessionModel from "../models/studySession.model";
 import SubscriptionModel from "../models/subscription.model";
 import {
-  AuthTokenPayload,
   createUserSession,
   deleteAllUserSessions,
+  deleteCachedUser,
   deleteUserSession,
+  getCachedUser,
+  getOwnedSession,
   listUserSessions,
   resolveDeviceId,
+  rotateSessionRefreshToken,
+  revokeTokenFamily,
+  setCachedUser,
   touchUserSession,
   userHasActiveSession,
-  userSessionKey,
 } from "../utils/session";
+import {
+  hashTokenId,
+  newTokenId,
+  signAccessToken,
+  signRefreshToken,
+  verifyAccessToken,
+  verifyRefreshToken,
+} from "../utils/token";
 import {
   PendingRegistrationUser,
   checkOtpAttemptLock,
   clearOtpAttempts,
+  consumeActivationToken,
   createActivationToken,
+  matchesActivationCode,
   normalizePhone,
   recordFailedOtpAttempt,
   sendRestrictedActivationOtp,
@@ -132,9 +147,11 @@ export const registrationUser = CatchAsyncError(
           activationToken,
         });
       } catch (error: any) {
+        if (error instanceof ErrorHandler) return next(error);
         return next(new ErrorHandler(error.message, 400));
       }
     } catch (error: any) {
+      if (error instanceof ErrorHandler) return next(error);
       return next(new ErrorHandler(error.message, 400));
     }
   }
@@ -152,15 +169,17 @@ export const activateUser = CatchAsyncError(
       const { activation_token, activation_code } =
         req.body as IActivationRequest;
 
-      const newUser = verifyActivationToken(activation_token);
+      const pending = await verifyActivationToken(activation_token);
 
-      await checkOtpAttemptLock(newUser.user.email);
+      await checkOtpAttemptLock(pending.user.email);
 
-      if (newUser.activationCode !== activation_code) {
-        await recordFailedOtpAttempt(newUser.user.email);
+      if (!matchesActivationCode(pending, String(activation_code ?? ""))) {
+        await recordFailedOtpAttempt(pending.user.email);
       }
 
-      const { name, email, phone, password } = newUser.user;
+      const { name, email, phone, password } = await consumeActivationToken(
+        activation_token
+      );
 
       const existUser = await userModel.findOne({ email });
 
@@ -180,6 +199,7 @@ export const activateUser = CatchAsyncError(
         success: true,
       });
     } catch (error: any) {
+      if (error instanceof ErrorHandler) return next(error);
       return next(new ErrorHandler(error.message, 400));
     }
   }
@@ -198,7 +218,7 @@ export const resendActivationOtp = CatchAsyncError(
       }
 
       // An expired token may be refreshed, but its signature must still be valid.
-      const pendingUser = verifyActivationToken(activation_token, true);
+      const pendingUser = await verifyActivationToken(activation_token, true);
 
       const { user } = pendingUser;
       const existUser = await userModel.findOne({ email: user.email });
@@ -214,6 +234,7 @@ export const resendActivationOtp = CatchAsyncError(
         activationToken,
       });
     } catch (error: any) {
+      if (error instanceof ErrorHandler) return next(error);
       return next(new ErrorHandler(error.message, 400));
     }
   }
@@ -266,239 +287,230 @@ export const loginUser = CatchAsyncError(
         user._id.toString(),
         sessionId,
         deviceId,
-        req.ip || "",
+        getVerifiedClientIp(req),
         req.headers["user-agent"] || ""
       );
 
-      sendToken(user, 200, res, sessionId);
+      await sendToken(user, 200, res, sessionId);
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));
     }
   }
 );
 
-// refresh access token — accepts Bearer refresh token or cookie
-export const refreshTokenUser = CatchAsyncError(
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const authHeader = req.headers.authorization;
-      const bearerToken =
-        authHeader && authHeader.startsWith("Bearer ")
-          ? authHeader.split(" ")[1]
-          : undefined;
-
-      const refresh_token = bearerToken || req.cookies.refresh_token;
-
-      if (!refresh_token) {
-        return next(new ErrorHandler("Please login to access this resource", 401));
-      }
-
-      const decoded = jwt.verify(
-        refresh_token,
-        process.env.REFRESH_TOKEN as Secret
-      ) as AuthTokenPayload;
-
-      if (!decoded?.id || !decoded?.sessionId) {
-        return next(new ErrorHandler("Please login to access this resource", 401));
-      }
-
-      // a revoked/expired session must not be able to obtain new tokens
-      const session = await redis.get(
-        userSessionKey(decoded.id, decoded.sessionId)
-      );
-
-      if (!session) {
-        return next(
-          new ErrorHandler("Your session has expired or you have been logged out.", 401)
-        );
-      }
-
-      const userCache = await redis.get(decoded.id);
-      if (!userCache) {
-        return next(new ErrorHandler("Please login to access this resource", 401));
-      }
-
-      const user = JSON.parse(userCache);
-
-      const accessToken = jwt.sign(
-        { id: user._id, sessionId: decoded.sessionId },
-        process.env.ACCESS_TOKEN as string,
-        {
-          expiresIn: "5m",
-        }
-      );
-
-      const refreshToken = jwt.sign(
-        { id: user._id, sessionId: decoded.sessionId },
-        process.env.REFRESH_TOKEN as string,
-        {
-          expiresIn: "3d",
-        }
-      );
-
-      res.cookie("access_token", accessToken, accessTokenOptions);
-      res.cookie("refresh_token", refreshToken, refreshTokenOptions);
-
-      await touchUserSession(user._id, decoded.sessionId);
-      await redis.set(user._id, JSON.stringify(user), "EX", 604800); // 7days
-
-      res.status(200).json({
-        success: true,
-        user,
-        accessToken,
-        refreshToken,
-      });
-    } catch (error: any) {
-      return next(new ErrorHandler(error.message, 400));
-    }
-  }
-);
-
-// best-effort user/session id from any token still present on the request,
-// used when the access token has already expired so logout can still
-// invalidate the server-side session.
-const readSessionFromRequest = (
-  req: Request
-): { userId?: string; sessionId?: string } => {
+const requestToken = (
+  req: Request,
+  kind: "access" | "refresh"
+): string | undefined => {
   const authHeader = req.headers.authorization;
   const bearerToken =
     authHeader && authHeader.startsWith("Bearer ")
       ? authHeader.split(" ")[1]
       : undefined;
-  const token =
-    bearerToken || req.cookies?.access_token || req.cookies?.refresh_token;
-  if (!token) return {};
-
-  try {
-    const decoded = jwt.decode(token) as JwtPayload | null;
-    return {
-      userId: (decoded?.id as string) || undefined,
-      sessionId: (decoded?.sessionId as string) || undefined,
-    };
-  } catch {
-    return {};
-  }
+  return (
+    bearerToken ||
+    (req.cookies?.[kind === "access" ? "access_token" : "refresh_token"] as
+      | string
+      | undefined)
+  );
 };
 
-// logout user — always succeeds client-side; never blocks on an
-// expired/missing session so the frontend cannot get stuck in retry loops
-export const logoutUser = CatchAsyncError(
+const rejectReusedRefresh = async (
+  userId: string,
+  family: string,
+  sessionId?: string
+) => {
+  if (sessionId) await deleteUserSession(userId, sessionId);
+  await revokeTokenFamily(userId, family);
+};
+
+const rotateRefreshSession = async (req: Request, res: Response) => {
+  const refreshToken = requestToken(req, "refresh");
+  if (!refreshToken) {
+    throw new ErrorHandler("Please login to access this resource", 401);
+  }
+
+  const decoded = verifyRefreshToken(refreshToken);
+  if (!decoded?.id || !decoded?.sessionId) {
+    throw new ErrorHandler("Please login to access this resource", 401);
+  }
+
+  const userId = String(decoded.id);
+  const sessionId = String(decoded.sessionId);
+  const session = await getOwnedSession(userId, sessionId);
+  if (!session) {
+    throw new ErrorHandler(
+      "Your session has expired or you have been logged out.",
+      401
+    );
+  }
+
+  const family = String(
+    decoded.family || session.tokenFamily || sessionId
+  );
+  const expectedHash = session.refreshJtiHash;
+  const tokenIsReused =
+    !decoded.jti ||
+    !expectedHash ||
+    expectedHash !== hashTokenId(decoded.jti) ||
+    session.tokenFamily !== family;
+  if (tokenIsReused) {
+    await rejectReusedRefresh(userId, family, sessionId);
+    clearAuthCookies(res);
+    throw new ErrorHandler(
+      "Refresh token reuse detected. Please login again.",
+      401
+    );
+  }
+
+  const user = await getCachedUser(userId);
+  if (!user) {
+    throw new ErrorHandler("Please login to access this resource", 401);
+  }
+
+  const nextJti = newTokenId();
+  const rotated = await rotateSessionRefreshToken(
+    userId,
+    sessionId,
+    family,
+    expectedHash,
+    nextJti
+  );
+  if (rotated !== "ok") {
+    await rejectReusedRefresh(userId, family);
+    clearAuthCookies(res);
+    throw new ErrorHandler(
+      rotated === "reuse"
+        ? "Refresh token reuse detected. Please login again."
+        : "Your session has expired or you have been logged out.",
+      401
+    );
+  }
+
+  const accessToken = signAccessToken(userId, sessionId, family);
+  const newRefreshToken = signRefreshToken(userId, sessionId, family, nextJti);
+
+  await touchUserSession(userId, sessionId);
+  await setCachedUser(userId, user);
+
+  res.cookie("access_token", accessToken, accessTokenOptions);
+  res.cookie("refresh_token", newRefreshToken, refreshTokenOptions);
+
+  return { user, accessToken, refreshToken: newRefreshToken, sessionId };
+};
+
+export const refreshTokenUser = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      res.cookie("access_token", "", { maxAge: 1 });
-      res.cookie("refresh_token", "", { maxAge: 1 });
+      const rotated = await rotateRefreshSession(req, res);
+      res.status(200).json({
+        success: true,
+        user: rotated.user,
+        accessToken: rotated.accessToken,
+        refreshToken: rotated.refreshToken,
+      });
+    } catch (error: any) {
+      const errorName = String(error?.name ?? "");
+      const status =
+        error instanceof ErrorHandler
+          ? Number(error.statusCode)
+          : ["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(
+                errorName
+              )
+            ? 401
+            : 503;
+      if (status === 401) clearAuthCookies(res);
+      if (status === 503) console.error("Refresh service error:", error?.message);
+      return next(
+        new ErrorHandler(
+          status === 401
+            ? error?.message || "Please login to access this resource"
+            : "Session service unavailable, please try again",
+          status
+        )
+      );
+    }
+  }
+);
 
-      // best-effort server-side session invalidation. recovers the user/session
-      // ids from the token itself so logout still works even when the access
-      // token has expired (optionalAuth would otherwise resolve an anonymous
-      // request and skip session deletion, locking the user out)
-      const tokenSession = readSessionFromRequest(req);
-      const userId = (req.user?._id ?? tokenSession.userId) as
-        | string
-        | undefined;
-      const sessionId = req.sessionId ?? tokenSession.sessionId;
+const readSessionFromRequest = async (
+  req: Request
+): Promise<{ userId: string; sessionId: string; family: string } | null> => {
+  const candidates = [
+    { token: requestToken(req, "access"), verify: verifyAccessToken },
+    { token: requestToken(req, "refresh"), verify: verifyRefreshToken },
+  ];
 
-      if (userId && sessionId) {
-        try {
-          await deleteUserSession(userId.toString(), sessionId);
-        } catch (sessionError) {
-          console.error("Logout session invalidation error:", sessionError);
-        }
-        await redis.del(userId.toString());
+  for (const candidate of candidates) {
+    if (!candidate.token) continue;
+    let decoded: ReturnType<typeof verifyAccessToken>;
+    try {
+      decoded = candidate.verify(candidate.token);
+    } catch {
+      continue;
+    }
+    if (!decoded?.id || !decoded?.sessionId) continue;
+    const userId = String(decoded.id);
+    const sessionId = String(decoded.sessionId);
+    const session = await getOwnedSession(userId, sessionId);
+    if (!session) continue;
+    return {
+      userId,
+      sessionId,
+      family: String(session.tokenFamily || decoded.family || sessionId),
+    };
+  }
+  return null;
+};
+
+export const logoutUser = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    clearAuthCookies(res);
+    try {
+      const session = await readSessionFromRequest(req);
+      if (session) {
+        await revokeTokenFamily(session.userId, session.family);
+        await deleteUserSession(session.userId, session.sessionId);
+        await deleteCachedUser(session.userId);
       }
-
       res.status(200).json({
         success: true,
         message: "Logged out successfully",
       });
     } catch (error: any) {
       console.error("Logout error:", error?.message);
-      // still clear cookies and report success — session state is gone anyway
-      res.cookie("access_token", "", { maxAge: 1 });
-      res.cookie("refresh_token", "", { maxAge: 1 });
-      res.status(200).json({
-        success: true,
-        message: "Logged out successfully",
-      });
+      return next(new ErrorHandler("Unable to revoke session", 503));
     }
   }
 );
 
-// update access token
 export const updateAccessToken = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const refresh_token = req.cookies.refresh_token as string;
-
-      if (!refresh_token) {
-        return next(
-          new ErrorHandler("Please login to access this resource", 401)
-        );
-      }
-
-      let decoded: AuthTokenPayload;
-      try {
-        decoded = jwt.verify(
-          refresh_token,
-          process.env.REFRESH_TOKEN as string
-        ) as AuthTokenPayload;
-      } catch (verifyError: any) {
-        // expired/invalid refresh token means the user must log in again
-        return next(new ErrorHandler("Please login to access this resource", 401));
-      }
-
-      if (!decoded?.id || !decoded?.sessionId) {
-        return next(new ErrorHandler("Please login to access this resource", 401));
-      }
-
-      // a revoked/expired session must not get fresh tokens
-      const session = await redis.get(
-        userSessionKey(decoded.id, decoded.sessionId)
-      );
-
-      if (!session) {
-        return next(
-          new ErrorHandler("Your session has expired or you have been logged out.", 401)
-        );
-      }
-
-      const userCache = await redis.get(decoded.id as string);
-
-      if (!userCache) {
-        return next(new ErrorHandler("Please login to access this resource", 401));
-      }
-
-      const user = JSON.parse(userCache);
-
-      const accessToken = jwt.sign(
-        { id: user._id, sessionId: decoded.sessionId },
-        process.env.ACCESS_TOKEN as string,
-        {
-          expiresIn: "5m",
-        }
-      );
-
-      const refreshToken = jwt.sign(
-        { id: user._id, sessionId: decoded.sessionId },
-        process.env.REFRESH_TOKEN as string,
-        {
-          expiresIn: "3d",
-        }
-      );
-
-      req.user = user;
-      req.sessionId = decoded.sessionId;
-
-      res.cookie("access_token", accessToken, accessTokenOptions);
-      res.cookie("refresh_token", refreshToken, refreshTokenOptions);
-
-      await touchUserSession(user._id, decoded.sessionId);
-      await redis.set(user._id, JSON.stringify(user), "EX", 604800); // 7days
-
+      const rotated = await rotateRefreshSession(req, res);
+      req.user = rotated.user;
+      req.sessionId = rotated.sessionId;
       return next();
     } catch (error: any) {
-      console.error("Token refresh error:", error?.message);
-      return next(new ErrorHandler("Please login to access this resource", 401));
+      const errorName = String(error?.name ?? "");
+      const status =
+        error instanceof ErrorHandler
+          ? Number(error.statusCode)
+          : ["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(
+                errorName
+              )
+            ? 401
+            : 503;
+      if (status === 401) clearAuthCookies(res);
+      if (status === 503) console.error("Token refresh service error:", error?.message);
+      return next(
+        new ErrorHandler(
+          status === 401
+            ? "Please login to access this resource"
+            : "Session service unavailable, please try again",
+          status
+        )
+      );
     }
   }
 );
@@ -549,7 +561,7 @@ export const updateUserInfo = CatchAsyncError(
 
       await user?.save();
 
-      await redis.set(userId, JSON.stringify(user));
+      await setCachedUser(String(userId), user);
 
       res.status(201).json({
         success: true,
@@ -595,7 +607,7 @@ export const updatePassword = CatchAsyncError(
       // never echo the password hash back to the client
       user.password = <any>undefined;
 
-      await redis.set(req.user?._id, JSON.stringify(user));
+      await setCachedUser(String(req.user?._id), user);
 
       res.status(201).json({
         success: true,
@@ -727,7 +739,7 @@ export const resetPassword = CatchAsyncError(
 
       // sign out every device and drop the cached user
       await deleteAllUserSessions(userId);
-      await redis.del(userId);
+      await deleteCachedUser(String(userId));
 
       res.status(200).json({
         success: true,
@@ -780,7 +792,7 @@ export const updateProfilePicture = CatchAsyncError(
         user.password = <any>undefined;
       }
 
-      await redis.set(userId, JSON.stringify(user));
+      await setCachedUser(String(userId), user);
 
       res.status(200).json({
         success: true,
@@ -811,7 +823,7 @@ export const updateUserRole = CatchAsyncError(
       const isUserExist = await userModel.findOne({ email });
       if (isUserExist) {
         const id = isUserExist._id;
-        updateUserRoleService(res,id, role);
+        await updateUserRoleService(res,id, role);
       } else {
         res.status(400).json({
           success: false,
@@ -899,7 +911,7 @@ export const deleteMyAccount = CatchAsyncError(
       // Remove the user record and their server-side session
       await user.deleteOne();
 
-      await redis.del(userId);
+      await deleteCachedUser(String(userId));
       await redis.del(`user:${userId}`);
       await deleteAllUserSessions(userId);
 

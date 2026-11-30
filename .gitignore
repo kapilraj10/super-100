@@ -30,7 +30,29 @@ android/build/
 *.aab
 *.ipa
 *.keystore
-!debug.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*firebase-adminsdk*.json
+
+# ===== Local backups / sensitive exports =====
+*.bak
+*.backup
+*.old
+*.orig
+*.dump
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
 
 # ===== Next.js =====
 .next/

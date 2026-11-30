@@ -1,17 +1,41 @@
 name: Build, Push and Deploy Super100
 
 on:
-  push:
-    branches:
-      - development
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: Confirm this deployment to production
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   packages: write
 
 jobs:
-  build-and-push:
+  validate:
     runs-on: ubuntu-latest
+    steps:
+      - name: Require development ref and explicit confirmation
+        env:
+          CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/development" ]; then
+            echo "Production deployments may only run from development." >&2
+            exit 1
+          fi
+          if [ "$CONFIRM_PRODUCTION" != "true" ]; then
+            echo "Explicit production confirmation is required." >&2
+            exit 1
+          fi
+
+  build-and-push:
+    needs: validate
+    runs-on: ubuntu-latest
+    outputs:
+      backend_digest: ${{ steps.backend.outputs.digest }}
+      client_digest: ${{ steps.client.outputs.digest }}
 
     steps:
       - name: Checkout
@@ -25,44 +49,64 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and Push Backend
+        id: backend
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/super100-backend:development
+          tags: ghcr.io/${{ github.repository_owner }}/super100-backend:run-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Build and Push Client
+        id: client
         uses: docker/build-push-action@v6
         with:
           context: ./client
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/super100-client:development
+          tags: ghcr.io/${{ github.repository_owner }}/super100-client:run-${{ github.run_id }}-${{ github.run_attempt }}
           build-args: |
             NEXT_PUBLIC_SERVER_URI=https://api.super100.online/api/v1
             NEXT_PUBLIC_SOCKET_SERVER_URI=https://api.super100.online
 
   deploy:
-    needs: build-and-push
+    needs: [validate, build-and-push]
     runs-on: [self-hosted, home-server]
     concurrency: deploy-elearning
+    environment:
+      name: production
+    env:
+      BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/super100-backend@${{ needs.build-and-push.outputs.backend_digest }}
+      CLIENT_IMAGE: ghcr.io/${{ github.repository_owner }}/super100-client@${{ needs.build-and-push.outputs.client_digest }}
 
     steps:
-      - name: Deploy on home server
+      - name: Deploy and wait for readiness
         run: |
-          set -e
+          set -eu
 
           cd /home/kapil/apps/Elearning
 
-          echo "Pulling latest Docker images..."
+          echo "Pulling the exact images built by this workflow..."
           docker compose pull
 
-          echo "Restarting changed containers..."
-          docker compose up -d --remove-orphans
+          echo "Starting services without rebuilding..."
+          docker compose up -d --no-build --remove-orphans
 
-          echo "Cleaning old images..."
-          docker image prune -f
+          for attempt in $(seq 1 30); do
+            backend_health=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' elearning-backend)
+            client_health=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' elearning-client)
 
-          echo "Checking container status..."
+            if [ "$backend_health" = "healthy" ] && [ "$client_health" = "healthy" ]; then
+              docker compose ps
+              echo "Deployed backend: $BACKEND_IMAGE" >> "$GITHUB_STEP_SUMMARY"
+              echo "Deployed client: $CLIENT_IMAGE" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+
+            if [ "$backend_health" = "unhealthy" ] || [ "$client_health" = "unhealthy" ]; then
+              break
+            fi
+            sleep 10
+          done
+
           docker compose ps
-
-          echo "Deployment completed successfully!"
+          echo "Deployment did not become healthy. Retain the images and use the rollback procedure." >&2
+          exit 1

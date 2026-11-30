@@ -5,6 +5,7 @@ export interface IOrder extends Document{
     courseId: string;
     subject?: string;
     userId?:string;
+    paymentIntentId?: string;
     payment_info: object;
 }
 
@@ -17,6 +18,11 @@ const orderSchema = new Schema<IOrder>({
     userId:{
         type: String,
         required: true
+    },
+    paymentIntentId: {
+        type: String,
+        unique: true,
+        sparse: true,
     },
     payment_info:{
         type: Object,

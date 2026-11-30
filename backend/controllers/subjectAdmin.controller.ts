@@ -7,6 +7,7 @@ import SubjectModel from "../models/subject.model";
 import AdminSubjectModel from "../models/adminSubject.model";
 import { ROLES, assignedSubjectIds } from "../middleware/permissions";
 import { redis } from "../utils/redis";
+import { setCachedUser } from "../utils/session";
 
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -16,7 +17,8 @@ const refreshCachedUser = async (userId: string) => {
   const user = await userModel.findById(userId);
   if (!user) return;
   const cached = await redis.get(String(userId)).catch(() => null);
-  if (cached) await redis.set(String(userId), JSON.stringify(user)).catch(() => undefined);
+  await setCachedUser(userId, user);
+  if (cached) await redis.set(String(userId), JSON.stringify(user));
 };
 
 const validSubjectIds = async (input: unknown): Promise<string[]> => {

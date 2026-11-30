@@ -1,19 +1,9 @@
 import { Server as SocketIOServer, Socket } from "socket.io";
 import http from "http";
-import jwt from "jsonwebtoken";
 import { redis } from "./utils/redis";
-import { AuthTokenPayload, userSessionKey } from "./utils/session";
-
-const allowedOrigins = [
-  "http://localhost:3000",
-  "http://127.0.0.1:3000",
-  "https://elearninglms.netlify.app",
-  ...(process.env.ORIGIN
-    ? process.env.ORIGIN.split(",")
-        .map((origin) => origin.trim())
-        .filter(Boolean)
-    : []),
-];
+import { getCachedUser, getOwnedSession } from "./utils/session";
+import { verifyAccessToken } from "./utils/token";
+import { isAllowedSocketOrigin } from "./utils/originSecurity";
 
 // the server runs one process per CPU core (see server.ts), and each worker
 // only knows its own sockets. emits go through Redis pub/sub so a message
@@ -66,12 +56,12 @@ const authenticateSocket = async (
   if (typeof token !== "string" || !token) return null;
 
   try {
-    const decoded = jwt.verify(token, process.env.ACCESS_TOKEN as string) as AuthTokenPayload;
+    const decoded = verifyAccessToken(token);
     if (!decoded?.id || !decoded?.sessionId) return null;
-    const session = await redis.get(userSessionKey(decoded.id, decoded.sessionId));
+    const session = await getOwnedSession(decoded.id, decoded.sessionId);
     if (!session) return null;
-    const cached = await redis.get(decoded.id);
-    const role = cached ? (JSON.parse(cached) as { role?: string }).role : undefined;
+    const cached = await getCachedUser(decoded.id);
+    const role = cached?.role as string | undefined;
     return { id: String(decoded.id), role };
   } catch {
     return null;
@@ -82,15 +72,24 @@ export const initSocketServer = (server: http.Server) => {
   io = new SocketIOServer(server, {
     cors: {
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || isAllowedSocketOrigin(origin)) {
           callback(null, true);
           return;
         }
 
-        callback(new Error(`Origin ${origin} not allowed by socket CORS`));
+        callback(new Error("Origin not allowed by socket CORS"));
       },
       credentials: true,
       methods: ["GET", "POST"],
+    },
+    allowRequest: (request, callback) => {
+      const origin = request.headers.origin;
+      callback(
+        origin === undefined || isAllowedSocketOrigin(origin)
+          ? null
+          : "Origin not allowed",
+        origin === undefined || isAllowedSocketOrigin(origin)
+      );
     },
   });
 

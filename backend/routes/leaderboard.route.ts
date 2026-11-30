@@ -11,6 +11,7 @@ import {
   getCeeRankers,
   updateCeeRanker,
 } from "../controllers/ceeRanker.controller";
+import { adminSensitiveLimiter } from "../utils/rateLimit";
 
 const leaderboardRouter = express.Router();
 
@@ -23,9 +24,33 @@ leaderboardRouter.get(
 
 // CEE toppers ("CEE rankers") — managed by the admin, public to read
 leaderboardRouter.get("/cee-rankers", getCeeRankers);
-leaderboardRouter.get("/admin/cee-rankers", isAutheticated, authorizeRoles("admin"), getAdminCeeRankers);
-leaderboardRouter.post("/admin/cee-ranker", isAutheticated, authorizeRoles("admin"), createCeeRanker);
-leaderboardRouter.put("/admin/cee-ranker/:id", isAutheticated, authorizeRoles("admin"), updateCeeRanker);
-leaderboardRouter.delete("/admin/cee-ranker/:id", isAutheticated, authorizeRoles("admin"), deleteCeeRanker);
+leaderboardRouter.get(
+  "/admin/cee-rankers",
+  isAutheticated,
+  authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  getAdminCeeRankers
+);
+leaderboardRouter.post(
+  "/admin/cee-ranker",
+  isAutheticated,
+  authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  createCeeRanker
+);
+leaderboardRouter.put(
+  "/admin/cee-ranker/:id",
+  isAutheticated,
+  authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  updateCeeRanker
+);
+leaderboardRouter.delete(
+  "/admin/cee-ranker/:id",
+  isAutheticated,
+  authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  deleteCeeRanker
+);
 
 export default leaderboardRouter;

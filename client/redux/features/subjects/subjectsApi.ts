@@ -1,4 +1,5 @@
 import { apiSlice } from "../api/apiSlice";
+import { clearCsrfToken, getCsrfToken } from "../../../app/utils/csrf";
 
 export interface Subject {
   _id: string;
@@ -165,27 +166,47 @@ export const uploadSubjectFile = (
   onProgress: (percent: number) => void
 ) => {
   const xhr = new XMLHttpRequest();
-  const done = new Promise<{ kind: string; public_id: string; url: string; thumbnail_url?: string }>(
-    (resolve, reject) => {
-      xhr.open("POST", `${process.env.NEXT_PUBLIC_SERVER_URI}/admin/subjects/${subjectId}/upload`);
-      xhr.withCredentials = true;
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-      };
-      xhr.onload = () => {
-        let data: any = {};
-        try {
-          data = JSON.parse(xhr.responseText);
-        } catch {}
-        if (xhr.status >= 200 && xhr.status < 300 && data?.file?.url) resolve(data.file);
-        else reject(new Error(data?.message || `Upload failed (${xhr.status})`));
-      };
-      xhr.onerror = () => reject(new Error("Network error while uploading"));
-      xhr.onabort = () => reject(new Error("Upload cancelled"));
-      const form = new FormData();
-      form.append("file", file);
-      xhr.send(form);
-    }
+  let cancelled = false;
+  const abort = xhr.abort.bind(xhr);
+  xhr.abort = () => {
+    cancelled = true;
+    abort();
+  };
+  const done = getCsrfToken().then(
+    (csrfToken) =>
+      new Promise<{ kind: string; public_id: string; url: string; thumbnail_url?: string }>(
+        (resolve, reject) => {
+          if (cancelled) {
+            reject(new Error("Upload cancelled"));
+            return;
+          }
+          xhr.open("POST", `${process.env.NEXT_PUBLIC_SERVER_URI}/admin/subjects/${subjectId}/upload`);
+          xhr.withCredentials = true;
+          xhr.setRequestHeader("X-CSRF-Token", csrfToken);
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+          };
+          xhr.onload = () => {
+            let data: any = {};
+            try {
+              data = JSON.parse(xhr.responseText);
+            } catch {}
+            if (
+              xhr.status === 403 &&
+              data?.code === "CSRF_TOKEN_REJECTED"
+            ) {
+              clearCsrfToken();
+            }
+            if (xhr.status >= 200 && xhr.status < 300 && data?.file?.url) resolve(data.file);
+            else reject(new Error(data?.message || `Upload failed (${xhr.status})`));
+          };
+          xhr.onerror = () => reject(new Error("Network error while uploading"));
+          xhr.onabort = () => reject(new Error("Upload cancelled"));
+          const form = new FormData();
+          form.append("file", file);
+          xhr.send(form);
+        }
+      ),
   );
   return { xhr, done };
 };

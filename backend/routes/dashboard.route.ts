@@ -16,6 +16,7 @@ import {
   deleteMockTest,
   getMyMockTests,
 } from "../controllers/mockTest.controller";
+import { adminSensitiveLimiter } from "../utils/rateLimit";
 
 const dashboardRouter = express.Router();
 
@@ -30,6 +31,7 @@ dashboardRouter.get(
   "/user-study/:userId",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   getUserStudyAnalytics
 );
 
@@ -37,12 +39,14 @@ dashboardRouter.get(
   "/admin/study-overview",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   getStudyOverview
 );
 dashboardRouter.get(
   "/admin/study-sessions",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   getAllStudySessions
 );
 

@@ -2,6 +2,10 @@ import express from "express";
 import multer from "multer";
 import { authorizeRoles, isAutheticated } from "../middleware/auth";
 import {
+  adminSensitiveLimiter,
+  uploadLimiter,
+} from "../utils/rateLimit";
+import {
   bulkImportQuiz,
   deleteQuiz,
   downloadQuizTemplate,
@@ -23,18 +27,32 @@ quizRouter.get("/get-quiz-categories", getQuizCategories);
 quizRouter.get("/get-quiz/:id", getSingleQuiz);
 
 // admin — single quiz CRUD
-quizRouter.post("/create-quiz", isAutheticated, authorizeRoles("admin"), uploadQuiz);
-quizRouter.put("/edit-quiz/:id", isAutheticated, authorizeRoles("admin"), editQuiz);
+quizRouter.post(
+  "/create-quiz",
+  isAutheticated,
+  authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  uploadQuiz
+);
+quizRouter.put(
+  "/edit-quiz/:id",
+  isAutheticated,
+  authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  editQuiz
+);
 quizRouter.delete(
   "/delete-quiz/:id",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   deleteQuiz
 );
 quizRouter.get(
   "/get-admin-quizzes",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   getAdminQuizzes
 );
 
@@ -47,6 +65,8 @@ quizRouter.post(
   "/upload-quiz-image",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  uploadLimiter,
   imageUpload.single("image"),
   uploadQuizImage
 );
@@ -56,12 +76,15 @@ quizRouter.get(
   "/quiz-template",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   downloadQuizTemplate
 );
 quizRouter.post(
   "/bulk-import-quiz",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  uploadLimiter,
   upload.single("file"),
   bulkImportQuiz
 );

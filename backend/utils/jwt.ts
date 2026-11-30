@@ -1,7 +1,12 @@
 require("dotenv").config();
 import { Response } from "express";
 import { IUser } from "../models/user.model";
-import { redis } from "./redis";
+import { setCachedUser, setSessionRefreshState } from "./session";
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  REFRESH_TOKEN_TTL_SECONDS,
+  newTokenId,
+} from "./token";
 
 interface ITokenOptions {
   expires: Date;
@@ -9,51 +14,59 @@ interface ITokenOptions {
   httpOnly: boolean;
   sameSite: "lax" | "strict" | "none" | undefined;
   secure?: boolean;
+  path: string;
 }
 
-// parse enviroment variables to integrates with fallback values
- const accessTokenExpire = parseInt(
-  process.env.ACCESS_TOKEN_EXPIRE || "300",
-  10
-);
-const refreshTokenExpire = parseInt(
-  process.env.REFRESH_TOKEN_EXPIRE || "1200",
-  10
-);
-
-// cross-subdomain deployments (lms.* -> apilms.*) need SameSite=None over HTTPS
 const isProduction = process.env.NODE_ENV === "production";
 
-// options for cookies
 export const accessTokenOptions: ITokenOptions = {
-  expires: new Date(Date.now() + accessTokenExpire * 60  * 60 * 1000),
-  maxAge: accessTokenExpire * 60 * 60 * 1000,
+  expires: new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000),
+  maxAge: ACCESS_TOKEN_TTL_SECONDS * 1000,
   httpOnly: true,
   sameSite: isProduction ? "none" : "lax",
   secure: isProduction,
+  path: "/",
 };
 
 export const refreshTokenOptions: ITokenOptions = {
-  expires: new Date(Date.now() + refreshTokenExpire * 24 * 60 * 60 * 1000),
-  maxAge: refreshTokenExpire * 24 * 60 * 60 * 1000,
+  expires: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
+  maxAge: REFRESH_TOKEN_TTL_SECONDS * 1000,
   httpOnly: true,
   sameSite: isProduction ? "none" : "lax",
   secure: isProduction,
+  path: "/",
 };
 
-export const sendToken = (
+const clearCookieOptions = {
+  httpOnly: true,
+  sameSite: isProduction ? ("none" as const) : ("lax" as const),
+  secure: isProduction,
+  path: "/",
+  maxAge: 0,
+  expires: new Date(0),
+};
+
+export const clearAuthCookies = (res: Response): void => {
+  res.cookie("access_token", "", clearCookieOptions);
+  res.cookie("refresh_token", "", clearCookieOptions);
+};
+
+export const sendToken = async (
   user: IUser,
   statusCode: number,
   res: Response,
-  sessionId: string
+  sessionId: string,
+  familyId: string = sessionId
 ) => {
-  const accessToken = user.SignAccessToken(sessionId);
-  const refreshToken = user.SignRefreshToken(sessionId);
+  const refreshJti = newTokenId();
+  const accessToken = user.SignAccessToken(sessionId, familyId);
+  const refreshToken = user.SignRefreshToken(sessionId, familyId, refreshJti);
 
-  const userPayload = { ...user.toJSON() } as Record<string, any>;
+  await setSessionRefreshState(String(user._id), sessionId, familyId, refreshJti);
+  await setCachedUser(String(user._id), user);
+
+  const userPayload = { ...(user.toJSON?.() ?? user) } as Record<string, any>;
   delete userPayload.password;
-
-  redis.set(user._id, JSON.stringify(userPayload) as any);
 
   res.cookie("access_token", accessToken, accessTokenOptions);
   res.cookie("refresh_token", refreshToken, refreshTokenOptions);

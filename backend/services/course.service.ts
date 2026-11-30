@@ -4,6 +4,7 @@ import LiveClassModel from "../models/liveclass.model";
 import QuizModel from "../models/quiz.model";
 import { invalidateQuizCache } from "../utils/quizCache";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
+import { hasActiveSubscription } from "./subscription.service";
 
 // a user.courses entry still grants access (no expiry = lifetime)
 export const isCourseEntryActive = (entry: any, now = Date.now()): boolean => {
@@ -28,6 +29,65 @@ export const canAccessCourse = (user: any, course: any): boolean => {
   if (!user) return false;
   if (user.role === "admin") return true;
   return Boolean(activeCourseEntry(user, String(course?._id))) || Number(course?.price) === 0;
+};
+
+export type VideoPlaybackAuthorization = {
+  allowed: boolean;
+  reason?: "authentication_required" | "video_not_found" | "forbidden";
+  course?: any;
+  lesson?: any;
+  preview?: boolean;
+};
+
+const configuredSubscriptionCourseIds = (): string[] =>
+  (process.env.SUBSCRIPTION_VIDEO_COURSE_IDS || "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+
+export const authorizeVideoPlayback = async (
+  user: any,
+  videoId: string
+): Promise<VideoPlaybackAuthorization> => {
+  if (!user) return { allowed: false, reason: "authentication_required" };
+  if (typeof videoId !== "string" || !videoId.trim()) {
+    return { allowed: false, reason: "video_not_found" };
+  }
+
+  const course = await CourseModel.findOne({
+    $or: [{ "courseData.videoUrl": videoId }, { demoUrl: videoId }],
+  });
+  if (!course) return { allowed: false, reason: "video_not_found" };
+
+  const lesson =
+    (course.courseData ?? []).find(
+      (item: any) => String(item.videoUrl) === videoId
+    ) ??
+    (String(course.demoUrl ?? "").trim() === videoId
+      ? { videoUrl: videoId, subject: "", title: "Demo" }
+      : null);
+  if (!lesson) return { allowed: false, reason: "video_not_found" };
+
+  const access = getCourseAccess(user, course);
+  const subject = String(lesson.subject ?? "").trim();
+  const unlockedByCourse =
+    access.full || Boolean(subject && access.subjects.includes(subject));
+  const preview = String(course.demoUrl ?? "").trim() === videoId;
+  const subscriptionCourseIds = configuredSubscriptionCourseIds();
+  const unlockedBySubscription =
+    subscriptionCourseIds.includes(String(course._id)) &&
+    Boolean(await hasActiveSubscription(String(user._id)));
+
+  if (!unlockedByCourse && !preview && !unlockedBySubscription) {
+    return { allowed: false, reason: "forbidden" };
+  }
+
+  return {
+    allowed: true,
+    course,
+    lesson,
+    preview: preview && !unlockedByCourse && !unlockedBySubscription,
+  };
 };
 
 // grant (or renew) batch access after an approved payment / manual permit.

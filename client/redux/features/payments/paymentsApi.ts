@@ -41,6 +41,12 @@ interface MethodEnvelope {
 interface PaymentsEnvelope {
   success: boolean;
   payments: Payment[];
+  pagination?: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
   stats: {
     pendingCount: number;
     approvedCount: number;
@@ -201,7 +207,13 @@ export const paymentsApi = apiSlice.injectEndpoints({
 
     getAdminPayments: builder.query<
       PaymentsEnvelope,
-      { status?: string; q?: string; from?: string; to?: string } | undefined
+      {
+        status?: string;
+        q?: string;
+        from?: string;
+        to?: string;
+        page?: number;
+      } | undefined
     >({
       query: (filters) => {
         const params = new URLSearchParams();
@@ -209,6 +221,7 @@ export const paymentsApi = apiSlice.injectEndpoints({
         if (filters?.q) params.set("q", filters.q);
         if (filters?.from) params.set("from", filters.from);
         if (filters?.to) params.set("to", filters.to);
+        if (filters?.page) params.set("page", String(filters.page));
         const qs = params.toString();
         return {
           url: `admin/get-payments${qs ? `?${qs}` : ""}`,

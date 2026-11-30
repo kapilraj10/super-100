@@ -1,5 +1,5 @@
 "use client";
-import React, { FC, useState } from "react";
+import React, { FC, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
   useApprovePaymentMutation,
@@ -9,6 +9,7 @@ import {
 } from "@/redux/features/payments/paymentsApi";
 
 const statusTabs = ["ALL", "PENDING", "APPROVED", "REJECTED"];
+const PAGE_SIZE = 10;
 
 const statusColor: Record<string, string> = {
   PENDING: "bg-yellow-100 text-yellow-700",
@@ -18,16 +19,26 @@ const statusColor: Record<string, string> = {
 
 const AdminPayments: FC = () => {
   const [status, setStatus] = useState("PENDING");
+  const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<any>(null);
   const [rejectReason, setRejectReason] = useState("");
 
-  const filters: any = { status: status === "ALL" ? undefined : status };
-  if (query) filters.q = query;
-  const { data, isLoading, refetch } =
+  const filters = {
+    status: status === "ALL" ? undefined : status,
+    q: query || undefined,
+    page,
+  };
+  const { currentData: data, isLoading, isFetching, refetch } =
     useGetAdminPaymentsQuery(filters, {});
+
+  useEffect(() => {
+    if (data?.pagination && data.pagination.page !== page) {
+      setPage(data.pagination.page);
+    }
+  }, [data?.pagination, page]);
 
   const [approvePayment, { isLoading: approving }] =
     useApprovePaymentMutation();
@@ -36,6 +47,9 @@ const AdminPayments: FC = () => {
 
   const payments = data?.payments ?? [];
   const stats = data?.stats;
+  const totalPayments = data?.pagination?.total ?? 0;
+  const totalPages = data?.pagination?.totalPages ?? 1;
+  const currentPage = data?.pagination?.page ?? page;
 
   const handleApprove = async (p: any) => {
     if (
@@ -127,7 +141,10 @@ const AdminPayments: FC = () => {
         {statusTabs.map((t) => (
           <button
             key={t}
-            onClick={() => setStatus(t)}
+            onClick={() => {
+              setStatus(t);
+              setPage(1);
+            }}
             className={`px-4 py-1.5 rounded-full text-[13px] font-medium ${
               status === t
                 ? "bg-brand-600 text-white"
@@ -141,6 +158,7 @@ const AdminPayments: FC = () => {
           onSubmit={(e) => {
             e.preventDefault();
             setQuery(q.trim());
+            setPage(1);
           }}
           className="flex gap-2 ml-auto"
         >
@@ -157,7 +175,7 @@ const AdminPayments: FC = () => {
       </div>
 
       {/* table */}
-      {isLoading ? (
+      {isLoading || (!data && isFetching) ? (
         <p className="text-surface-500 mt-6">Loading…</p>
       ) : payments.length === 0 ? (
         <p className="text-surface-500 dark:text-surface-400 mt-6">
@@ -294,6 +312,37 @@ const AdminPayments: FC = () => {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {totalPayments > PAGE_SIZE && (
+        <div className="flex items-center justify-between gap-3 mt-4 text-[13px] text-surface-500">
+          <span>
+            Showing {(currentPage - 1) * PAGE_SIZE + 1}–
+            {Math.min(currentPage * PAGE_SIZE, totalPayments)} of{" "}
+            {totalPayments} payments
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              disabled={currentPage <= 1 || isFetching}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              className="px-3 py-1.5 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span className="px-2">
+              {currentPage}/{totalPages}
+            </span>
+            <button
+              disabled={currentPage >= totalPages || isFetching}
+              onClick={() =>
+                setPage((current) => Math.min(totalPages, current + 1))
+              }
+              className="px-3 py-1.5 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
         </div>
       )}
 
