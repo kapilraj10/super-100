@@ -21,25 +21,46 @@ import {
   updateUserInfo,
   updateUserRole,
 } from "../controllers/user.controller";
-import { authorizeRoles, isAutheticated, optionalAuth } from "../middleware/auth";
-import { strictLimiter } from "../utils/rateLimit";
+import {
+  authorizeRoles,
+  isAutheticated,
+  protectLogout,
+  rejectLegacyLogout,
+} from "../middleware/auth";
+import {
+  adminSensitiveLimiter,
+  loginLimiter,
+  otpLimiter,
+  passwordResetLimiter,
+  refreshLimiter,
+  registrationLimiter,
+  uploadLimiter,
+} from "../utils/rateLimit";
 const userRouter = express.Router();
 
-userRouter.post("/registration", strictLimiter, registrationUser);
+userRouter.post("/registration", registrationLimiter, registrationUser);
 
-userRouter.post("/activate-user", strictLimiter, activateUser);
+userRouter.post("/activate-user", otpLimiter, activateUser);
 
-userRouter.post("/resend-activation-otp", strictLimiter, resendActivationOtp);
+userRouter.post("/resend-activation-otp", otpLimiter, resendActivationOtp);
 
-userRouter.post("/login", strictLimiter, loginUser);
+userRouter.post("/login", loginLimiter, loginUser);
 
-userRouter.post("/forgot-password", strictLimiter, forgotPassword);
+userRouter.post("/forgot-password", passwordResetLimiter, forgotPassword);
 
-userRouter.post("/reset-password", strictLimiter, resetPassword);
+userRouter.post("/reset-password", passwordResetLimiter, resetPassword);
 
-userRouter.get("/refreshtoken", refreshTokenUser);
+userRouter.post("/refreshtoken", refreshLimiter, refreshTokenUser);
+userRouter.get("/refreshtoken", (_req, res) => {
+  res.setHeader("Allow", "POST");
+  res.status(405).json({
+    success: false,
+    message: "Refresh requires POST",
+  });
+});
 
-userRouter.get("/logout", optionalAuth, logoutUser);
+userRouter.get("/logout", rejectLegacyLogout);
+userRouter.post("/logout", protectLogout, logoutUser);
 
 userRouter.get("/me", isAutheticated, getUserInfo);
 
@@ -51,12 +72,18 @@ userRouter.put("/update-user-info",isAutheticated, updateUserInfo);
 
 userRouter.put("/update-user-password", isAutheticated, updatePassword);
 
-userRouter.put("/update-user-avatar", isAutheticated, updateProfilePicture);
+userRouter.put(
+  "/update-user-avatar",
+  isAutheticated,
+  uploadLimiter,
+  updateProfilePicture
+);
 
 userRouter.get(
   "/get-users",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   getAllUsers
 );
 
@@ -64,6 +91,7 @@ userRouter.put(
   "/update-user",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   updateUserRole
 );
 
@@ -71,6 +99,7 @@ userRouter.delete(
   "/delete-user/:id",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   deleteUser
 );
 
@@ -78,18 +107,21 @@ userRouter.get(
   "/admin/users/:id/sessions",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   getUserSessionsAdmin
 );
 userRouter.delete(
   "/admin/users/:id/sessions",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   removeUserSessionsAdmin
 );
 userRouter.delete(
   "/admin/users/:id/sessions/:sessionId",
   isAutheticated,
   authorizeRoles("admin"),
+  adminSensitiveLimiter,
   removeUserSessionsAdmin
 );
 

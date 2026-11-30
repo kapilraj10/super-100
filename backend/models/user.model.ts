@@ -1,7 +1,7 @@
 require("dotenv").config();
 import mongoose, { Document, Model, Schema } from "mongoose";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
+import { signAccessToken, signRefreshToken } from "../utils/token";
 
 const emailRegexPattern: RegExp = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -19,15 +19,28 @@ export interface IUser extends Document {
   role: string;
   isVerified: boolean;
   // batch access. expiresAt missing/null = lifetime (all pre-existing rows)
-  courses: Array<{ courseId: string; grantedAt?: Date; expiresAt?: Date | null }>;
+  courses: Array<{
+    courseId: string;
+    grantedAt?: Date;
+    expiresAt?: Date | null;
+    entitlementSource?: "payment" | "subject_bundle" | "other";
+    coursePaymentIntentIds?: string[];
+    unattributedSource?: boolean;
+  }>;
   // individually purchased subjects of a course (full-course owners are in `courses`)
-  subjects: Array<{ courseId: string; subject: string }>;
+  subjects: Array<{
+    courseId: string;
+    subject: string;
+    entitlementSource?: "payment" | "other";
+    paymentIntentIds?: string[];
+    unattributedSource?: boolean;
+  }>;
   examType?: string;
   targetYear?: string;
   pushTokens?: string[];
   comparePassword: (password: string) => Promise<boolean>;
-  SignAccessToken: (sessionId: string) => string;
-  SignRefreshToken: (sessionId: string) => string;
+  SignAccessToken: (sessionId: string, familyId?: string) => string;
+  SignRefreshToken: (sessionId: string, familyId?: string, jti?: string) => string;
 }
 
 const userSchema: Schema<IUser> = new mongoose.Schema(
@@ -76,6 +89,12 @@ const userSchema: Schema<IUser> = new mongoose.Schema(
         courseId: String,
         grantedAt: { type: Date },
         expiresAt: { type: Date, default: null },
+        entitlementSource: {
+          type: String,
+          enum: ["payment", "subject_bundle", "other"],
+        },
+        coursePaymentIntentIds: { type: [String], default: undefined },
+        unattributedSource: { type: Boolean, default: false },
       },
     ],
     subjects: [
@@ -83,6 +102,9 @@ const userSchema: Schema<IUser> = new mongoose.Schema(
         _id: false,
         courseId: String,
         subject: String,
+        entitlementSource: { type: String, enum: ["payment", "other"] },
+        paymentIntentIds: { type: [String], default: undefined },
+        unattributedSource: { type: Boolean, default: false },
       },
     ],
     examType: {
@@ -113,17 +135,17 @@ userSchema.pre<IUser>("save", async function (next) {
 });
 
 // sign access token
-userSchema.methods.SignAccessToken = function (sessionId: string) {
-  return jwt.sign({ id: this._id, sessionId }, process.env.ACCESS_TOKEN || "", {
-    expiresIn: "5m",
-  });
+userSchema.methods.SignAccessToken = function (sessionId: string, familyId?: string) {
+  return signAccessToken(String(this._id), sessionId, familyId);
 };
 
 // sign refresh token
-userSchema.methods.SignRefreshToken = function (sessionId: string) {
-  return jwt.sign({ id: this._id, sessionId }, process.env.REFRESH_TOKEN || "", {
-    expiresIn: "3d",
-  });
+userSchema.methods.SignRefreshToken = function (
+  sessionId: string,
+  familyId?: string,
+  jti?: string
+) {
+  return signRefreshToken(String(this._id), sessionId, familyId, jti);
 };
 
 // compare password

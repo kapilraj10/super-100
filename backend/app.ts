@@ -1,7 +1,8 @@
 require("dotenv").config();
 import express, { NextFunction, Request, Response } from "express";
+import mongoose from "mongoose";
 export const app = express();
-app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
+app.set("trust proxy", false);
 import http from "http";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -25,43 +26,47 @@ import chatRouter from "./routes/chat.route";
 import routineRouter from "./routes/routine.route";
 import subjectRouter from "./routes/subject.route";
 import aboutRouter from "./routes/about.route";
+import trafficRouter from "./routes/traffic.route";
 import { globalLimiter } from "./utils/rateLimit";
 import connectDB from "./utils/db";
 import { initSocketServer } from "./socketServer";
 import { assertZoomConfig } from "./services/zoom.service";
+import { csrfProtection, issueCsrfToken } from "./middleware/csrf";
+import { isAllowedOrigin } from "./utils/originSecurity";
+import { verifiedClientIpMiddleware } from "./utils/proxySecurity";
+import { trafficCollector } from "./middleware/trafficCollector";
+import { ipBlockEnforcement } from "./middleware/ipBlockEnforcement";
+import { createApiSecurityHeaders } from "./middleware/securityHeaders";
+import { redis } from "./utils/redis";
 
 // fail fast on boot when the Zoom credentials are missing
 assertZoomConfig();
 
-const allowedOrigins = [
-  "https://super100.online",
-  "https://apilms.kapilrajkc.com.np",
-  "http://localhost:3000",
-  ...(process.env.ORIGIN
-    ? process.env.ORIGIN.split(",")
-      .map((origin) => origin.trim())
-      .filter(Boolean)
-    : []),
-];
+app.use(createApiSecurityHeaders());
+app.use(verifiedClientIpMiddleware);
+app.use(trafficCollector);
 
 // cors => cross origin resource sharing
 // origin: process.env.ORIGIN,
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || isAllowedOrigin(origin)) {
         callback(null, true);
         return;
       }
 
-      callback(new Error(`Origin ${origin} not allowed by CORS`));
+      callback(new Error("Origin not allowed by CORS"));
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
   }),
 );
 // app.use(cors({ origin: process.env.ORIGIN, credentials: true, }))
+
+app.use(ipBlockEnforcement);
+app.use("/api/v1", globalLimiter);
 
 // body parser — registered after cors so errors it raises (e.g. 413 payload
 // too large) still carry CORS headers and reach the browser readably.
@@ -70,15 +75,28 @@ app.use(express.json({ limit: "150mb" }));
 
 // cookie parser
 app.use(cookieParser());
+app.use(csrfProtection);
+app.get("/api/v1/csrf-token", issueCsrfToken);
+app.get("/health/ready", async (_req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    res.sendStatus(503);
+    return;
+  }
+
+  try {
+    await redis.ping();
+    res.sendStatus(200);
+  } catch {
+    console.error("Readiness probe failed: Redis ping did not succeed");
+    res.sendStatus(503);
+  }
+});
 app.get("/", (_req, res) => {
   res.status(200).json({
     success: true,
     message: "Super100 API is running"
   });
 });
-
-// apply the limiter BEFORE routes so it actually protects them
-app.use(globalLimiter);
 
 // routes
 app.use(
@@ -102,6 +120,7 @@ app.use(
   routineRouter,
   subjectRouter,
   aboutRouter,
+  trafficRouter,
 );
 
 // testing api

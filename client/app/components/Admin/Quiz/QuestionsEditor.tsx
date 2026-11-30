@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import toast from "react-hot-toast";
 import { styles } from "@/app/styles/style";
 import { FiArrowDown, FiArrowUp, FiImage, FiPlus, FiTrash2, FiX } from "react-icons/fi";
+import { clearCsrfToken, getCsrfToken } from "@/app/utils/csrf";
 
 export const ANSWER_LETTERS = ["A", "B", "C", "D"] as const;
 
@@ -94,11 +95,20 @@ export const toPayloadQuestions = (questions: FormQuestion[]) =>
 const uploadQuizImage = async (file: File): Promise<string> => {
   const form = new FormData();
   form.append("image", file);
+  const csrfToken = await getCsrfToken();
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_SERVER_URI}/upload-quiz-image`,
-    { method: "POST", body: form, credentials: "include" },
+    {
+      method: "POST",
+      body: form,
+      credentials: "include",
+      headers: { "X-CSRF-Token": csrfToken },
+    },
   );
   const data = await res.json().catch(() => ({}));
+  if (res.status === 403 && data?.code === "CSRF_TOKEN_REJECTED") {
+    clearCsrfToken();
+  }
   if (!res.ok || !data?.url)
     throw new Error(data?.message || `Image upload failed (${res.status})`);
   return data.url;

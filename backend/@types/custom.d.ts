@@ -7,6 +7,7 @@ declare global {
             user?: IUser
             // current request's session id, populated by authenticated/optionalAuth middleware
             sessionId?: string
+            verifiedClientIp?: string
         }
     }
 }

@@ -1,6 +1,7 @@
 import { styles } from "@/app/styles/style";
 import React, { useEffect, useState } from "react";
 import { MdOutlineCloudUpload } from "react-icons/md";
+import { clearCsrfToken, getCsrfToken } from "@/app/utils/csrf";
 
 export type VideoUpload = {
   fileName: string;
@@ -15,34 +16,54 @@ export const uploadVideoFile = (
   onProgress: (percent: number) => void,
 ) => {
   const xhr = new XMLHttpRequest();
-  const done = new Promise<string>((resolve, reject) => {
-    xhr.open(
-      "POST",
-      `${process.env.NEXT_PUBLIC_SERVER_URI}/upload-course-video`,
-    );
-    xhr.withCredentials = true;
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable)
-        onProgress(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => {
-      let data: any = {};
-      try {
-        data = JSON.parse(xhr.responseText);
-      } catch {}
-      if (xhr.status >= 200 && xhr.status < 300 && data?.video?.url) {
-        resolve(data.video.url);
-      } else {
-        reject(new Error(data?.message || `Upload failed (${xhr.status})`));
-      }
-    };
-    xhr.onerror = () =>
-      reject(new Error("Network error while uploading video"));
-    xhr.onabort = () => reject(new Error("Upload cancelled"));
-    const form = new FormData();
-    form.append("video", file);
-    xhr.send(form);
-  });
+  let cancelled = false;
+  const abort = xhr.abort.bind(xhr);
+  xhr.abort = () => {
+    cancelled = true;
+    abort();
+  };
+  const done = getCsrfToken().then(
+    (csrfToken) =>
+      new Promise<string>((resolve, reject) => {
+        if (cancelled) {
+          reject(new Error("Upload cancelled"));
+          return;
+        }
+        xhr.open(
+          "POST",
+          `${process.env.NEXT_PUBLIC_SERVER_URI}/upload-course-video`,
+        );
+        xhr.withCredentials = true;
+        xhr.setRequestHeader("X-CSRF-Token", csrfToken);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable)
+            onProgress(Math.round((e.loaded / e.total) * 100));
+        };
+        xhr.onload = () => {
+          let data: any = {};
+          try {
+            data = JSON.parse(xhr.responseText);
+          } catch {}
+          if (
+            xhr.status === 403 &&
+            data?.code === "CSRF_TOKEN_REJECTED"
+          ) {
+            clearCsrfToken();
+          }
+          if (xhr.status >= 200 && xhr.status < 300 && data?.video?.url) {
+            resolve(data.video.url);
+          } else {
+            reject(new Error(data?.message || `Upload failed (${xhr.status})`));
+          }
+        };
+        xhr.onerror = () =>
+          reject(new Error("Network error while uploading video"));
+        xhr.onabort = () => reject(new Error("Upload cancelled"));
+        const form = new FormData();
+        form.append("video", file);
+        xhr.send(form);
+      }),
+  );
   return { xhr, done };
 };
 

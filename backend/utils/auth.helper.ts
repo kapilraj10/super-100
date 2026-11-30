@@ -1,5 +1,13 @@
 require("dotenv").config();
-import jwt, { Secret } from "jsonwebtoken";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomInt,
+  randomBytes,
+  timingSafeEqual,
+} from "crypto";
 import ErrorHandler from "./ErrorHandler";
 import { redis } from "./redis";
 import sendMail from "./sendMail";
@@ -24,14 +32,25 @@ export const normalizePhone = (value: unknown): string | null => {
   return /^9\d{9}$/.test(digits) ? digits : null;
 };
 
-interface ActivationToken {
+export interface ActivationToken {
   token: string;
   activationCode: string;
 }
 
-interface ActivationTokenPayload {
+export interface ActivationTokenPayload {
   user: PendingRegistrationUser;
-  activationCode: string;
+  activationCodeHash: string;
+}
+
+interface StoredActivationRecord {
+  name: string;
+  email: string;
+  phone: string;
+  activationCodeHash: string;
+  encryptedPassword: string;
+  iv: string;
+  authTag: string;
+  expiresAt: number;
 }
 
 const OTP_COOLDOWN_SECONDS = 60;
@@ -131,31 +150,136 @@ export const clearOtpAttempts = async (email: string): Promise<void> => {
   await redis.del(otpKey("otp_attempts", email));
 };
 
-export const createActivationToken = (
+const ACTIVATION_TTL_SECONDS = 5 * 60;
+const activationEncryptionKey = (): Buffer => {
+  const secret = process.env.ACTIVATION_SECRET;
+  if (
+    !secret ||
+    secret.length < 32 ||
+    secret.startsWith("replace_with_") ||
+    secret.startsWith("your_")
+  ) {
+    throw new ErrorHandler(
+      "ACTIVATION_SECRET must be set to a unique secret of at least 32 characters",
+      500
+    );
+  }
+  return createHash("sha256")
+    .update(`${secret}:activation-encryption`)
+    .digest();
+};
+
+const sha256 = (value: string): Buffer => createHash("sha256").update(value).digest();
+const activationCodeDigest = (code: string): Buffer =>
+  createHmac("sha256", activationEncryptionKey()).update(code).digest();
+const activationKey = (tokenHash: string) => `activation:${tokenHash}`;
+
+export const matchesActivationCode = (
+  payload: ActivationTokenPayload,
+  code: string
+): boolean => {
+  const expected = Buffer.from(payload.activationCodeHash, "hex");
+  const actual = activationCodeDigest(String(code));
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+};
+
+const readActivationRecord = async (
+  token: string,
+  ignoreExpiration: boolean
+): Promise<StoredActivationRecord> => {
+  const raw = await redis.get(activationKey(sha256(token).toString("hex")));
+  if (!raw) throw new ErrorHandler("Invalid or expired activation token", 400);
+  const record = JSON.parse(raw) as StoredActivationRecord;
+  if (!ignoreExpiration && Date.now() > record.expiresAt) {
+    throw new ErrorHandler("Activation token expired", 400);
+  }
+  return record;
+};
+
+const decryptPassword = (record: StoredActivationRecord): string => {
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    activationEncryptionKey(),
+    Buffer.from(record.iv, "base64")
+  );
+  decipher.setAuthTag(Buffer.from(record.authTag, "base64"));
+  return Buffer.concat([
+    decipher.update(Buffer.from(record.encryptedPassword, "base64")),
+    decipher.final(),
+  ]).toString("utf8");
+};
+
+export const createActivationToken = async (
   user: PendingRegistrationUser
-): ActivationToken => {
-  const activationCode = Math.floor(1000 + Math.random() * 9000).toString();
-  const token = jwt.sign(
-    { user, activationCode },
-    process.env.ACTIVATION_SECRET as Secret,
-    { expiresIn: "5m" }
+): Promise<ActivationToken> => {
+  const activationCode = randomInt(1000, 10000).toString();
+  const token = randomBytes(32).toString("base64url");
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", activationEncryptionKey(), iv);
+  const encryptedPassword = Buffer.concat([
+    cipher.update(user.password, "utf8"),
+    cipher.final(),
+  ]).toString("base64");
+
+  const record: StoredActivationRecord = {
+    name: user.name,
+    email: user.email,
+    phone: user.phone || "",
+    activationCodeHash: activationCodeDigest(activationCode).toString("hex"),
+    encryptedPassword,
+    iv: iv.toString("base64"),
+    authTag: cipher.getAuthTag().toString("base64"),
+    expiresAt: Date.now() + ACTIVATION_TTL_SECONDS * 1000,
+  };
+
+  await redis.set(
+    activationKey(sha256(token).toString("hex")),
+    JSON.stringify(record),
+    "EX",
+    ACTIVATION_TTL_SECONDS
   );
 
   return { token, activationCode };
 };
 
-export const verifyActivationToken = (
+export const verifyActivationToken = async (
   token: string,
   ignoreExpiration = false
-): ActivationTokenPayload =>
-  jwt.verify(token, process.env.ACTIVATION_SECRET as string, {
-    ignoreExpiration,
-  }) as ActivationTokenPayload;
+): Promise<ActivationTokenPayload> => {
+  const record = await readActivationRecord(token, ignoreExpiration);
+  return {
+    user: {
+      name: record.name,
+      email: record.email,
+      phone: record.phone,
+      password: decryptPassword(record),
+    },
+    activationCodeHash: record.activationCodeHash,
+  };
+};
+
+export const consumeActivationToken = async (
+  token: string
+): Promise<PendingRegistrationUser> => {
+  const key = activationKey(sha256(token).toString("hex"));
+  const raw = await redis.getdel(key);
+  if (!raw) throw new ErrorHandler("Invalid or already used activation token", 400);
+  const record = JSON.parse(raw) as StoredActivationRecord;
+  if (Date.now() > record.expiresAt) {
+    throw new ErrorHandler("Activation token expired", 400);
+  }
+  return {
+    name: record.name,
+    email: record.email,
+    phone: record.phone,
+    password: decryptPassword(record),
+  };
+};
 
 export const sendActivationOtp = async (
   user: PendingRegistrationUser
 ): Promise<string> => {
-  const activationToken = createActivationToken(user);
+  const activationToken = await createActivationToken(user);
   const data = {
     user: { name: user.name },
     activationCode: activationToken.activationCode,

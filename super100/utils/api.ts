@@ -107,7 +107,7 @@ async function refreshSession(): Promise<boolean> {
 
   try {
     const response = await fetch(`${BASE_URL}/refreshtoken`, {
-      method: "GET",
+      method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-device-id": await getDeviceId(),
@@ -314,7 +314,7 @@ export function fetchCurrentUserOnce(): Promise<AuthUser | null> {
 
 export async function logoutUser(): Promise<void> {
   try {
-    await request("/logout", { method: "GET", auth: true });
+    await request("/logout", { method: "POST", auth: true });
   } catch {
     // best-effort: local session is cleared regardless
   } finally {

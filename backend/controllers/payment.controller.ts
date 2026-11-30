@@ -667,6 +667,8 @@ export const getAdminPayments = CatchAsyncError(
         from?: string;
         to?: string;
       };
+      const requestedPage = Number(req.query.page);
+      const pageSize = 10;
 
       const filter: Record<string, unknown> = {};
       if (status && ["PENDING", "APPROVED", "REJECTED"].includes(status)) {
@@ -703,9 +705,16 @@ export const getAdminPayments = CatchAsyncError(
         ];
       }
 
+      const total = await PaymentModel.countDocuments(filter);
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const page =
+        Number.isSafeInteger(requestedPage) && requestedPage > 0
+          ? Math.min(requestedPage, totalPages)
+          : 1;
       const payments = await PaymentModel.find(filter)
-        .sort({ createdAt: -1 })
-        .limit(200)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * pageSize)
+        .limit(pageSize)
         .lean();
 
       const courseIds = [...new Set(payments.map((p) => p.courseId).filter(Boolean))];
@@ -772,6 +781,12 @@ export const getAdminPayments = CatchAsyncError(
       res.status(200).json({
         success: true,
         payments: enriched,
+        pagination: {
+          page,
+          pageSize,
+          total,
+          totalPages,
+        },
         stats: {
           pendingCount: byStatus.get("PENDING")?.count ?? 0,
           approvedCount: byStatus.get("APPROVED")?.count ?? 0,

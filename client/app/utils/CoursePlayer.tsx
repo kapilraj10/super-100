@@ -1,6 +1,7 @@
 import React, { FC, useEffect, useState } from "react";
 import axios from "axios";
 import VideoPlayer from "./VideoPlayer";
+import { clearCsrfToken, getCsrfToken } from "./csrf";
 
 type Props = {
   videoUrl: string;
@@ -31,20 +32,26 @@ const CoursePlayer: FC<Props> = ({ videoUrl, title }) => {
       setPlayerType("html5");
     } else {
       setPlayerType("vdocipher");
-      axios
-        .post(
-          `${process.env.NEXT_PUBLIC_SERVER_URI}/getVdoCipherOTP`,
-          {
-            videoId: videoUrl,
-          },
-          {
-            withCredentials: true,
-          }
+      getCsrfToken()
+        .then((csrfToken) =>
+          axios.post(
+            `${process.env.NEXT_PUBLIC_SERVER_URI}/getVdoCipherOTP`,
+            {
+              videoId: videoUrl,
+            },
+            {
+              withCredentials: true,
+              headers: { "X-CSRF-Token": csrfToken },
+            }
+          )
         )
         .then((res) => {
           setVideoData(res.data);
         })
         .catch((err) => {
+          if (err?.response?.data?.code === "CSRF_TOKEN_REJECTED") {
+            clearCsrfToken();
+          }
           console.error("VdoCipher OTP Fetch Failed:", err);
         });
     }

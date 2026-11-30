@@ -12,6 +12,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Require development branch
+        if: github.ref != 'refs/heads/development'
+        run: |
+          echo "Images may only be published from the development branch." >&2
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -27,14 +33,14 @@ jobs:
         with:
           context: ./backend
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/super100-backend:development
+          tags: ghcr.io/${{ github.repository_owner }}/super100-backend:run-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Build and Push Client
         uses: docker/build-push-action@v6
         with:
           context: ./client
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/super100-client:development
+          tags: ghcr.io/${{ github.repository_owner }}/super100-client:run-${{ github.run_id }}-${{ github.run_attempt }}
           build-args: |
             NEXT_PUBLIC_SERVER_URI=https://api.super100.online/api/v1
             NEXT_PUBLIC_SOCKET_SERVER_URI=https://api.super100.online

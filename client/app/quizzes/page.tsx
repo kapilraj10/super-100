@@ -12,6 +12,7 @@ import ErrorState from "../components/ui/ErrorState";
 import { FiSearch, FiTarget, FiX } from "react-icons/fi";
 
 type Props = {};
+const PAGE_SIZE = 9;
 
 const QuizzesPage: FC<Props> = () => {
   const [open, setOpen] = useState(false);
@@ -19,6 +20,7 @@ const QuizzesPage: FC<Props> = () => {
   const [category, setCategory] = useState("All");
   const [unit, setUnit] = useState("All");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const { data } = useGetQuizCategoriesQuery(undefined, {
     refetchOnMountOrArgChange: true,
     refetchOnReconnect: true,
@@ -53,6 +55,11 @@ const QuizzesPage: FC<Props> = () => {
           .some((field) => String(field).toLowerCase().includes(query))
       )
     : unitQuizzes;
+  const totalPages = Math.max(1, Math.ceil(visibleQuizzes.length / PAGE_SIZE));
+  const paginatedQuizzes = visibleQuizzes.slice(
+    (page - 1) * PAGE_SIZE,
+    page * PAGE_SIZE
+  );
 
   return (
     <div className="min-h-screen bg-white dark:bg-surface-900">
@@ -83,7 +90,10 @@ const QuizzesPage: FC<Props> = () => {
             <input
               type="search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search quizzes, units, subjects…"
               className="w-full h-11 pl-10 pr-10 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 outline-none text-navy dark:text-white font-Poppins text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
             />
@@ -106,6 +116,7 @@ const QuizzesPage: FC<Props> = () => {
                 onClick={() => {
                   setCategory(cat);
                   setUnit("All");
+                  setPage(1);
                 }}
                 className={`px-4 py-2 rounded-full font-Poppins text-sm font-medium transition-all ${
                   category === cat
@@ -124,7 +135,10 @@ const QuizzesPage: FC<Props> = () => {
               {["All", ...units].map((u) => (
                 <button
                   key={u}
-                  onClick={() => setUnit(u)}
+                  onClick={() => {
+                    setUnit(u);
+                    setPage(1);
+                  }}
                   className={`px-3 py-1.5 rounded-full font-Poppins text-[13px] font-medium transition-all ${
                     unit === u
                       ? "bg-accent-600 text-white"
@@ -163,9 +177,44 @@ const QuizzesPage: FC<Props> = () => {
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pb-8">
-              {visibleQuizzes.map((quiz) => (
+              {paginatedQuizzes.map((quiz) => (
                 <QuizCard key={quiz._id} quiz={quiz} />
               ))}
+            </div>
+          )}
+
+          {!isLoading && !isError && visibleQuizzes.length > PAGE_SIZE && (
+            <div className="flex items-center justify-between gap-3 pb-8 text-[13px] text-surface-500">
+              <span>
+                Showing {(page - 1) * PAGE_SIZE + 1}–
+                {Math.min(page * PAGE_SIZE, visibleQuizzes.length)} of{" "}
+                {visibleQuizzes.length} quizzes
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  className="px-3 py-1.5 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-40"
+                  aria-label="Previous quiz page"
+                >
+                  Previous
+                </button>
+                <span className="px-2" aria-live="polite">
+                  {page}/{totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() =>
+                    setPage((current) => Math.min(totalPages, current + 1))
+                  }
+                  className="px-3 py-1.5 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-40"
+                  aria-label="Next quiz page"
+                >
+                  Next
+                </button>
+              </div>
             </div>
           )}
         </main>

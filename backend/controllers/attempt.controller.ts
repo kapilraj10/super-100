@@ -6,7 +6,7 @@ import QuizModel, { IQuiz } from "../models/quiz.model";
 import CourseModel from "../models/course.model";
 import AttemptModel, { IAttemptAnswer } from "../models/attempt.model";
 import { hasActiveSubscription } from "../services/subscription.service";
-import { canAccessCourse } from "../services/course.service";
+import { effectiveCourseAccess } from "../services/access.service";
 import { recordStudyActivity } from "../services/study.service";
 import { getMockStatus, isMockClosed, mockClosedMessage } from "../utils/quizSchedule";
 
@@ -36,7 +36,11 @@ export const startAttempt = CatchAsyncError(
         ? await CourseModel.findById(quiz.courseId)
         : await CourseModel.findOne({ quizzes: quiz._id });
       if (linkedCourse) {
-        ownsLinkedCourse = canAccessCourse(req.user, linkedCourse);
+        const access = await effectiveCourseAccess(req.user, linkedCourse);
+        const quizSubject = String((quiz as any).category ?? "").trim();
+        ownsLinkedCourse =
+          access.full ||
+          Boolean(quizSubject && access.subjects.includes(quizSubject));
         if (!ownsLinkedCourse) {
           return next(
             new ErrorHandler("Buy this course to unlock this quiz", 403)

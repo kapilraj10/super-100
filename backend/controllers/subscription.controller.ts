@@ -1,14 +1,14 @@
 import { NextFunction, Request, Response } from "express";
+import { randomUUID } from "crypto";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import PlanModel from "../models/plan.model";
 import SubscriptionModel from "../models/subscription.model";
 import NotificationModel from "../models/notification.Model";
 import userModel from "../models/user.model";
-import {
-  initiateKhaltiPayment,
-  lookupKhaltiPayment,
-} from "../services/payment.service";
+import { initiateKhaltiPayment } from "../services/payment.service";
+import { verifyAndConsumeKhaltiIntent } from "../services/paymentIntent.service";
+import PaymentIntentModel from "../models/paymentIntent.model";
 import {
   getActiveSubscription,
   getLatestSubscription,
@@ -201,27 +201,54 @@ export const initiateSubscriptionPayment = CatchAsyncError(
         );
       }
 
-      const response = await initiateKhaltiPayment({
+      const purchaseOrderId = randomUUID();
+      const intent = await PaymentIntentModel.create({
+        intentId: purchaseOrderId,
+        userId: String(req.user?._id),
+        kind: "SUBSCRIPTION",
+        planId: String(plan._id),
         amount,
-        purchaseOrderId: `${plan._id}-${req.user?._id}-${Date.now()}`,
-        purchaseOrderName: `Super100 ${plan.name} Subscription`,
-        customerInfo: {
-          name: user?.name ?? "Super100 User",
-          email: user?.email ?? "",
-        },
-        merchantExtra: {
-          type: "subscription",
-          userId: req.user?._id,
-          planId: plan._id,
-        },
-        returnUrl:
-          process.env.KHALTI_SUBSCRIPTION_RETURN_URL ||
-          `${process.env.KHALTI_RETURN_URL || process.env.ORIGIN || "http://localhost:3000"}/payment/khalti?type=subscription`,
+        currency: "NPR",
+        status: "PENDING",
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
       });
+
+      let response: any;
+      try {
+        response = await initiateKhaltiPayment({
+          amount,
+          purchaseOrderId,
+          purchaseOrderName: `Super100 ${plan.name} Subscription`,
+          customerInfo: {
+            name: user?.name ?? "Super100 User",
+            email: user?.email ?? "",
+          },
+          merchantExtra: {
+            type: "subscription",
+            userId: String(req.user?._id),
+            planId: String(plan._id),
+            intentId: purchaseOrderId,
+          },
+          returnUrl:
+            process.env.KHALTI_SUBSCRIPTION_RETURN_URL ||
+            `${process.env.KHALTI_RETURN_URL || process.env.ORIGIN || "http://localhost:3000"}/payment/khalti?type=subscription`,
+        });
+      } catch (error) {
+        await PaymentIntentModel.deleteOne({ _id: intent._id });
+        throw error;
+      }
+
+      if (response?.pidx) {
+        await PaymentIntentModel.updateOne(
+          { _id: intent._id },
+          { $set: { pidx: String(response.pidx) } }
+        );
+      }
 
       res.status(201).json({
         success: true,
-        ...response.data,
+        ...response,
+        intentId: purchaseOrderId,
       });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
@@ -234,6 +261,7 @@ interface ICreateSubscriptionBody {
   payment_info?: {
     provider?: string;
     pidx?: string;
+    intentId?: string;
     transaction_id?: string;
   };
 }
@@ -259,42 +287,46 @@ export const createSubscription = CatchAsyncError(
       const amount = Math.round(Number(plan.price) * 100);
 
       let verifiedPaymentInfo: object | undefined;
+      let paymentIntentId: string | undefined;
 
       if (amount > 0) {
         if (!payment_info?.provider || payment_info.provider !== "khalti") {
           return next(new ErrorHandler("Payment information is required", 400));
         }
 
-        if (!payment_info.pidx || typeof payment_info.pidx !== "string") {
-          return next(new ErrorHandler("Invalid Khalti payment data", 400));
-        }
-
-        const khaltiPayment = await lookupKhaltiPayment(payment_info.pidx);
-
-        if (khaltiPayment?.status !== "Completed") {
-          return next(new ErrorHandler("Payment not completed", 400));
-        }
-
-        const paidAmount = Number(
-          khaltiPayment?.total_amount || khaltiPayment?.amount || 0
-        );
-
-        if (paidAmount !== amount) {
-          return next(new ErrorHandler("Payment amount mismatch", 400));
-        }
+        const { intent, payment } = await verifyAndConsumeKhaltiIntent({
+          pidx: payment_info.pidx,
+          intentId: payment_info.intentId,
+          userId,
+          kind: "SUBSCRIPTION",
+          amount,
+          planId: String(plan._id),
+        });
 
         verifiedPaymentInfo = {
           provider: "khalti",
-          pidx: payment_info.pidx,
-          transaction_id: payment_info.transaction_id,
-          status: khaltiPayment?.status,
-          verification: khaltiPayment,
+          pidx: intent.pidx,
+          intentId: intent.intentId,
+          transaction_id: payment?.transaction_id,
+          status: payment?.status,
+          verification: payment,
         };
+        paymentIntentId = intent.intentId;
       }
 
       const existing = await getActiveSubscription(userId);
 
       if (existing && String(existing.planId) === String(planId)) {
+        const samePurchase = paymentIntentId
+          ? await SubscriptionModel.findOne({ paymentIntentId })
+          : null;
+        if (samePurchase) {
+          return res.status(200).json({
+            success: true,
+            message: "Subscription activated successfully",
+            subscription: samePurchase,
+          });
+        }
         return next(
           new ErrorHandler("You already have an active subscription for this plan", 400)
         );
@@ -306,7 +338,7 @@ export const createSubscription = CatchAsyncError(
         existing && existing.endDate > now ? new Date(existing.endDate) : now;
       const endDate = new Date(base.getTime() + plan.durationDays * 24 * 60 * 60 * 1000);
 
-      const subscription = await SubscriptionModel.create({
+      const subscriptionData = {
         userId,
         planId,
         planName: plan.name,
@@ -315,7 +347,24 @@ export const createSubscription = CatchAsyncError(
         startDate: now,
         endDate,
         payment_info: verifiedPaymentInfo,
-      });
+        ...(paymentIntentId ? { paymentIntentId } : {}),
+      };
+      let subscription;
+      if (paymentIntentId) {
+        try {
+          subscription = await SubscriptionModel.findOneAndUpdate(
+            { paymentIntentId },
+            { $setOnInsert: subscriptionData },
+            { new: true, upsert: true }
+          );
+        } catch (error: any) {
+          if (error?.code !== 11000) throw error;
+          subscription = await SubscriptionModel.findOne({ paymentIntentId });
+          if (!subscription) throw error;
+        }
+      } else {
+        subscription = await SubscriptionModel.create(subscriptionData);
+      }
 
       await NotificationModel.create({
         userId,
@@ -329,6 +378,7 @@ export const createSubscription = CatchAsyncError(
         subscription,
       });
     } catch (error: any) {
+      if (error instanceof ErrorHandler) return next(error);
       return next(new ErrorHandler(error.message, 500));
     }
   }

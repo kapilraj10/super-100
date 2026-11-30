@@ -1,5 +1,6 @@
 services:
   backend:
+    image: ${BACKEND_IMAGE:-super100-backend:local}
     build:
       context: ./backend
     container_name: elearning-backend
@@ -12,8 +13,19 @@ services:
       NODE_ENV: production
     ports:
       - "5007:5000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:5000/health/ready', response => process.exit(response.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 30s
 
   client:
+    image: ${CLIENT_IMAGE:-super100-client:local}
     build:
       context: ./client
       args:
@@ -26,4 +38,15 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:3000/', response => process.exit(response.statusCode >= 200 && response.statusCode < 400 ? 0 : 1)).on('error', () => process.exit(1))"
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 30s
