@@ -201,6 +201,7 @@ const SubjectAdmins = () => {
                 <input
                   className={styles.input}
                   type="email"
+                  autoComplete="username"
                   value={form.email}
                   placeholder="teacher@example.com"
                   onChange={(e) => {
@@ -217,11 +218,11 @@ const SubjectAdmins = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className={styles.label}>Name *</label>
-                  <input className={styles.input} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                  <input className={styles.input} autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
                 </div>
                 <div>
                   <label className={styles.label}>Password * (min 6)</label>
-                  <input className={styles.input} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                  <input className={styles.input} type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
                 </div>
               </div>
             )}

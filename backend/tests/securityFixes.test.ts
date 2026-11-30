@@ -208,10 +208,85 @@ describe("H1 logout session revocation", () => {
         expiresIn: -1,
       }
     );
+    const wrongIssuer = jwt.sign(
+      { id: userId, sessionId, family },
+      process.env.ACCESS_TOKEN as string,
+      {
+        algorithm: "HS256",
+        issuer: "wrong-issuer",
+        audience: TOKEN_AUDIENCE,
+        expiresIn: "5m",
+      }
+    );
+    const wrongAudience = jwt.sign(
+      { id: userId, sessionId, family },
+      process.env.ACCESS_TOKEN as string,
+      {
+        algorithm: "HS256",
+        issuer: TOKEN_ISSUER,
+        audience: "wrong-audience",
+        expiresIn: "5m",
+      }
+    );
 
     await api().get("/api/v1/me").set(auth("not-a-jwt")).expect(401);
     await api().get("/api/v1/me").set(auth(forged)).expect(401);
     await api().get("/api/v1/me").set(auth(expired)).expect(401);
+    await api().get("/api/v1/me").set(auth(wrongIssuer)).expect(401);
+    await api().get("/api/v1/me").set(auth(wrongAudience)).expect(401);
+  });
+
+  it("serves /me for valid sessions and rotates an expired cookie access token", async () => {
+    const user = await makeUser("me-cookie-refresh@test.io");
+    const userId = String(user._id);
+    const accessToken = await tokenFor(user);
+    const { sessionId, family } = verifyAccessToken(accessToken);
+    const refreshJti = newTokenId();
+    const sessionKey = userSessionKey(userId, String(sessionId));
+    const session = JSON.parse(redisStore.get(sessionKey) as string);
+    session.refreshJtiHash = hashTokenId(refreshJti);
+    redisStore.set(sessionKey, JSON.stringify(session));
+
+    const refreshToken = signRefreshToken(
+      userId,
+      String(sessionId),
+      String(family),
+      refreshJti
+    );
+    const expiredAccessToken = jwt.sign(
+      { id: userId, sessionId, family },
+      process.env.ACCESS_TOKEN as string,
+      {
+        algorithm: "HS256",
+        issuer: TOKEN_ISSUER,
+        audience: TOKEN_AUDIENCE,
+        expiresIn: -1,
+      }
+    );
+
+    await api()
+      .get("/api/v1/me")
+      .set("Cookie", `access_token=${accessToken}`)
+      .expect(200);
+
+    const refreshed = await api()
+      .get("/api/v1/me")
+      .set(
+        "Cookie",
+        `access_token=${expiredAccessToken}; refresh_token=${refreshToken}`
+      )
+      .expect(200);
+
+    const cookies = refreshed.headers["set-cookie"] as string[];
+    expect(
+      cookies.some((cookie) => cookie.startsWith("access_token="))
+    ).toBe(true);
+    expect(
+      cookies.some((cookie) => cookie.startsWith("refresh_token="))
+    ).toBe(true);
+    expect(
+      JSON.parse(redisStore.get(sessionKey) as string).refreshJtiHash
+    ).not.toBe(hashTokenId(refreshJti));
   });
 
   it("does not revoke a session from a forged token and revokes it for a verified token", async () => {

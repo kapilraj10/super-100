@@ -81,6 +81,7 @@ const ForgotPassword: FC<Props> = ({ setRoute }) => {
           <input
             type="email"
             name="email"
+            autoComplete="username"
             value={values.email}
             onChange={handleChange}
             placeholder="you@example.com"

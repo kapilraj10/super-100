@@ -226,7 +226,37 @@ describe("API and frontend security headers", () => {
     expect(csp).toContain("https://*.zoom.us");
     expect(csp).toContain("'wasm-unsafe-eval'");
     expect(csp).toContain("https://www.youtube-nocookie.com");
+    expect(csp).toContain("https://static.cloudflareinsights.com");
+    expect(csp).toContain("https://cloudflareinsights.com");
+    expect(csp).toContain("https://apisampannadrive.sampannatech.online");
     expect(csp).toContain("wss://");
+    const mediaSrc = csp
+      .split(";")
+      .map((directive: string) => directive.trim())
+      .find((directive: string) => directive.startsWith("media-src "));
+    expect(mediaSrc).toContain("https://drive-api.kapilrajkc.com.np");
+    expect(mediaSrc).toContain("https://*.vdocipher.com");
+    expect(mediaSrc).toContain("https://zoom.com.cn");
+    expect(mediaSrc).toContain("https://*.zoom.us");
+    expect(mediaSrc).not.toMatch(/\shttps:(?!\/\/)/);
+    expect(headers.get("content-security-policy")).not.toContain(
+      "script-src-elem"
+    );
+    expect(config.images.domains).toBeUndefined();
+    expect(config.images.remotePatterns).toEqual(
+      expect.arrayContaining([
+        {
+          protocol: "https",
+          hostname: "drive-api.kapilrajkc.com.np",
+          pathname: "/files/images/**",
+        },
+        {
+          protocol: "https",
+          hostname: "apisampannadrive.sampannatech.online",
+          pathname: "/**",
+        },
+      ])
+    );
     expect(headers.get("permissions-policy")).toContain(
       'camera=(self "https://*.zoom.us"'
     );

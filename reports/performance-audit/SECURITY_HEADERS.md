@@ -25,14 +25,17 @@ the actual frontend document. It allows:
 - Zoom Meeting SDK script, style, frame, font, WebSocket, and CDN domains.
 - The configured API origin and its corresponding WebSocket origin.
 - Cloudinary, the configured drive API, Google profile images, and the
-  existing random-user avatar source.
+  Sampanna drive and existing random-user avatar source.
 - Khalti payment form destinations.
 
 Inline scripts/styles are retained for the existing Next.js/Zoom integrations.
 Zoom Meeting SDK WebAssembly is allowed with `wasm-unsafe-eval`; the broader
-JavaScript `unsafe-eval` is not enabled. HTTPS direct video sources remain
-allowed under `media-src` to preserve user-provided video links. Zoom's current
-browser support guidance documents this WebAssembly CSP requirement:
+JavaScript `unsafe-eval` is not enabled. `media-src` allows the configured
+drive/media hosts, VdoCipher, Zoom's required media hosts, and the existing
+CloudFront media CDN; it does not allow arbitrary HTTPS hosts. Direct video
+links must use one of those approved hosts. Add a new exact host only after
+confirming that a legitimate video uses it. Zoom's current browser support
+guidance documents this WebAssembly CSP requirement:
 https://developers.zoom.us/docs/meeting-sdk/web/browser-support/
 
 `Permissions-Policy` on the frontend permits camera and microphone access for
