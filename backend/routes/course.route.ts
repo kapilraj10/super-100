@@ -29,14 +29,26 @@ import {
   uploadLimiter,
   videoLimiter,
 } from "../utils/rateLimit";
+import ErrorHandler from "../utils/ErrorHandler";
+import {
+  initiateCourseMaterialUpload,
+  initiateCourseVideoUpload,
+} from "../controllers/r2Upload.controller";
 const courseRouter = express.Router();
 
 // lesson videos are streamed to a temp file on disk (not memory) before being
 // forwarded to media storage
-const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 10 * 1024 * 1024 * 1024;
 const videoUpload = multer({
   dest: os.tmpdir(),
   limits: { fileSize: MAX_VIDEO_BYTES, files: 1 },
+  fileFilter: (_req, file, callback) => {
+    if (!file.mimetype.startsWith("video/")) {
+      callback(new ErrorHandler("Only video files can be uploaded", 400));
+      return;
+    }
+    callback(null, true);
+  },
 });
 
 courseRouter.post(
@@ -56,6 +68,24 @@ courseRouter.post(
   uploadLimiter,
   videoUpload.single("video"),
   uploadCourseVideo
+);
+
+courseRouter.post(
+  "/upload-course-video/multipart/initiate",
+  isAutheticated,
+  authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  uploadLimiter,
+  initiateCourseVideoUpload
+);
+
+courseRouter.post(
+  "/upload-course-material/multipart/initiate",
+  isAutheticated,
+  authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  uploadLimiter,
+  initiateCourseMaterialUpload
 );
 
 courseRouter.put(

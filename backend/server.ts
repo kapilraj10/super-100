@@ -43,8 +43,9 @@ if (cluster.isPrimary) {
 } else {
     // Worker process
     const server = http.createServer(app);
-    // admin video uploads can take longer than node's 5 minute default
-    server.requestTimeout = 60 * 60 * 1000;
+    // streamed admin videos can be several GB; keep the transfer timeout
+    // aligned with the documented reverse-proxy timeout.
+    server.requestTimeout = 24 * 60 * 60 * 1000;
 
     // Wrap server initialization in try-catch
     try {

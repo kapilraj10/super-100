@@ -31,6 +31,8 @@ import { globalLimiter } from "./utils/rateLimit";
 import connectDB from "./utils/db";
 import { initSocketServer } from "./socketServer";
 import { assertZoomConfig } from "./services/zoom.service";
+import { assertR2Config } from "./services/r2Storage.service";
+import { redirectPublicMedia } from "./controllers/media.controller";
 import { csrfProtection, issueCsrfToken } from "./middleware/csrf";
 import { isAllowedOrigin } from "./utils/originSecurity";
 import { verifiedClientIpMiddleware } from "./utils/proxySecurity";
@@ -41,6 +43,7 @@ import { redis } from "./utils/redis";
 
 // fail fast on boot when the Zoom credentials are missing
 assertZoomConfig();
+assertR2Config();
 
 app.use(createApiSecurityHeaders());
 app.use(verifiedClientIpMiddleware);
@@ -91,6 +94,7 @@ app.get("/health/ready", async (_req, res) => {
     res.sendStatus(503);
   }
 });
+app.get("/api/v1/media/*", redirectPublicMedia);
 app.get("/", (_req, res) => {
   res.status(200).json({
     success: true,

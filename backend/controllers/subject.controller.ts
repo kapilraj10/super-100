@@ -25,6 +25,7 @@ import {
   slugify,
 } from "../services/subject.service";
 import { getCourseAccess, canAccessCourse } from "../services/course.service";
+import { resolvePrivateMediaUrl } from "../utils/privateMedia";
 
 const isId = (v: unknown): v is string =>
   typeof v === "string" && mongoose.Types.ObjectId.isValid(v);
@@ -211,17 +212,33 @@ export const deleteSubject = CatchAsyncError(
 // Admin: subject content (requireSubjectAccess has already run)
 // ===========================================================================
 
+const resolveContentMedia = async (content: any) => {
+  const resolved = { ...content };
+  if (resolved.videoUrl) {
+    resolved.videoUrl = await resolvePrivateMediaUrl(resolved.videoUrl);
+  }
+  if (resolved.file?.url) {
+    resolved.file = {
+      ...resolved.file,
+      url: await resolvePrivateMediaUrl(resolved.file.url),
+    };
+  }
+  return resolved;
+};
+
 const sortedChapterTree = async (subjectId: string, includePrivate: boolean) => {
   const [chapters, contents] = await Promise.all([
     ChapterModel.find({ subjectId }).sort({ order: 1, createdAt: 1 }).lean(),
     ContentModel.find({ subjectId }).sort({ order: 1, createdAt: 1 }).lean(),
   ]);
-  return chapters.map((ch) => ({
+  return Promise.all(chapters.map(async (ch) => ({
     ...ch,
-    contents: contents
+    contents: await Promise.all(contents
       .filter((c) => String(c.chapterId) === String(ch._id))
-      .map((c) => (includePrivate ? c : stripLocked(c))),
-  }));
+      .map(async (c) =>
+        includePrivate ? resolveContentMedia(c) : stripLocked(c)
+      )),
+  })));
 };
 
 // GET /admin/subjects/:subjectId/content
@@ -338,13 +355,13 @@ const resolveFile = async (input: any) => {
   if (!input) return undefined;
   if (typeof input === "object" && input.url) {
     if (String(input.url).startsWith("data:")) {
-      const media = await uploadMedia(input.url, { folder: "subjects", mimeType: "application/pdf" });
+      const media = await uploadMedia(input.url, { folder: "courses/subjects", mimeType: "application/pdf" });
       return { public_id: media.public_id, url: media.secure_url };
     }
     return { public_id: input.public_id, url: String(input.url) };
   }
   if (typeof input === "string" && input.startsWith("data:")) {
-    const media = await uploadMedia(input, { folder: "subjects", mimeType: "application/pdf" });
+    const media = await uploadMedia(input, { folder: "courses/subjects", mimeType: "application/pdf" });
     return { public_id: media.public_id, url: media.secure_url };
   }
   if (typeof input === "string" && /^https?:\/\//i.test(input)) return { url: input };
@@ -467,6 +484,7 @@ export const uploadSubjectFile = CatchAsyncError(
       const media = await uploadMediaFile(file.path, {
         fileName: `subject-${slugify(res.locals.subjectId)}-${isVideo ? "video" : "pdf"}-${Date.now()}${ext}`,
         mimeType: file.mimetype,
+        folder: "courses/subjects",
       });
       res.status(201).json({
         success: true,
@@ -475,9 +493,12 @@ export const uploadSubjectFile = CatchAsyncError(
           public_id: media.public_id,
           url: media.secure_url,
           thumbnail_url: media.thumbnail_url,
+          provider: media.provider,
+          object_key: media.object_key,
         },
       });
     } catch (error: any) {
+      if (error instanceof ErrorHandler) return next(error);
       return next(new ErrorHandler(error.message, 500));
     } finally {
       fs.promises.unlink(file.path).catch(() => {});
@@ -602,18 +623,20 @@ export const getBatchSubjectContent = CatchAsyncError(
         thumbnail: subject.thumbnail,
       },
       unlocked,
-      chapters: chapters.map((ch) => ({
+      chapters: await Promise.all(chapters.map(async (ch) => ({
         _id: ch._id,
         title: ch.title,
         unit: ch.unit,
         description: ch.description,
-        contents: contents
+        contents: await Promise.all(contents
           .filter((c) => String(c.chapterId) === String(ch._id))
-          .map((c) => {
+          .map(async (c) => {
             const { videoPublicId, createdBy, ...pub } = c as any;
-            return unlocked || c.isPreview ? { ...pub, locked: false } : stripLocked(c);
-          }),
-      })),
+            return unlocked || c.isPreview
+              ? { ...(await resolveContentMedia(pub)), locked: false }
+              : stripLocked(c);
+          })),
+      }))),
       liveClasses: liveClasses.map((lc) => ({
         _id: lc._id,
         title: lc.title,

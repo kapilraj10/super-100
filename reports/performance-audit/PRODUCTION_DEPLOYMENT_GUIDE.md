@@ -37,7 +37,7 @@ below are resolved.
 - **Branch/worktree:** `ui`; multiple security-hardening changes are
   uncommitted. Review and commit only the intended changes on a protected
   release branch after owner approval.
-- **Docker:** Backend image uses Node 18 and runs the TypeScript build; the
+- **Docker:** Backend image uses Node 22 and runs the TypeScript build; the
   frontend image uses Node 24 and builds Next.js. The root Compose file sets
   backend `NODE_ENV=production`, loads local env files, and publishes ports
   `5007:5000` and `3000:3000`.
@@ -107,7 +107,8 @@ or chat.
 - Khalti: `KHALTI_SECRET_KEY`, `KHALTI_BASE_URL`, `KHALTI_RETURN_URL`,
   `KHALTI_WEBSITE_URL`
 - VdoCipher: `VDOCIPHER_API_SECRET`
-- Media storage: `MEDIA_API_URL`, `MEDIA_API_KEY`
+- Media storage: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
+  `R2_BUCKET_NAME`, `R2_REGION`, `R2_ENDPOINT`, `API_PUBLIC_URL`
 - Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SERVICE`, `SMTP_MAIL`,
   `SMTP_PASSWORD`
 - Optional video subscription configuration:
