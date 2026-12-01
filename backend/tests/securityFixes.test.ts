@@ -34,7 +34,9 @@ import {
   matchesActivationCode,
   verifyActivationToken,
 } from "../utils/auth.helper";
+import { createCsrfToken } from "../middleware/csrf";
 import {
+  ACCESS_TOKEN_TTL_SECONDS,
   newTokenId,
   signRefreshToken,
   hashTokenId,
@@ -54,6 +56,27 @@ import { reconcileKhaltiRefunds } from "../services/khaltiRefund.service";
 
 const api = () => request(app);
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+const expiredAccessTokenFor = (
+  userId: string,
+  sessionId: string,
+  family: string,
+  expiredBySeconds = 0
+) => {
+  const issuedAt =
+    Math.floor(Date.now() / 1000) -
+    ACCESS_TOKEN_TTL_SECONDS -
+    expiredBySeconds;
+  return jwt.sign(
+    { id: userId, sessionId, family, iat: issuedAt },
+    process.env.ACCESS_TOKEN as string,
+    {
+      algorithm: "HS256",
+      issuer: TOKEN_ISSUER,
+      audience: TOKEN_AUDIENCE,
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+    }
+  );
+};
 
 describe("deployment readiness", () => {
   it("reports ready only when MongoDB and Redis are available", async () => {
@@ -187,6 +210,132 @@ beforeEach(() => {
   expect(fakeRedis).toBeDefined();
 });
 
+describe("mobile and browser authentication CSRF boundaries", () => {
+  it("allows mobile login without Origin when no web-auth cookies are sent", async () => {
+    const user = await makeUser("mobile-login-no-cookie@test.io");
+
+    const response = await api()
+      .post("/api/v1/login")
+      .set("x-device-id", "mobile-login-device")
+      .send({ email: user.email, password: "secret123" })
+      .expect(200);
+
+    expect(response.body.accessToken).toBeTruthy();
+    expect(response.body.refreshToken).toBeTruthy();
+  });
+
+  it("rejects stale auth cookies on a native-style login without Origin", async () => {
+    const user = await makeUser("mobile-login-stale-cookie@test.io");
+
+    await api()
+      .post("/api/v1/login")
+      .set(
+        "Cookie",
+        "access_token=stale-web-access; refresh_token=stale-web-refresh"
+      )
+      .set("x-device-id", "mobile-login-device")
+      .send({ email: user.email, password: "secret123" })
+      .expect(403)
+      .expect(({ body }) =>
+        expect(body.code).toBe("CSRF_ORIGIN_REQUIRED")
+      );
+  });
+
+  it("allows browser login with an allowed Origin", async () => {
+    const user = await makeUser("web-login-origin@test.io");
+
+    const response = await api()
+      .post("/api/v1/login")
+      .set("Origin", "https://super100.online")
+      .send({ email: user.email, password: "secret123" })
+      .expect(200);
+
+    expect(response.body.accessToken).toBeTruthy();
+    expect(response.body.refreshToken).toBeTruthy();
+  });
+
+  it("allows browser refresh with valid Origin and CSRF cookie/header", async () => {
+    const user = await makeUser("web-refresh-csrf@test.io");
+    const accessToken = await tokenFor(user);
+    const { id, sessionId, family } = verifyAccessToken(accessToken);
+    const userId = String(id);
+    const refreshJti = newTokenId();
+    const sessionKey = userSessionKey(userId, String(sessionId));
+    const session = JSON.parse(redisStore.get(sessionKey) as string);
+    session.refreshJtiHash = hashTokenId(refreshJti);
+    redisStore.set(sessionKey, JSON.stringify(session));
+    const refreshToken = signRefreshToken(
+      userId,
+      String(sessionId),
+      String(family),
+      refreshJti
+    );
+    const csrfToken = createCsrfToken();
+
+    const response = await api()
+      .post("/api/v1/refreshtoken")
+      .set("Origin", "https://super100.online")
+      .set(
+        "Cookie",
+        `refresh_token=${refreshToken}; csrf_token=${csrfToken}; device_id=${session.deviceId}`
+      )
+      .set("X-CSRF-Token", csrfToken)
+      .expect(200);
+
+    expect(response.body.accessToken).toBeTruthy();
+    expect(response.body.refreshToken).not.toBe(refreshToken);
+  });
+
+  it("allows native refresh with a Bearer token despite stale auth cookies", async () => {
+    const user = await makeUser("mobile-refresh-stale-cookie@test.io");
+    const accessToken = await tokenFor(user);
+    const { id, sessionId, family } = verifyAccessToken(accessToken);
+    const userId = String(id);
+    const refreshJti = newTokenId();
+    const sessionKey = userSessionKey(userId, String(sessionId));
+    const session = JSON.parse(redisStore.get(sessionKey) as string);
+    session.refreshJtiHash = hashTokenId(refreshJti);
+    redisStore.set(sessionKey, JSON.stringify(session));
+    const refreshToken = signRefreshToken(
+      userId,
+      String(sessionId),
+      String(family),
+      refreshJti
+    );
+
+    const response = await api()
+      .post("/api/v1/refreshtoken")
+      .set(auth(refreshToken))
+      .set("x-device-id", session.deviceId)
+      .set(
+        "Cookie",
+        `access_token=stale-web-access; refresh_token=${refreshToken}; csrf_token=stale-csrf`
+      )
+      .expect(200);
+
+    expect(response.body.accessToken).toBeTruthy();
+    expect(response.body.refreshToken).not.toBe(refreshToken);
+    expect(redisStore.has(sessionKey)).toBe(true);
+  });
+
+  it("allows browser logout with valid Origin and CSRF", async () => {
+    const user = await makeUser("web-cookie-logout@test.io");
+    const accessToken = await tokenFor(user);
+    const { id, sessionId } = verifyAccessToken(accessToken);
+    const sessionKey = userSessionKey(String(id), String(sessionId));
+    const csrfToken = createCsrfToken();
+
+    await api()
+      .post("/api/v1/logout")
+      .set("Origin", "https://super100.online")
+      .set("Cookie", `access_token=${accessToken}; csrf_token=${csrfToken}`)
+      .set("X-CSRF-Token", csrfToken)
+      .expect(200);
+
+    expect(redisStore.has(sessionKey)).toBe(false);
+  });
+});
+
 describe("H1 logout session revocation", () => {
   it("rejects malformed, forged, and expired JWTs on authenticated routes", async () => {
     const user = await makeUser("h1-jwt-validation@test.io");
@@ -241,7 +390,7 @@ describe("H1 logout session revocation", () => {
     await api().get("/api/v1/me").set(auth(wrongAudience)).expect(401);
   });
 
-  it("serves /me for valid sessions and rotates an expired cookie access token", async () => {
+  it("refreshes a browser session on the first protected request after ten minutes away", async () => {
     const user = await makeUser("me-cookie-refresh@test.io");
     const userId = String(user._id);
     const accessToken = await tokenFor(user);
@@ -258,16 +407,13 @@ describe("H1 logout session revocation", () => {
       String(family),
       refreshJti
     );
-    const expiredAccessToken = jwt.sign(
-      { id: userId, sessionId, family },
-      process.env.ACCESS_TOKEN as string,
-      {
-        algorithm: "HS256",
-        issuer: TOKEN_ISSUER,
-        audience: TOKEN_AUDIENCE,
-        expiresIn: -1,
-      }
+    const expiredAccessToken = expiredAccessTokenFor(
+      userId,
+      String(sessionId),
+      String(family),
+      10 * 60
     );
+    expect(() => verifyAccessToken(expiredAccessToken)).toThrow();
 
     await api()
       .get("/api/v1/me")
@@ -278,7 +424,7 @@ describe("H1 logout session revocation", () => {
       .get("/api/v1/me")
       .set(
         "Cookie",
-        `access_token=${expiredAccessToken}; refresh_token=${refreshToken}`
+        `refresh_token=${refreshToken}; device_id=${session.deviceId}`
       )
       .expect(200);
 
@@ -436,18 +582,45 @@ describe("H4 refresh token rotation", () => {
       .expect(401);
   });
 
-  it("returns 503 instead of logging out when Redis is temporarily unavailable", async () => {
+  it("preserves browser cookies during a Redis outage and refreshes on retry", async () => {
     const user = await makeUser("h4-redis-outage@test.io");
     const accessToken = await tokenFor(user);
+    const { id, sessionId, family } = verifyAccessToken(accessToken);
+    const userId = String(id);
+    const refreshJti = newTokenId();
+    const sessionKey = userSessionKey(userId, String(sessionId));
+    const session = JSON.parse(redisStore.get(sessionKey) as string);
+    session.refreshJtiHash = hashTokenId(refreshJti);
+    redisStore.set(sessionKey, JSON.stringify(session));
+    const refreshToken = signRefreshToken(
+      userId,
+      String(sessionId),
+      String(family),
+      refreshJti
+    );
+    const cookie = `refresh_token=${refreshToken}; device_id=${session.deviceId}`;
     const redisGet = jest
       .spyOn(fakeRedis, "get")
       .mockRejectedValueOnce(new Error("temporary Redis outage"));
 
     try {
-      await api().get("/api/v1/me").set(auth(accessToken)).expect(503);
+      const unavailable = await api()
+        .get("/api/v1/me")
+        .set("Cookie", cookie)
+        .expect(503);
+      const setCookies: string[] = unavailable.headers["set-cookie"] ?? [];
+      expect(
+        setCookies.some(
+          (value) =>
+            /^access_token=;/.test(value) || /^refresh_token=;/.test(value)
+        )
+      ).toBe(false);
     } finally {
       redisGet.mockRestore();
     }
+
+    await api().get("/api/v1/me").set("Cookie", cookie).expect(200);
+    expect(redisStore.has(sessionKey)).toBe(true);
   });
 
   it("does not revoke a session when concurrent cookie requests refresh together", async () => {
@@ -463,23 +636,13 @@ describe("H4 refresh token rotation", () => {
     session.refreshJtiHash = hashTokenId(refreshJti);
     redisStore.set(sessionKey, JSON.stringify(session));
 
-    const expiredAccessToken = jwt.sign(
-      { id: userId, sessionId, family },
-      process.env.ACCESS_TOKEN as string,
-      {
-        algorithm: "HS256",
-        issuer: TOKEN_ISSUER,
-        audience: TOKEN_AUDIENCE,
-        expiresIn: -1,
-      }
-    );
     const refreshToken = signRefreshToken(
       userId,
       String(sessionId),
       String(family),
       refreshJti
     );
-    const cookie = `access_token=${expiredAccessToken}; refresh_token=${refreshToken}; device_id=browser-device`;
+    const cookie = `refresh_token=${refreshToken}; device_id=browser-device`;
 
     const responses = await Promise.all([
       api().get("/api/v1/me").set("Cookie", cookie),

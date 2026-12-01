@@ -18,6 +18,14 @@ export const isAutheticated = CatchAsyncError(
     const access_token = (bearerToken || req.cookies.access_token) as string;
 
     if (!access_token) {
+      if (!bearerToken && req.cookies.refresh_token) {
+        try {
+          await updateAccessToken(req, res, next);
+          return;
+        } catch (refreshError) {
+          return next(refreshError);
+        }
+      }
       return next(new ErrorHandler("Please login to access this resource", 401));
     }
 
