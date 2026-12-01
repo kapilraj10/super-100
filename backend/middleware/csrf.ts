@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { NextFunction, Request, RequestHandler, Response } from "express";
 import { getRequestOrigin, isAllowedOrigin } from "../utils/originSecurity";
+import { verifyAccessToken, verifyRefreshToken } from "../utils/token";
 
 const TOKEN_TTL_MS = 30 * 60 * 1000;
 const CSRF_COOKIE = "csrf_token";
@@ -48,8 +49,10 @@ export const isValidCsrfToken = (token: string, now = Date.now()): boolean => {
     return false;
   }
 
-  const expected = Buffer.from(signPayload(`${timestamp}.${nonce}`), "base64url");
-  const provided = Buffer.from(signature, "base64url");
+  const expected = Uint8Array.from(
+    Buffer.from(signPayload(`${timestamp}.${nonce}`), "base64url")
+  );
+  const provided = Uint8Array.from(Buffer.from(signature, "base64url"));
   return expected.length === provided.length && timingSafeEqual(expected, provided);
 };
 
@@ -76,12 +79,27 @@ const rejectRequest = (res: Response, code: string, message: string) =>
   res.status(403).json({ success: false, code, message });
 
 const matchesToken = (cookieToken: string, headerToken: string): boolean => {
-  const cookieBytes = Buffer.from(cookieToken);
-  const headerBytes = Buffer.from(headerToken);
+  const cookieBytes = Uint8Array.from(Buffer.from(cookieToken));
+  const headerBytes = Uint8Array.from(Buffer.from(headerToken));
   return (
     cookieBytes.length === headerBytes.length &&
     timingSafeEqual(cookieBytes, headerBytes)
   );
+};
+
+const hasValidBearerCredential = (req: Request): boolean => {
+  const authorization = req.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) return false;
+  const token = authorization.slice(7).trim();
+  if (!token) return false;
+  return [verifyAccessToken, verifyRefreshToken].some((verify) => {
+    try {
+      verify(token);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 };
 
 export const csrfProtection = (
@@ -105,6 +123,11 @@ export const csrfProtection = (
       "CSRF_ORIGIN_REJECTED",
       "Request origin is not allowed"
     );
+    return;
+  }
+
+  if (hasValidBearerCredential(req)) {
+    next();
     return;
   }
 

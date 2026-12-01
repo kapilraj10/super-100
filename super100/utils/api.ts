@@ -7,6 +7,8 @@ import {
 } from "@utils/storage";
 
 const BASE_URL = (process.env.EXPO_PUBLIC_API_URL as string | undefined) ?? "https://api.super100.online/api/v1";
+// This app uses AsyncStorage/Bearer auth and must not share browser cookies.
+const API_CREDENTIALS = "omit" as const;
 
 export interface AuthUser {
   _id: string;
@@ -96,6 +98,7 @@ async function rawRequest(
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: API_CREDENTIALS,
   });
 
   return { data: await parseResponse(response), response };
@@ -113,6 +116,7 @@ async function refreshSession(): Promise<boolean> {
         "x-device-id": await getDeviceId(),
         Authorization: `Bearer ${session.refreshToken}`,
       },
+      credentials: API_CREDENTIALS,
     });
     const data = await parseResponse(response);
     if (!data.accessToken || !data.refreshToken || !data.user) return false;
