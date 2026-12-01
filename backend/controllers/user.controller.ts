@@ -44,6 +44,7 @@ import {
   userHasActiveSession,
 } from "../utils/session";
 import {
+  deriveRotatedRefreshTokenId,
   hashTokenId,
   newTokenId,
   signAccessToken,
@@ -315,6 +316,15 @@ const requestToken = (
   );
 };
 
+const requestDeviceId = (req: Request): string => {
+  const headerDeviceId = req.headers["x-device-id"];
+  if (typeof headerDeviceId === "string" && headerDeviceId.trim()) {
+    return headerDeviceId.trim();
+  }
+  const cookieDeviceId = req.cookies?.device_id;
+  return typeof cookieDeviceId === "string" ? cookieDeviceId : "";
+};
+
 const rejectReusedRefresh = async (
   userId: string,
   family: string,
@@ -348,13 +358,12 @@ const rotateRefreshSession = async (req: Request, res: Response) => {
   const family = String(
     decoded.family || session.tokenFamily || sessionId
   );
-  const expectedHash = session.refreshJtiHash;
-  const tokenIsReused =
+  const currentRefreshJtiHash = session.refreshJtiHash;
+  if (
     !decoded.jti ||
-    !expectedHash ||
-    expectedHash !== hashTokenId(decoded.jti) ||
-    session.tokenFamily !== family;
-  if (tokenIsReused) {
+    !currentRefreshJtiHash ||
+    session.tokenFamily !== family
+  ) {
     await rejectReusedRefresh(userId, family, sessionId);
     clearAuthCookies(res);
     throw new ErrorHandler(
@@ -368,21 +377,29 @@ const rotateRefreshSession = async (req: Request, res: Response) => {
     throw new ErrorHandler("Please login to access this resource", 401);
   }
 
-  const nextJti = newTokenId();
+  const nextJti = deriveRotatedRefreshTokenId(
+    userId,
+    sessionId,
+    family,
+    decoded.jti
+  );
   const rotated = await rotateSessionRefreshToken(
     userId,
     sessionId,
     family,
-    expectedHash,
-    nextJti
+    hashTokenId(decoded.jti),
+    nextJti,
+    requestDeviceId(req)
   );
-  if (rotated !== "ok") {
+  if (rotated === "reuse") {
     await rejectReusedRefresh(userId, family);
     clearAuthCookies(res);
+    throw new ErrorHandler("Refresh token reuse detected. Please login again.", 401);
+  }
+  if (rotated === null) {
+    clearAuthCookies(res);
     throw new ErrorHandler(
-      rotated === "reuse"
-        ? "Refresh token reuse detected. Please login again."
-        : "Your session has expired or you have been logged out.",
+      "Your session has expired or you have been logged out.",
       401
     );
   }
