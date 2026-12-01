@@ -43,8 +43,12 @@ export interface UserSession {
   lastActiveAt: string;
   tokenFamily?: string;
   refreshJtiHash?: string;
+  previousRefreshJtiHash?: string;
+  refreshRotatedAtMs?: number;
   rotatedAt?: string;
 }
+
+export const REFRESH_CONCURRENCY_GRACE_MS = 10_000;
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -129,6 +133,8 @@ export const setSessionRefreshState = async (
   if (!session) return;
   session.tokenFamily = familyId;
   session.refreshJtiHash = hashTokenId(jti);
+  delete session.previousRefreshJtiHash;
+  delete session.refreshRotatedAtMs;
   session.rotatedAt = new Date().toISOString();
   await redis.set(
     userSessionKey(userId, sessionId),
@@ -144,8 +150,9 @@ export const rotateSessionRefreshToken = async (
   sessionId: string,
   familyId: string,
   expectedJtiHash: string | undefined,
-  nextJti: string
-): Promise<"ok" | "reuse" | null> => {
+  nextJti: string,
+  deviceId: string
+): Promise<"ok" | "concurrent" | "reuse" | null> => {
   const key = userSessionKey(userId, sessionId);
   if (!expectedJtiHash || typeof (redis as any).eval !== "function") {
     throw new Error("Atomic refresh-token rotation is unavailable");
@@ -157,9 +164,25 @@ export const rotateSessionRefreshToken = async (
     if not raw then return 0 end
     local session = cjson.decode(raw)
     if session.userId ~= ARGV[1] or session.sessionId ~= ARGV[2] then return -1 end
-    if session.tokenFamily ~= ARGV[3] or session.refreshJtiHash ~= ARGV[4] then return -1 end
+    if session.tokenFamily ~= ARGV[3] then return -1 end
+    local redisTime = redis.call("TIME")
+    local nowMs = tonumber(redisTime[1]) * 1000 + math.floor(tonumber(redisTime[2]) / 1000)
+    if session.refreshJtiHash ~= ARGV[4] then
+      local rotatedAtMs = tonumber(session.refreshRotatedAtMs or "0")
+      if session.previousRefreshJtiHash == ARGV[4]
+        and session.refreshJtiHash == ARGV[5]
+        and session.deviceId == ARGV[8]
+        and rotatedAtMs > 0
+        and nowMs >= rotatedAtMs
+        and nowMs - rotatedAtMs <= tonumber(ARGV[9]) then
+        return 2
+      end
+      return -1
+    end
+    session.previousRefreshJtiHash = ARGV[4]
     session.refreshJtiHash = ARGV[5]
     session.rotatedAt = ARGV[6]
+    session.refreshRotatedAtMs = nowMs
     session.lastActiveAt = ARGV[6]
     redis.call("SET", KEYS[1], cjson.encode(session), "EX", ARGV[7])
     redis.call("EXPIRE", KEYS[2], ARGV[7])
@@ -177,10 +200,13 @@ export const rotateSessionRefreshToken = async (
       expectedJtiHash,
       hashTokenId(nextJti),
       timestamp,
-      String(SESSION_TTL_SECONDS)
+      String(SESSION_TTL_SECONDS),
+      deviceId,
+      String(REFRESH_CONCURRENCY_GRACE_MS)
     )
   );
   if (result === 1) return "ok";
+  if (result === 2) return "concurrent";
   if (result === -1) return "reuse";
   return null;
 };

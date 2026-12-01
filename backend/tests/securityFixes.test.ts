@@ -41,8 +41,13 @@ import {
   TOKEN_AUDIENCE,
   TOKEN_ISSUER,
   verifyAccessToken,
+  verifyRefreshToken,
 } from "../utils/token";
-import { userCacheKey, userSessionKey } from "../utils/session";
+import {
+  REFRESH_CONCURRENCY_GRACE_MS,
+  userCacheKey,
+  userSessionKey,
+} from "../utils/session";
 import { authorizeVideoPlayback } from "../services/course.service";
 import { verifyAndConsumeKhaltiIntent } from "../services/paymentIntent.service";
 import { reconcileKhaltiRefunds } from "../services/khaltiRefund.service";
@@ -376,7 +381,128 @@ describe("H4 refresh token rotation", () => {
     expect(redisStore.has(userCacheKey(userId))).toBe(false);
   });
 
-  it("allows only one concurrent refresh with the same token", async () => {
+  it("rejects expired refresh JWTs without revoking a live session", async () => {
+    const user = await makeUser("h4-expired-refresh@test.io");
+    const userId = String(user._id);
+    const accessToken = await tokenFor(user);
+    const { sessionId, family } = verifyAccessToken(accessToken);
+    const jti = newTokenId();
+    const sessionKey = userSessionKey(userId, String(sessionId));
+    const session = JSON.parse(redisStore.get(sessionKey) as string);
+    session.tokenFamily = family;
+    session.refreshJtiHash = hashTokenId(jti);
+    redisStore.set(sessionKey, JSON.stringify(session));
+    const expiredRefreshToken = jwt.sign(
+      { id: userId, sessionId, family, jti },
+      process.env.REFRESH_TOKEN as string,
+      {
+        algorithm: "HS256",
+        issuer: TOKEN_ISSUER,
+        audience: TOKEN_AUDIENCE,
+        expiresIn: -1,
+      }
+    );
+
+    await api()
+      .post("/api/v1/refreshtoken")
+      .set(auth(expiredRefreshToken))
+      .expect(401);
+    expect(redisStore.has(sessionKey)).toBe(true);
+  });
+
+  it("rejects a refresh request when its Redis session has expired", async () => {
+    const user = await makeUser("h4-expired-session@test.io");
+    const accessToken = await tokenFor(user);
+    const { id, sessionId, family } = verifyAccessToken(accessToken);
+    const jti = newTokenId();
+    const sessionKey = userSessionKey(String(id), String(sessionId));
+    const session = JSON.parse(redisStore.get(sessionKey) as string);
+    session.tokenFamily = family;
+    session.refreshJtiHash = hashTokenId(jti);
+    redisStore.set(sessionKey, JSON.stringify(session));
+    const refreshToken = signRefreshToken(
+      String(id),
+      String(sessionId),
+      String(family),
+      jti
+    );
+
+    redisStore.delete(sessionKey);
+
+    await api().get("/api/v1/me").set(auth(accessToken)).expect(401);
+    await api()
+      .post("/api/v1/refreshtoken")
+      .set(auth(refreshToken))
+      .expect(401);
+  });
+
+  it("returns 503 instead of logging out when Redis is temporarily unavailable", async () => {
+    const user = await makeUser("h4-redis-outage@test.io");
+    const accessToken = await tokenFor(user);
+    const redisGet = jest
+      .spyOn(fakeRedis, "get")
+      .mockRejectedValueOnce(new Error("temporary Redis outage"));
+
+    try {
+      await api().get("/api/v1/me").set(auth(accessToken)).expect(503);
+    } finally {
+      redisGet.mockRestore();
+    }
+  });
+
+  it("does not revoke a session when concurrent cookie requests refresh together", async () => {
+    const user = await makeUser("h4-cookie-race@test.io");
+    const userId = String(user._id);
+    const accessToken = await tokenFor(user);
+    const { sessionId, family } = verifyAccessToken(accessToken);
+    const refreshJti = newTokenId();
+    const sessionKey = userSessionKey(userId, String(sessionId));
+    const session = JSON.parse(redisStore.get(sessionKey) as string);
+    session.deviceId = "browser-device";
+    session.tokenFamily = family;
+    session.refreshJtiHash = hashTokenId(refreshJti);
+    redisStore.set(sessionKey, JSON.stringify(session));
+
+    const expiredAccessToken = jwt.sign(
+      { id: userId, sessionId, family },
+      process.env.ACCESS_TOKEN as string,
+      {
+        algorithm: "HS256",
+        issuer: TOKEN_ISSUER,
+        audience: TOKEN_AUDIENCE,
+        expiresIn: -1,
+      }
+    );
+    const refreshToken = signRefreshToken(
+      userId,
+      String(sessionId),
+      String(family),
+      refreshJti
+    );
+    const cookie = `access_token=${expiredAccessToken}; refresh_token=${refreshToken}; device_id=browser-device`;
+
+    const responses = await Promise.all([
+      api().get("/api/v1/me").set("Cookie", cookie),
+      api().get("/api/v1/me").set("Cookie", cookie),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    expect(redisStore.has(sessionKey)).toBe(true);
+    const replacementTokens = responses.map((response) => {
+      const cookies = response.headers["set-cookie"] as string[];
+      const refreshCookie = cookies.find((value) =>
+        value.startsWith("refresh_token=")
+      );
+      return refreshCookie?.split(";")[0].slice("refresh_token=".length);
+    });
+    expect(replacementTokens.every(Boolean)).toBe(true);
+    const replacementJtis = replacementTokens.map((token) =>
+      verifyRefreshToken(String(token)).jti
+    );
+    expect(replacementJtis[0]).toBe(replacementJtis[1]);
+  });
+
+  it("allows concurrent refreshes from the same device without revoking the family", async () => {
     const user = await makeUser("h4-race@test.io");
     const userId = String(user._id);
     const accessToken = await tokenFor(user);
@@ -399,12 +525,95 @@ describe("H4 refresh token rotation", () => {
     const refreshToken = signRefreshToken(userId, String(sessionId), String(family), jti);
 
     const responses = await Promise.all([
-      api().post("/api/v1/refreshtoken").set(auth(refreshToken)),
-      api().post("/api/v1/refreshtoken").set(auth(refreshToken)),
+      api()
+        .post("/api/v1/refreshtoken")
+        .set(auth(refreshToken))
+        .set("x-device-id", "test"),
+      api()
+        .post("/api/v1/refreshtoken")
+        .set(auth(refreshToken))
+        .set("x-device-id", "test"),
     ]);
 
-    expect(responses.map((response) => response.status).sort()).toEqual([200, 401]);
-    expect(redisStore.has(userSessionKey(userId, String(sessionId)))).toBe(false);
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    const rotatedJtis = responses.map((response) =>
+      verifyRefreshToken(response.body.refreshToken).jti
+    );
+    expect(rotatedJtis[0]).toBe(rotatedJtis[1]);
+    expect(
+      JSON.parse(redisStore.get(userSessionKey(userId, String(sessionId))) as string)
+        .refreshJtiHash
+    ).toBe(hashTokenId(String(rotatedJtis[0])));
+  });
+
+  it("still revokes a reused refresh token outside the grace window", async () => {
+    const user = await makeUser("h4-expired-grace@test.io");
+    const userId = String(user._id);
+    const accessToken = await tokenFor(user);
+    const { sessionId, family } = verifyAccessToken(accessToken);
+    const jti = newTokenId();
+    const sessionKey = userSessionKey(userId, String(sessionId));
+    const session = JSON.parse(redisStore.get(sessionKey) as string);
+    session.tokenFamily = family;
+    session.refreshJtiHash = hashTokenId(jti);
+    session.deviceId = "test-device";
+    redisStore.set(sessionKey, JSON.stringify(session));
+    const refreshToken = signRefreshToken(
+      userId,
+      String(sessionId),
+      String(family),
+      jti
+    );
+
+    await api()
+      .post("/api/v1/refreshtoken")
+      .set(auth(refreshToken))
+      .set("x-device-id", "test-device")
+      .expect(200);
+    const rotatedSession = JSON.parse(redisStore.get(sessionKey) as string);
+    rotatedSession.refreshRotatedAtMs =
+      Date.now() - REFRESH_CONCURRENCY_GRACE_MS - 1;
+    redisStore.set(sessionKey, JSON.stringify(rotatedSession));
+
+    await api()
+      .post("/api/v1/refreshtoken")
+      .set(auth(refreshToken))
+      .set("x-device-id", "test-device")
+      .expect(401);
+    expect(redisStore.has(sessionKey)).toBe(false);
+  });
+
+  it("revokes a concurrent replay from a different device", async () => {
+    const user = await makeUser("h4-device-mismatch@test.io");
+    const userId = String(user._id);
+    const accessToken = await tokenFor(user);
+    const { sessionId, family } = verifyAccessToken(accessToken);
+    const jti = newTokenId();
+    const sessionKey = userSessionKey(userId, String(sessionId));
+    const session = JSON.parse(redisStore.get(sessionKey) as string);
+    session.tokenFamily = family;
+    session.refreshJtiHash = hashTokenId(jti);
+    session.deviceId = "original-device";
+    redisStore.set(sessionKey, JSON.stringify(session));
+    const refreshToken = signRefreshToken(
+      userId,
+      String(sessionId),
+      String(family),
+      jti
+    );
+
+    await api()
+      .post("/api/v1/refreshtoken")
+      .set(auth(refreshToken))
+      .set("x-device-id", "original-device")
+      .expect(200);
+    await api()
+      .post("/api/v1/refreshtoken")
+      .set(auth(refreshToken))
+      .set("x-device-id", "different-device")
+      .expect(401);
+
+    expect(redisStore.has(sessionKey)).toBe(false);
   });
 });
 

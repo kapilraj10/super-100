@@ -133,6 +133,8 @@ export const fakeRedis = {
       nextHash,
       timestamp,
       ttl,
+      deviceId,
+      graceMs,
     ] = args;
     const sessionKey = firstKey;
     const raw = redisStore.get(sessionKey);
@@ -141,13 +143,27 @@ export const fakeRedis = {
     if (
       session.userId !== userId ||
       session.sessionId !== sessionId ||
-      session.tokenFamily !== familyId ||
-      session.refreshJtiHash !== expectedHash
+      session.tokenFamily !== familyId
     ) {
       return -1;
     }
+    if (session.refreshJtiHash !== expectedHash) {
+      const age = Date.now() - Number(session.refreshRotatedAtMs ?? 0);
+      if (
+        session.previousRefreshJtiHash === expectedHash &&
+        session.refreshJtiHash === nextHash &&
+        session.deviceId === deviceId &&
+        age >= 0 &&
+        age <= Number(graceMs)
+      ) {
+        return 2;
+      }
+      return -1;
+    }
+    session.previousRefreshJtiHash = expectedHash;
     session.refreshJtiHash = nextHash;
     session.rotatedAt = timestamp;
+    session.refreshRotatedAtMs = Date.now();
     session.lastActiveAt = timestamp;
     redisStore.set(sessionKey, JSON.stringify(session));
     if (redisStore.has(sessionsKey)) {

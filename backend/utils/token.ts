@@ -1,5 +1,5 @@
 require("dotenv").config();
-import { createHash, randomUUID } from "crypto";
+import { createHash, createHmac, randomUUID } from "crypto";
 import jwt, { JwtPayload, Secret, VerifyOptions } from "jsonwebtoken";
 
 export interface AuthTokenPayload extends JwtPayload {
@@ -34,6 +34,21 @@ const accessSecret = () => process.env.ACCESS_TOKEN as Secret;
 const refreshSecret = () => process.env.REFRESH_TOKEN as Secret;
 
 export const newTokenId = (): string => randomUUID();
+
+export const deriveRotatedRefreshTokenId = (
+  userId: string,
+  sessionId: string,
+  familyId: string,
+  previousJti: string
+): string => {
+  const secret = process.env.REFRESH_TOKEN;
+  if (!secret) throw new Error("REFRESH_TOKEN is not configured");
+  return createHmac("sha256", secret)
+    .update(
+      `super100:refresh-rotation:v1\u0000${userId}\u0000${sessionId}\u0000${familyId}\u0000${previousJti}`
+    )
+    .digest("hex");
+};
 
 export const hashTokenId = (jti: string): string =>
   createHash("sha256").update(jti).digest("hex");
