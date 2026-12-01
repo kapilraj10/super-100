@@ -25,6 +25,17 @@ import {
   joinLiveClass,
 } from "@utils/api";
 
+const logZoomLive = (
+  event: string,
+  meetingId: string,
+  detail: Record<string, number | string | undefined> = {},
+) =>
+  console.info("[ZOOM_LIVE]", {
+    event,
+    meetingId: meetingId.length > 4 ? `…${meetingId.slice(-4)}` : "****",
+    ...detail,
+  });
+
 type Stage =
   | { kind: "permissions" }
   | { kind: "loading"; label: string }
@@ -51,6 +62,13 @@ async function requestMeetingPermissions(): Promise<"granted" | "denied" | "bloc
 
 const errorMessage = (error: unknown, fallback: string) => {
   if (error instanceof ApiError) return error.message;
+  if (
+    error &&
+    typeof error === "object" &&
+    (error as { name?: unknown }).name === "AbortError"
+  ) {
+    return "The request timed out. Check your internet connection and try again.";
+  }
   if (error instanceof TypeError) {
     return "Network error — check your internet connection and try again.";
   }
@@ -72,6 +90,9 @@ export default function MeetingScreen({ id, title }: { id: string; title?: strin
   const [stage, setStage] = useState<Stage>({ kind: "permissions" });
   const [mode] = useState(effectiveZoomMode);
   const launchedRef = useRef(false);
+  const webViewLoadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startInFlightRef = useRef(false);
+  const retryCountRef = useRef(0);
 
   const { launch } = native;
 
@@ -85,46 +106,81 @@ export default function MeetingScreen({ id, title }: { id: string; title?: strin
   // every setStage happens after an await, so this is safe to kick off from
   // an effect; `retry` resets the screen first
   const start = useCallback(async () => {
-    const permission = await requestMeetingPermissions();
-    if (permission !== "granted") {
-      setStage({
-        kind: "error",
-        message:
-          "Microphone permission is needed to join the class. Allow it and try again.",
-        retryable: permission === "denied",
-        openSettings: permission === "blocked",
-      });
-      return;
-    }
-
+    if (startInFlightRef.current) return;
+    startInFlightRef.current = true;
     try {
+      logZoomLive("JOIN_CLICKED", id, { retryCount: retryCountRef.current });
+      const permission = await requestMeetingPermissions();
+      if (permission !== "granted") {
+        setStage({
+          kind: "error",
+          message:
+            "Microphone permission is needed to join the class. Allow it and try again.",
+          retryable: permission === "denied",
+          openSettings: permission === "blocked",
+        });
+        return;
+      }
+
       if (mode === "native") {
         setStage({ kind: "loading", label: "Preparing the meeting…" });
+        const requestStartedAt = Date.now();
+        logZoomLive("CREDENTIALS_REQUESTED", id, {
+          retryCount: retryCountRef.current,
+        });
         const payload = await joinLiveClass(id);
+        logZoomLive("AUTH_VALIDATED", id, {
+          durationMs: Date.now() - requestStartedAt,
+          retryCount: retryCountRef.current,
+        });
+        logZoomLive("CREDENTIALS_RECEIVED", id, {
+          durationMs: Date.now() - requestStartedAt,
+          retryCount: retryCountRef.current,
+        });
         setStage({ kind: "native" });
         launchedRef.current = true;
         await launch(payload);
       } else {
         setStage({ kind: "loading", label: "Preparing the meeting…" });
+        const requestStartedAt = Date.now();
+        logZoomLive("CREDENTIALS_REQUESTED", id, {
+          retryCount: retryCountRef.current,
+        });
         const token = await fetchMobileMeetingToken(id);
+        logZoomLive("AUTH_VALIDATED", id, {
+          durationMs: Date.now() - requestStartedAt,
+          retryCount: retryCountRef.current,
+        });
+        logZoomLive("CREDENTIALS_RECEIVED", id, {
+          durationMs: Date.now() - requestStartedAt,
+          retryCount: retryCountRef.current,
+        });
         setStage({
           kind: "webview",
-          uri: `${WEB_APP_URL}/mobile-meeting/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`,
+          uri: `${WEB_APP_URL}/mobile-meeting/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}&retryCount=${retryCountRef.current}`,
         });
       }
     } catch (error) {
+      logZoomLive("CREDENTIALS_FAILED", id, {
+        message: "Meeting credential request failed",
+        retryCount: retryCountRef.current,
+      });
       setStage({
         kind: "error",
         message: errorMessage(error, "Could not open the meeting."),
         retryable: true,
       });
+    } finally {
+      startInFlightRef.current = false;
     }
   }, [id, mode, launch]);
 
   const retry = useCallback(() => {
+    retryCountRef.current += 1;
+    logZoomLive("RETRY_REQUESTED", id, { retryCount: retryCountRef.current });
     setStage({ kind: "permissions" });
     void start();
-  }, [start]);
+  }, [id, start]);
 
   // run once on open — retries are explicit
   const startedRef = useRef(false);
@@ -163,8 +219,20 @@ export default function MeetingScreen({ id, title }: { id: string; title?: strin
         message?: string;
       };
       if (data.source !== "super100-meeting") return;
-      if (data.type === "left") router.back();
+      if (data.type === "left") logZoomLive("LEAVING", id);
+      if (data.type === "ready") {
+        if (webViewLoadTimerRef.current) {
+          clearTimeout(webViewLoadTimerRef.current);
+          webViewLoadTimerRef.current = null;
+        }
+        return;
+      }
+      if (data.type === "left" && stage.kind === "webview") router.back();
       if (data.type === "error") {
+        if (webViewLoadTimerRef.current) {
+          clearTimeout(webViewLoadTimerRef.current);
+          webViewLoadTimerRef.current = null;
+        }
         setStage({
           kind: "error",
           message: data.message || "Could not open the meeting.",
@@ -183,6 +251,28 @@ export default function MeetingScreen({ id, title }: { id: string; title?: strin
       webviewDiedRef.current = true;
     }
   };
+
+  const onWebViewLoadStart = () => {
+    if (webViewLoadTimerRef.current) clearTimeout(webViewLoadTimerRef.current);
+    webViewLoadTimerRef.current = setTimeout(() => {
+      webViewLoadTimerRef.current = null;
+      setStage((current) =>
+        current.kind === "webview"
+          ? {
+              kind: "error",
+              message: "The meeting page took too long to load. Check your connection and retry.",
+              retryable: true,
+            }
+          : current,
+      );
+    }, 45_000);
+  };
+  useEffect(
+    () => () => {
+      if (webViewLoadTimerRef.current) clearTimeout(webViewLoadTimerRef.current);
+    },
+    [],
+  );
 
   return (
     <View style={styles.screen}>
@@ -208,15 +298,37 @@ export default function MeetingScreen({ id, title }: { id: string; title?: strin
           mediaPlaybackRequiresUserAction={false}
           mediaCapturePermissionGrantType="grant"
           onMessage={onWebMessage}
+          onLoadStart={onWebViewLoadStart}
           onContentProcessDidTerminate={onWebViewGone}
           onRenderProcessGone={onWebViewGone}
-          onError={() =>
+          onError={() => {
+            if (webViewLoadTimerRef.current) {
+              clearTimeout(webViewLoadTimerRef.current);
+              webViewLoadTimerRef.current = null;
+            }
+            logZoomLive("CONNECTION_FAILED", id, {
+              message: "Meeting page failed to load",
+              retryCount: retryCountRef.current,
+            });
             setStage({
               kind: "error",
               message: "Network error — the meeting page could not be loaded.",
               retryable: true,
-            })
-          }
+            });
+          }}
+          onHttpError={(event) => {
+            if (event.nativeEvent.statusCode >= 400) {
+              if (webViewLoadTimerRef.current) {
+                clearTimeout(webViewLoadTimerRef.current);
+                webViewLoadTimerRef.current = null;
+              }
+              setStage({
+                kind: "error",
+                message: "The meeting page could not be opened. Please retry.",
+                retryable: true,
+              });
+            }
+          }}
           startInLoadingState
           renderLoading={() => (
             <View style={styles.overlay}>

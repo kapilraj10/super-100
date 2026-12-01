@@ -9,6 +9,16 @@ const apiOrigin = (() => {
   }
 })();
 const websocketOrigin = apiOrigin.replace(/^http/, "ws");
+const zoomScriptSources = [
+  "https://zoom.us",
+  "https://zoom.com",
+  "https://source.zoom.us",
+  "https://*.zoom.us",
+  "https://*.zoom.com",
+  "https://dmogdx0jrul3u.cloudfront.net",
+  "https://www.youtube.com",
+  "https://static.cloudflareinsights.com",
+].join(" ");
 
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -16,7 +26,8 @@ const contentSecurityPolicy = [
   "object-src 'none'",
   "frame-ancestors 'self'",
   "form-action 'self' https://*.khalti.com",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://zoom.us https://zoom.com https://source.zoom.us https://*.zoom.us https://*.zoom.com https://dmogdx0jrul3u.cloudfront.net https://www.youtube.com https://static.cloudflareinsights.com",
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${zoomScriptSources}`,
+  `script-src-elem 'self' 'unsafe-inline' blob: ${zoomScriptSources}`,
   "style-src 'self' 'unsafe-inline' https://zoom.us https://zoom.com https://source.zoom.us https://*.zoom.us https://*.zoom.com",
   "img-src 'self' data: blob: https://drive-api.kapilrajkc.com.np https://apisampannadrive.sampannatech.online https://res.cloudinary.com https://randomuser.me https://lh3.googleusercontent.com https://i.ytimg.com https://zoom.us https://zoom.com https://*.zoom.us https://*.zoom.com https://dmogdx0jrul3u.cloudfront.net",
   `connect-src 'self' ${apiOrigin} ${websocketOrigin} https://zoom.us https://zoom.com https://zoom.com.cn https://*.zoom.com.cn https://source.zoom.us https://*.zoom.us https://*.zoom.com wss://zoom.us wss://*.zoom.us wss://zoom.com wss://*.zoom.com wss://zoom.com.cn wss://*.zoom.com.cn https://dmogdx0jrul3u.cloudfront.net https://www.youtube.com https://www.googleapis.com https://*.googlevideo.com https://*.vdocipher.com https://*.vdocipher.in https://cloudflareinsights.com`,

@@ -76,11 +76,17 @@ interface RequestOptions {
   body?: unknown;
   auth?: boolean;
   allowRefreshRetry?: boolean;
+  timeoutMs?: number;
 }
 
 async function rawRequest(
   path: string,
-  { method = "GET", body, auth = false }: RequestOptions,
+  {
+    method = "GET",
+    body,
+    auth = false,
+    timeoutMs = 30_000,
+  }: RequestOptions,
 ): Promise<{ data: ApiEnvelope; response: Response }> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -94,14 +100,24 @@ async function rawRequest(
     }
   }
 
-  const response = await fetch(`${BASE_URL}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    credentials: API_CREDENTIALS,
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+  let data: ApiEnvelope;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: API_CREDENTIALS,
+      signal: controller.signal,
+    });
+    data = await parseResponse(response);
+  } finally {
+    clearTimeout(timeout);
+  }
 
-  return { data: await parseResponse(response), response };
+  return { data, response };
 }
 
 async function refreshSession(): Promise<boolean> {
@@ -109,16 +125,25 @@ async function refreshSession(): Promise<boolean> {
   if (!session) return false;
 
   try {
-    const response = await fetch(`${BASE_URL}/refreshtoken`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-device-id": await getDeviceId(),
-        Authorization: `Bearer ${session.refreshToken}`,
-      },
-      credentials: API_CREDENTIALS,
-    });
-    const data = await parseResponse(response);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30_000);
+    let response: Response;
+    let data: ApiEnvelope;
+    try {
+      response = await fetch(`${BASE_URL}/refreshtoken`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-device-id": await getDeviceId(),
+          Authorization: `Bearer ${session.refreshToken}`,
+        },
+        credentials: API_CREDENTIALS,
+        signal: controller.signal,
+      });
+      data = await parseResponse(response);
+    } finally {
+      clearTimeout(timeout);
+    }
     if (!data.accessToken || !data.refreshToken || !data.user) return false;
 
     await saveAuthSession({
@@ -1523,6 +1548,7 @@ export async function joinLiveClass(id: string): Promise<MeetingJoinPayload> {
   const data = await request(`/meetings/${id}/join`, {
     method: "POST",
     auth: true,
+    timeoutMs: 20_000,
   });
   return data as unknown as MeetingJoinPayload;
 }
@@ -1532,6 +1558,7 @@ export async function fetchMobileMeetingToken(id: string): Promise<string> {
   const data = await request(`/meetings/${id}/mobile-token`, {
     method: "POST",
     auth: true,
+    timeoutMs: 20_000,
   });
   return (data as ApiEnvelope & { token: string }).token;
 }

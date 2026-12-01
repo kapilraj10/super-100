@@ -29,8 +29,10 @@ the actual frontend document. It allows:
 - Khalti payment form destinations.
 
 Inline scripts/styles are retained for the existing Next.js/Zoom integrations.
-Zoom Meeting SDK WebAssembly is allowed with `wasm-unsafe-eval`; the broader
-JavaScript `unsafe-eval` is not enabled. `media-src` allows the configured
+Zoom's dynamically generated Blob-backed script elements are allowed by the
+dedicated `script-src-elem` directive. Zoom Meeting SDK WebAssembly is allowed
+with `wasm-unsafe-eval`; the broader JavaScript `unsafe-eval` is not enabled.
+`media-src` allows the configured
 drive/media hosts, VdoCipher, Zoom's required media hosts, and the existing
 CloudFront media CDN; it does not allow arbitrary HTTPS hosts. Direct video
 links must use one of those approved hosts. Add a new exact host only after

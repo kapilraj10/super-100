@@ -225,6 +225,18 @@ describe("API and frontend security headers", () => {
     expect(csp).toContain("https://player.vdocipher.com");
     expect(csp).toContain("https://*.zoom.us");
     expect(csp).toContain("'wasm-unsafe-eval'");
+    const scriptSrc = csp
+      .split(";")
+      .map((directive: string) => directive.trim())
+      .find((directive: string) => directive.startsWith("script-src "));
+    const scriptSrcElem = csp
+      .split(";")
+      .map((directive: string) => directive.trim())
+      .find((directive: string) => directive.startsWith("script-src-elem "));
+    expect(scriptSrc).not.toContain("blob:");
+    expect(scriptSrc).not.toContain("'unsafe-eval'");
+    expect(scriptSrcElem).toContain("blob:");
+    expect(scriptSrcElem).toContain("https://source.zoom.us");
     expect(csp).toContain("https://www.youtube-nocookie.com");
     expect(csp).toContain("https://static.cloudflareinsights.com");
     expect(csp).toContain("https://cloudflareinsights.com");
@@ -239,9 +251,6 @@ describe("API and frontend security headers", () => {
     expect(mediaSrc).toContain("https://zoom.com.cn");
     expect(mediaSrc).toContain("https://*.zoom.us");
     expect(mediaSrc).not.toMatch(/\shttps:(?!\/\/)/);
-    expect(headers.get("content-security-policy")).not.toContain(
-      "script-src-elem"
-    );
     expect(config.images.domains).toBeUndefined();
     expect(config.images.remotePatterns).toEqual(
       expect.arrayContaining([
