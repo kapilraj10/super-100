@@ -40,6 +40,10 @@ import {
   rebuildCourseMirror,
   syncSubjectLiveClassAudience,
 } from "../services/subject.service";
+import {
+  resolvePrivateMediaUrl,
+  resolvePrivateMaterial,
+} from "../utils/privateMedia";
 
 // subject-based batches: content is managed per subject, so the legacy
 // curriculum / material / per-subject price fields are never written directly
@@ -96,7 +100,7 @@ export const buildCourseProgress = async (userId: string, courseId: string, tota
   };
 };
 
-const sanitizedCourseContent = (
+const sanitizedCourseContent = async (
   course: any,
   access: { full: boolean; subjects: string[] }
 ) => {
@@ -104,10 +108,11 @@ const sanitizedCourseContent = (
   const items = access.full
     ? course.courseData ?? []
     : (course.courseData ?? []).filter((item: any) => unlocked.has(String(item.subject)));
-  return items.map((item: any) => {
+  return Promise.all(items.map(async (item: any) => {
     const plain = item.toObject?.() ?? item;
     return {
       ...plain,
+      videoUrl: await resolvePrivateMediaUrl(plain.videoUrl),
       questions: (plain.questions ?? []).map((question: any) => ({
         _id: question._id,
         question: question.question,
@@ -118,7 +123,7 @@ const sanitizedCourseContent = (
         })),
       })),
     };
-  });
+  }));
 };
 
 const publicCourseCacheKey = (courseId: string) => `course:public:${courseId}`;
@@ -223,10 +228,14 @@ export const uploadCourse = CatchAsyncError(
       // slides/notes arrive as base64 data-URLs from the admin — move each new
       // upload to media storage and store { title, public_id, url }
       if (Array.isArray(data.slides)) {
-        data.slides = await Promise.all(data.slides.map(uploadMaterial));
+        data.slides = await Promise.all(
+          data.slides.map((item: any) => uploadMaterial(item, "slide"))
+        );
       }
       if (Array.isArray(data.notes)) {
-        data.notes = await Promise.all(data.notes.map(uploadMaterial));
+        data.notes = await Promise.all(
+          data.notes.map((item: any) => uploadMaterial(item, "note"))
+        );
       }
 
       if (data.usesSubjects) {
@@ -241,7 +250,10 @@ export const uploadCourse = CatchAsyncError(
       createCourse(data, res, next);
     } catch (error: any) {
       if (error instanceof ErrorHandler) return next(error);
-      console.error("Media Upload Error Details:", error);
+      console.error(
+        "Course/media operation failed:",
+        error instanceof Error ? error.name : "UnknownError"
+      );
       return next(new ErrorHandler(error.message, 500));
     }
   }
@@ -250,10 +262,13 @@ export const uploadCourse = CatchAsyncError(
 // upload a single course material item (slide/note). already-hosted https urls
 // are kept as-is (with their public_id); base64 data-URLs are uploaded to
 // media storage and replaced with their hosted url + public_id.
-const uploadMaterial = async (item: any) => {
+const uploadMaterial = async (item: any, kind: "slide" | "note") => {
   const url = item?.url as string | undefined;
   if (url && typeof url === "string" && url.startsWith("data:")) {
-    const myCloud = await uploadMedia(url, { folder: "courses" });
+    const myCloud = await uploadMedia(url, {
+      folder: kind === "slide" ? "courses/slides" : "courses/notes",
+      fileName: item?.fileName,
+    });
     return {
       title: item?.title ?? "",
       public_id: myCloud.public_id,
@@ -363,10 +378,14 @@ export const editCourse = CatchAsyncError(
       // slides/notes: upload any new base64 items, keep hosted urls, then
       // garbage-collect assets no longer linked to the course
       if (Array.isArray(data.slides)) {
-        data.slides = await Promise.all(data.slides.map(uploadMaterial));
+        data.slides = await Promise.all(
+          data.slides.map((item: any) => uploadMaterial(item, "slide"))
+        );
       }
       if (Array.isArray(data.notes)) {
-        data.notes = await Promise.all(data.notes.map(uploadMaterial));
+        data.notes = await Promise.all(
+          data.notes.map((item: any) => uploadMaterial(item, "note"))
+        );
       }
       await destroyRemovedMaterials(courseData?.slides, data.slides);
       await destroyRemovedMaterials(courseData?.notes, data.notes);
@@ -428,6 +447,7 @@ export const getSingleCourse = CatchAsyncError(
 
       if (cached) {
         const course = publicCourseDto(cached);
+        course.demoUrl = await resolvePrivateMediaUrl(course.demoUrl);
         res.status(200).json({
           success: true,
           course,
@@ -442,6 +462,7 @@ export const getSingleCourse = CatchAsyncError(
 
         const publicCourse = publicCourseDto(course);
         await redis.set(cacheKey, JSON.stringify(publicCourse), "EX", 604800);
+        publicCourse.demoUrl = await resolvePrivateMediaUrl(publicCourse.demoUrl);
 
         res.status(200).json({
           success: true,
@@ -550,7 +571,7 @@ export const getCourseByUser = CatchAsyncError(
       }
 
       const unlocked = new Set(access.subjects);
-      const content = sanitizedCourseContent(course, access);
+      const content = await sanitizedCourseContent(course, access);
       const progress = await buildCourseProgress(
         String(req.user?._id),
         courseId,
@@ -572,8 +593,12 @@ export const getCourseByUser = CatchAsyncError(
         success: true,
         content,
         progress,
-        slides: access.full ? course.slides ?? [] : [],
-        notes: access.full ? course.notes ?? [] : [],
+        slides: access.full
+          ? await Promise.all((course.slides ?? []).map(resolvePrivateMaterial))
+          : [],
+        notes: access.full
+          ? await Promise.all((course.notes ?? []).map(resolvePrivateMaterial))
+          : [],
         access: {
           full: access.full,
           subjects: access.subjects,
@@ -978,7 +1003,7 @@ export const addQuestion = CatchAsyncError(
 
       res.status(200).json({
         success: true,
-        content: sanitizedCourseContent(course, access),
+        content: await sanitizedCourseContent(course, access),
         access,
       });
     } catch (error: any) {
@@ -1071,7 +1096,7 @@ export const addAnwser = CatchAsyncError(
 
       res.status(200).json({
         success: true,
-        content: sanitizedCourseContent(course, access),
+        content: await sanitizedCourseContent(course, access),
         access,
       });
     } catch (error: any) {
@@ -1256,6 +1281,7 @@ export const uploadCourseVideo = CatchAsyncError(
       const media = await uploadMediaFile(file.path, {
         fileName: `courses-video-${Date.now()}${ext}`,
         mimeType: file.mimetype,
+        folder: "courses",
       });
       res.status(201).json({
         success: true,
@@ -1263,9 +1289,12 @@ export const uploadCourseVideo = CatchAsyncError(
           public_id: media.public_id,
           url: media.secure_url,
           thumbnail_url: media.thumbnail_url,
+          provider: media.provider,
+          object_key: media.object_key,
         },
       });
     } catch (error: any) {
+      if (error instanceof ErrorHandler) return next(error);
       return next(new ErrorHandler(error.message, 500));
     } finally {
       fs.promises.unlink(file.path).catch(() => {});

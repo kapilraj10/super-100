@@ -1,5 +1,5 @@
 import { styles } from "@/app/styles/style";
-import React, { FC, useMemo, useRef, useState } from "react";
+import React, { FC, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { AiOutlineDelete, AiOutlinePlusCircle } from "react-icons/ai";
 import { BsLink45Deg } from "react-icons/bs";
@@ -8,6 +8,10 @@ import VideoUploadField, {
   uploadVideoFile,
   type VideoUpload,
 } from "./VideoUploadField";
+import {
+  uploadViaR2Multipart,
+  type UploadTask,
+} from "@/app/utils/r2MultipartUpload";
 
 // Course content is organised as Subject → Unit → Chapter → Videos
 // (e.g. CEE MBBS → Biology → Unit 1: Cell Biology → Chapter 1: Cell → videos).
@@ -22,9 +26,9 @@ type Props = {
   setCourseContentData: React.Dispatch<React.SetStateAction<any[]>>;
   handleSubmit: any;
   slides: any[];
-  setSlides: (slides: any[]) => void;
+  setSlides: React.Dispatch<React.SetStateAction<any[]>>;
   notes: any[];
-  setNotes: (notes: any[]) => void;
+  setNotes: React.Dispatch<React.SetStateAction<any[]>>;
   // subject name → price inputs; the course price is their total
   subjectPrices: SubjectPriceMap;
   setSubjectPrices: React.Dispatch<React.SetStateAction<SubjectPriceMap>>;
@@ -772,18 +776,16 @@ const VideoFields = ({
   </div>
 );
 
-const readAsDataUrl = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new Error("Could not read file"));
-    reader.readAsDataURL(file);
-  });
+type MaterialUpload = {
+  fileName: string;
+  progress: number;
+  xhr: UploadTask;
+};
 
-// generic uploader used for course slides + notes. Files are read into base64
-// data-URLs in the wizard and uploaded to Cloudinary by the backend on save;
-// items that already have a hosted https url (pre-published course) are kept
-// as-is until the admin chooses a replacement file.
+const materialKey = (item: any, index: number) =>
+  String(item?._key || item?._id || item?.public_id || item?.url || `material-${index}`);
+
+// Course slides and notes upload directly to R2 in bounded multipart chunks.
 const CourseMaterialList = ({
   label,
   items,
@@ -792,24 +794,104 @@ const CourseMaterialList = ({
 }: {
   label: string;
   items: any[];
-  setItems: (items: any[]) => void;
+  setItems: React.Dispatch<React.SetStateAction<any[]>>;
   accept: string;
 }) => {
-  const addItem = () => setItems([...items, { title: "", url: "" }]);
+  const [uploads, setUploads] = useState<Record<string, MaterialUpload>>({});
+  const uploadsRef = useRef(uploads);
+  uploadsRef.current = uploads;
+  useEffect(
+    () => () => Object.values(uploadsRef.current).forEach((upload) => upload.xhr.abort()),
+    []
+  );
 
-  const removeItem = (index: number) =>
-    setItems(items.filter((_, i) => i !== index));
+  const addItem = () =>
+    setItems((current) => [...current, { _key: newKey(), title: "", url: "" }]);
 
-  const updateItem = (index: number, patch: any) =>
-    setItems(items.map((it, i) => (i === index ? { ...it, ...patch } : it)));
+  const removeItem = (index: number) => {
+    const key = materialKey(items[index], index);
+    uploadsRef.current[key]?.xhr.abort();
+    setItems((current) => current.filter((_, i) => i !== index));
+    setUploads((current) => {
+      const { [key]: _removed, ...rest } = current;
+      return rest;
+    });
+  };
+
+  const updateItem = (index: number, patch: any) => {
+    const key = materialKey(items[index], index);
+    setItems((current) =>
+      current.map((item, currentIndex) =>
+        materialKey(item, currentIndex) === key ? { ...item, ...patch } : item
+      )
+    );
+  };
 
   const handleFile = async (index: number, file?: File) => {
     if (!file) return;
+    const kind = label.toLowerCase() === "slides" ? "slide" : "note";
+    const allowed =
+      file.type === "application/pdf" ||
+      (kind === "slide" && file.type.startsWith("image/")) ||
+      (kind === "note" &&
+        (file.type === "text/plain" || file.type.startsWith("image/")));
+    if (!allowed) {
+      toast.error(
+        kind === "slide"
+          ? "Choose an image or PDF slide file."
+          : "Choose a PDF, text, or image notes file."
+      );
+      return;
+    }
+
+    const key = materialKey(items[index], index);
+    setItems((current) =>
+      current.map((item, currentIndex) =>
+        currentIndex === index ? { ...item, _key: key } : item
+      )
+    );
+    uploadsRef.current[key]?.xhr.abort();
+    let task: ReturnType<typeof uploadViaR2Multipart>;
+    task = uploadViaR2Multipart(
+      file,
+      "upload-course-material",
+      (progress) =>
+        setUploads((current) =>
+          current[key]?.xhr === task.xhr
+            ? { ...current, [key]: { ...current[key], progress } }
+            : current
+        ),
+      { materialKind: kind }
+    );
+    setUploads((current) => ({
+      ...current,
+      [key]: { fileName: file.name, progress: 0, xhr: task.xhr },
+    }));
     try {
-      const url = await readAsDataUrl(file);
-      updateItem(index, { url, fileName: file.name });
-    } catch {
-      toast.error(`${label} file could not be read`);
+      const media = await task.done;
+      setItems((current) =>
+        current.map((item, currentIndex) =>
+          materialKey(item, currentIndex) === key
+            ? {
+                ...item,
+                _key: key,
+                public_id: media.public_id,
+                url: media.url,
+                fileName: file.name,
+              }
+            : item
+        )
+      );
+      toast.success(`${file.name} uploaded`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : `${label} upload failed`;
+      if (message !== "Upload cancelled") toast.error(message);
+    } finally {
+      setUploads((current) => {
+        if (current[key]?.xhr !== task.xhr) return current;
+        const { [key]: _finished, ...rest } = current;
+        return rest;
+      });
     }
   };
 
@@ -834,7 +916,7 @@ const CourseMaterialList = ({
       ) : (
         items.map((item, index) => (
           <div
-            key={index}
+            key={materialKey(item, index)}
             className="w-full bg-[#cdc8c817] p-4 rounded-md mb-3"
           >
             <div className="flex w-full items-center justify-between mb-3">
@@ -868,9 +950,10 @@ const CourseMaterialList = ({
                     {item.fileName}
                   </span>
                   <span
-                    className="text-brand-600 cursor-pointer"
+                  className={`text-brand-600 cursor-pointer ${uploads[materialKey(item, index)] ? "pointer-events-none opacity-50" : ""}`}
                     onClick={() =>
-                      updateItem(index, { url: "", fileName: undefined })
+                    !uploads[materialKey(item, index)] &&
+                    updateItem(index, { url: "", public_id: undefined, fileName: undefined })
                     }
                   >
                     Replace
@@ -890,9 +973,13 @@ const CourseMaterialList = ({
                       type="file"
                       accept={accept}
                       className="hidden"
+                      disabled={Boolean(uploads[materialKey(item, index)])}
                       onChange={(e) =>
                         void handleFile(index, e.target.files?.[0])
                       }
+                      onClick={(e) => {
+                        e.currentTarget.value = "";
+                      }}
                     />
                   </label>
                 </div>
@@ -904,12 +991,38 @@ const CourseMaterialList = ({
                   type="file"
                   accept={accept}
                   className={`${styles.input}`}
+                  disabled={Boolean(uploads[materialKey(item, index)])}
                   onChange={(e) =>
                     void handleFile(index, e.target.files?.[0])
                   }
+                  onClick={(e) => {
+                    e.currentTarget.value = "";
+                  }}
                 />
               </div>
             )}
+
+            {uploads[materialKey(item, index)] ? (
+            <div className="mb-3">
+              <div className="flex items-center justify-between text-xs dark:text-white text-black">
+                <span>{uploads[materialKey(item, index)].fileName}</span>
+                <span>{uploads[materialKey(item, index)].progress}%</span>
+              </div>
+              <div className="w-full h-1.5 rounded bg-black/10 dark:bg-white/10 mt-2 overflow-hidden">
+                <div
+                  className="h-full bg-brand-600 transition-all"
+                  style={{ width: `${uploads[materialKey(item, index)].progress}%` }}
+                />
+              </div>
+              <button
+                type="button"
+                className="text-xs text-accent-600 mt-2"
+                onClick={() => uploads[materialKey(item, index)].xhr.abort()}
+              >
+                Cancel upload
+              </button>
+            </div>
+            ) : null}
 
             {item.url ? (
               <div className="mb-3 block">

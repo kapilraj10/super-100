@@ -1,74 +1,32 @@
 import { styles } from "@/app/styles/style";
 import React, { useEffect, useState } from "react";
 import { MdOutlineCloudUpload } from "react-icons/md";
-import { clearCsrfToken, getCsrfToken } from "@/app/utils/csrf";
+import {
+  uploadViaR2Multipart,
+  type UploadTask,
+} from "@/app/utils/r2MultipartUpload";
 
 export type VideoUpload = {
   fileName: string;
   progress: number;
-  xhr: XMLHttpRequest;
+  xhr: UploadTask;
 };
 
-// course videos (lessons + demo) are sent as multipart straight to the backend, which
-// forwards them to media storage and returns the hosted url
+// Large videos are sent directly to private R2 in independently signed parts.
 export const uploadVideoFile = (
   file: File,
   onProgress: (percent: number) => void,
 ) => {
-  const xhr = new XMLHttpRequest();
-  let cancelled = false;
-  const abort = xhr.abort.bind(xhr);
-  xhr.abort = () => {
-    cancelled = true;
-    abort();
-  };
-  const done = getCsrfToken().then(
-    (csrfToken) =>
-      new Promise<string>((resolve, reject) => {
-        if (cancelled) {
-          reject(new Error("Upload cancelled"));
-          return;
-        }
-        xhr.open(
-          "POST",
-          `${process.env.NEXT_PUBLIC_SERVER_URI}/upload-course-video`,
-        );
-        xhr.withCredentials = true;
-        xhr.setRequestHeader("X-CSRF-Token", csrfToken);
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable)
-            onProgress(Math.round((e.loaded / e.total) * 100));
-        };
-        xhr.onload = () => {
-          let data: any = {};
-          try {
-            data = JSON.parse(xhr.responseText);
-          } catch {}
-          if (
-            xhr.status === 403 &&
-            data?.code === "CSRF_TOKEN_REJECTED"
-          ) {
-            clearCsrfToken();
-          }
-          if (xhr.status >= 200 && xhr.status < 300 && data?.video?.url) {
-            resolve(data.video.url);
-          } else {
-            reject(new Error(data?.message || `Upload failed (${xhr.status})`));
-          }
-        };
-        xhr.onerror = () =>
-          reject(new Error("Network error while uploading video"));
-        xhr.onabort = () => reject(new Error("Upload cancelled"));
-        const form = new FormData();
-        form.append("video", file);
-        xhr.send(form);
-      }),
-  );
-  return { xhr, done };
+  const task = uploadViaR2Multipart(file, "upload-course-video", onProgress);
+  return { xhr: task.xhr, done: task.done.then((media) => media.url) };
 };
 
 const isLink = (url: string) => /^https?:\/\//i.test(url);
 const isYoutube = (url: string) => /youtu\.?be/i.test(url);
+const isPrivateR2Media = (url: string) =>
+  /^https?:\/\/[^/]+\/api\/v1\/media\/(videos|hls|pdf-notes|slides|subtitles)\//i.test(
+    url
+  );
 
 // video picker with two modes: upload a file (shows progress, then a preview with
 // a replace option) or paste a link (YouTube or a direct video url). Older courses
@@ -127,7 +85,8 @@ const VideoUploadField = ({
       }}
     />
   );
-  const isHosted = isLink(videoUrl) && !isYoutube(videoUrl);
+  const isHosted =
+    isLink(videoUrl) && !isYoutube(videoUrl) && !isPrivateR2Media(videoUrl);
   const linkInvalid = linkDraft.trim() !== "" && !isLink(linkDraft.trim());
 
   const tab = (value: "upload" | "link", text: string) => (
@@ -177,7 +136,12 @@ const VideoUploadField = ({
               YouTube link or a direct video file URL (MP4, WebM, M3U8)
             </p>
           )}
-          {videoUrl && isLink(videoUrl) && (
+          {videoUrl && isLink(videoUrl) && isPrivateR2Media(videoUrl) ? (
+            <p className="text-[13px] dark:text-white/70 text-black/60 mt-2">
+              Private R2 video uploaded. Playback links are issued only to
+              authorized course viewers.
+            </p>
+          ) : videoUrl && isLink(videoUrl) ? (
             <div className="mt-2">
               {isYoutube(videoUrl) ? (
                 <p className="text-[13px] dark:text-white/70 text-black/60 break-all">
@@ -197,7 +161,7 @@ const VideoUploadField = ({
                 />
               )}
             </div>
-          )}
+          ) : null}
         </div>
       ) : upload ? (
         <div className="w-full border dark:border-white/20 border-black/15 rounded p-3 mt-1">
@@ -229,6 +193,11 @@ const VideoUploadField = ({
               preload="metadata"
               className="w-full max-h-[220px] rounded bg-black"
             />
+          ) : isPrivateR2Media(videoUrl) ? (
+            <p className="text-[13px] dark:text-white/70 text-black/60 break-all">
+              Private R2 video uploaded. Playback is available to authorized
+              course viewers.
+            </p>
           ) : (
             <p className="text-[13px] dark:text-white/70 text-black/60 break-all">
               Current video: {videoUrl}

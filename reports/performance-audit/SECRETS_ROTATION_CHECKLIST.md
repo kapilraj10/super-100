@@ -12,7 +12,7 @@ tree scan reported paths and ignore status only.
 | Local environment and backup files remain | Ignored files include `backend/.env`, `backend/.env.backup`, `backend/.env.before-zoom-update`, `client/.env`, and `super100/.env` | Keep them local; protect and back them up before any intentional edits. Do not copy their values into issues, logs, or this repository. |
 | Android debug keystores were tracked historically | `android/app/debug.keystore`, `Mobile-App/android/app/debug.keystore`, and `super100/android/app/debug.keystore` appear in Git history | Determine whether any was used to sign a release. Debug keys are not automatically production signing keys; if a historical key signed a release, plan the platform-appropriate signing-key response before making changes. |
 | No current tracked secret-file paths were found | The current index contains only `.env.example` files among the audited filename patterns | Continue to exclude environment files, private keys, backups, and service-account files from both Git and Docker build contexts. |
-| No Cloudflare token or Firebase service-account file was found in the scanned Git paths | Filename/history scan found no matching service-account file; the environment variable-name scan found no Cloudflare credential name | Verify Cloudflare and Firebase provider consoles and all deployment stores before concluding those credentials were never exposed. |
+| No Cloudflare credential value or Firebase service-account file was found in the scanned Git paths | The current backend environment example declares R2 credential variable names but leaves their values empty; no production/deployment stores were inspected | Verify Cloudflare and Firebase provider consoles and all deployment stores before concluding those credentials were never exposed. |
 
 Ignored local environment files also declare media API, Zoom OAuth/SDK, and
 GitHub/Google OAuth credential variables. Their local presence is not evidence
@@ -34,6 +34,9 @@ value in each category as soon as its owner confirms it is active**:
 - SMTP: `SMTP_PASSWORD`.
 - Media/cloud storage: `CLOUD_SECRET_KEY`, `CLOUD_API_KEY`, and
   `MEDIA_API_KEY`.
+- Cloudflare R2: `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. These are
+  required for the new backend storage configuration; keep them only in
+  backend environment/deployment secrets.
 - Zoom: `ZOOM_CLIENT_SECRET` and `ZOOM_SDK_SECRET`.
 - OAuth: `GITHUB_CLIENT_SECRET` and `GOOGLE_CLIENT_SECRET`.
 

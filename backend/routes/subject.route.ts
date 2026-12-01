@@ -38,12 +38,26 @@ import {
   adminSensitiveLimiter,
   uploadLimiter,
 } from "../utils/rateLimit";
+import ErrorHandler from "../utils/ErrorHandler";
+import {
+  cancelUpload,
+  completeUpload,
+  createUploadPartUrl,
+  initiateSubjectMediaUpload,
+} from "../controllers/r2Upload.controller";
 
 const subjectRouter = express.Router();
 
 const upload = multer({
   dest: os.tmpdir(),
-  limits: { fileSize: 2 * 1024 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 10 * 1024 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, callback) => {
+    if (!file.mimetype.startsWith("video/") && file.mimetype !== "application/pdf") {
+      callback(new ErrorHandler("Only video or PDF files can be uploaded", 400));
+      return;
+    }
+    callback(null, true);
+  },
 });
 
 const subjectParam = requireSubjectAccess(subjectFromParam("subjectId"));
@@ -111,6 +125,34 @@ subjectRouter.post(
   uploadLimiter,
   upload.single("file"),
   uploadSubjectFile
+);
+subjectRouter.post(
+  "/admin/subjects/:subjectId/upload/multipart/initiate",
+  isAutheticated,
+  subjectParam,
+  adminSensitiveLimiter,
+  uploadLimiter,
+  initiateSubjectMediaUpload
+);
+subjectRouter.post(
+  "/admin/media-uploads/:uploadSessionId/part-url",
+  isAutheticated,
+  requireAdminPanel,
+  createUploadPartUrl
+);
+subjectRouter.post(
+  "/admin/media-uploads/:uploadSessionId/complete",
+  isAutheticated,
+  requireAdminPanel,
+  adminSensitiveLimiter,
+  completeUpload
+);
+subjectRouter.delete(
+  "/admin/media-uploads/:uploadSessionId",
+  isAutheticated,
+  requireAdminPanel,
+  adminSensitiveLimiter,
+  cancelUpload
 );
 subjectRouter.post(
   "/admin/subjects/:subjectId/chapters",
