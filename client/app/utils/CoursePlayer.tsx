@@ -2,6 +2,7 @@ import React, { FC, useEffect, useState } from "react";
 import axios from "axios";
 import VideoPlayer from "./VideoPlayer";
 import { clearCsrfToken, getCsrfToken } from "./csrf";
+import { extractYouTubeVideoId } from "./youtube";
 
 type Props = {
   videoUrl: string;
@@ -19,13 +20,10 @@ const CoursePlayer: FC<Props> = ({ videoUrl, title }) => {
   useEffect(() => {
     if (!videoUrl) return;
 
-    if (videoUrl.includes("youtube.com") || videoUrl.includes("youtu.be")) {
+    const youtubeId = extractYouTubeVideoId(videoUrl);
+    if (youtubeId) {
       setPlayerType("youtube");
-      const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
-      const match = videoUrl.match(regExp);
-      if (match && match[2].length === 11) {
-        setYoutubeId(match[2]);
-      }
+      setYoutubeId(youtubeId);
     } else if (/^https?:\/\//i.test(videoUrl)) {
       // any non-YouTube link is a direct file (uploaded videos, mp4/m3u8);
       // VdoCipher values are bare ids
