@@ -85,6 +85,9 @@ describe("traffic route performance metrics", () => {
     const overview = response.body;
     expect(overview.totals.requests).toBe(5);
     expect(overview.totals.failedRequests).toBe(4);
+    expect(overview.timeline[0].date).toMatch(
+      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
+    );
     expect(overview.topEndpoints).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

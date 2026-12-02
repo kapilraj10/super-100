@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-02
 
-**Current phase:** Phase A observability changes were validated locally. No new load test was run and no production endpoint was contacted.
+**Current phase:** Step 0 baseline preparation. Local tests/build passed and a k6 mix script was syntax-checked, but it has not sent requests because a separate generator and safe staging invocation were unavailable. No production endpoint was contacted.
 
 ## User-reported dashboard snapshot
 
@@ -19,6 +19,19 @@
 | Status-code breakdown | Not provided | Unknown |
 
 These are not a before/after benchmark and have not been independently reproduced. The failed total cannot be interpreted as 2,826 server failures without the status breakdown.
+
+## Latest user-reported snapshot
+
+| Metric | Value | Evidence |
+|---|---:|---|
+| Total requests | 18,973 | Supplied by user |
+| Unique IPs | 1 | Supplied by user; `127.0.0.1` was shown in the IP table |
+| Failed requests | 2,920 (15.39%) | Supplied by user; HTTP status mix unavailable |
+| Blocked requests | 0 | Supplied by user |
+| Average response time | 750 ms | Supplied by user |
+| Selected time period | Unknown | The screenshot showed 7/30/90-day choices |
+
+This dashboard snapshot is not the k6 baseline and does not establish a VPS bottleneck.
 
 ## Prior isolated test results in the repository
 
@@ -63,12 +76,17 @@ An earlier isolated profiler run issued only five requests per endpoint and repo
 |---|---|
 | Backend test suite | Passed: 14 suites, 116 tests (`cd backend && npm test`) |
 | Backend production build | Passed (`cd backend && npm run build`) |
+| Client TypeScript baseline | Passed (`cd client && npx tsc --noEmit`) |
+| Recent-window aggregation test | Passed (`cd backend && npm test -- --runTestsByPath tests/performanceMetrics.test.ts`) |
+| Traffic dashboard lint/build | Passed (`cd client && npm run lint -- --file app/components/Admin/Traffic/TrafficSecurityConsole.tsx`; `cd client && npm run build`) |
+| k6 script | Created at `reports/performance-audit/k6-realistic-mix.js`; `k6 inspect` passed with placeholders; no HTTP requests sent |
 | Same-condition production baseline | Not run; production access/telemetry unavailable |
-| New isolated benchmark | Not run; no separate generator and matched staging dataset available |
+| New isolated staging benchmark | Not run; separate generator command/host and safe staging target were not available |
 | Before/after comparison | Not available; no latency optimization was applied |
-| Target average 200–300 ms achieved | **Not established** |
+| Normal-route average <200 ms achieved | **Not established** |
 | Target P95 <500 ms achieved | **Not established** |
 | Target P99 <1,000 ms achieved | **Not established** |
+| Login P95 <1,500 ms achieved | **Not established** |
 | Production failure reduction achieved | **Not established** |
 
 ## Required next benchmark

@@ -128,6 +128,10 @@ export const getTrafficOverview = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const range = dateRange(req);
+      const timelineFormat =
+        range.to.getTime() - range.from.getTime() <= DAY_MS
+          ? "%Y-%m-%d %H:%M"
+          : "%Y-%m-%d";
       const [result] = await TrafficLog.aggregate([
         { $match: dateFilter(range) },
         {
@@ -153,7 +157,7 @@ export const getTrafficOverview = CatchAsyncError(
                 $group: {
                   _id: {
                     $dateToString: {
-                      format: "%Y-%m-%d",
+                      format: timelineFormat,
                       date: "$createdAt",
                       timezone: TIMEZONE,
                     },
