@@ -2,6 +2,8 @@
 
 **Status:** Phase A observability implemented and locally validated. No production changes, performance optimizations, or before/after benchmark have been completed.
 
+**Current goals:** For normal non-login/non-upload routes, average below 200 ms, P95 below 500 ms, P99 below 1,000 ms; for login, P95 below 1,500 ms. None is established as met.
+
 ## Reported baseline
 
 The supplied dashboard snapshot is 17,707 requests, 1 unique IP, 2,826 failed requests, 0 blocked requests, and 747 ms average duration. The derived failure share is 15.96%. These production figures were not independently queried. No route-level baseline, percentile distribution, or status-code breakdown was available in the supplied snapshot.
@@ -41,9 +43,17 @@ Not executed. There is no verified sanitized staging dataset, deployment MongoDB
 
 These are not claimed as latency improvements or as having met the requested targets.
 
+## Baseline status
+
+Created [`reports/performance-audit/k6-realistic-mix.js`](./reports/performance-audit/k6-realistic-mix.js) for the read-only request mix. It uses 35% `get-courses`, 20% `my-dashboard`, 15% quiz filter, 10% notifications, 18% payment reads, and 2% login attempts, with per-route latency/status metrics. It requires `TEST_ENV=staging`, a staging-only API URL, matching dedicated test-user tokens/credentials per VU, and an explicitly supplied VU count. It rejects the known production hostnames and caps runs at four minutes to stay below the five-minute access-token lifetime.
+
+The script has been syntax/option checked with `k6 inspect` using placeholder values; **it has not sent any HTTP requests**. No separate-generator command/host or safe staging API invocation was provided, so a staging load baseline could not be run. Production was not contacted.
+
+`cd backend && npm test && npm run build` passed (14 suites, 116 tests; build passed). `cd client && npx tsc --noEmit` passed. These are local correctness checks, not response-time measurements.
+
 ## Validation and benchmark status
 
-The focused route-analytics test passed, `cd backend && npm run build` passed, `cd client && npm run lint -- --file app/components/Admin/Traffic/TrafficSecurityConsole.tsx` passed, and `cd client && npm run build` passed. The full backend suite previously passed: 14 suites and 116 tests. No same-condition before/after benchmark has been run. Therefore average, P50/P95/P99, RPS, failure percentage, CPU/RSS, and event-loop-delay improvements are all **unknown**.
+The focused route-analytics test passed, `cd backend && npm run build` passed, `cd client && npm run lint -- --file app/components/Admin/Traffic/TrafficSecurityConsole.tsx` passed, and `cd client && npm run build` passed. No same-condition before/after benchmark has been run. Therefore average, P50/P95/P99, RPS, failure percentage, CPU/RSS, and event-loop-delay improvements are all **unknown**.
 
 ## Next steps
 

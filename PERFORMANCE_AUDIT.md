@@ -8,6 +8,8 @@
 
 The dashboard reports **17,707 requests, 1 unique IP, 2,826 failed requests, 0 blocked requests, and 747 ms average response time**. These figures are user-supplied and were not independently queried from production. The failed count is **15.96%** of requests, but the dashboard defines a failed request as any HTTP status `>= 400`; that includes client errors, authorization errors, not-found responses, throttling, and server errors.
 
+A newer user-supplied dashboard snapshot reports **18,973 requests, 1 unique IP, 2,920 failed requests (15.39%), 0 blocked requests, and 750 ms average response time**. Its selected period was not confirmed, and it is not an independently measured benchmark. The screenshot still showed the 7/30/90-day selector; the newer 5/10-minute controls have only been pushed to the `security` branch and have not been deployed.
+
 The 747 ms average cannot be attributed to an endpoint or a specific dependency from this aggregate. The dashboard records an overall average and status counts, not endpoint latency percentiles, database spans, or external-service spans. Production request logs and runtime metrics were not available in this read-only checkout.
 
 Existing isolated load tests do provide useful signals, but they are **not production measurements** and used different workloads and hardware conditions:
