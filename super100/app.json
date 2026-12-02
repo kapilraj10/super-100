@@ -22,7 +22,7 @@
     "android": {
       "package": "com.kapil.super100",
       "allowBackup": false,
-      "versionCode": 22,
+      "versionCode": 23,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/icon-adaptive.png"
