@@ -5,6 +5,42 @@ import { signAccessToken, signRefreshToken } from "../utils/token";
 
 const emailRegexPattern: RegExp = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+export const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
+export const PLAYBACK_QUALITIES = [
+  "auto",
+  "144p",
+  "240p",
+  "360p",
+  "480p",
+  "720p",
+  "1080p",
+] as const;
+
+export interface PlaybackPreferences {
+  playbackRate: (typeof PLAYBACK_RATES)[number];
+  preferredQuality: (typeof PLAYBACK_QUALITIES)[number];
+  syncAcrossDevices: boolean;
+}
+
+export const DEFAULT_PLAYBACK_PREFERENCES: PlaybackPreferences = {
+  playbackRate: 1,
+  preferredQuality: "auto",
+  syncAcrossDevices: true,
+};
+
+const playbackPreferencesSchema = new Schema<PlaybackPreferences>(
+  {
+    playbackRate: { type: Number, enum: PLAYBACK_RATES, required: true },
+    preferredQuality: {
+      type: String,
+      enum: PLAYBACK_QUALITIES,
+      required: true,
+    },
+    syncAcrossDevices: { type: Boolean, required: true },
+  },
+  { _id: false }
+);
+
 export interface IUser extends Document {
   name: string;
   email: string;
@@ -37,6 +73,7 @@ export interface IUser extends Document {
   }>;
   examType?: string;
   targetYear?: string;
+  playbackPreferences?: PlaybackPreferences;
   pushTokens?: string[];
   comparePassword: (password: string) => Promise<boolean>;
   SignAccessToken: (sessionId: string, familyId?: string) => string;
@@ -115,6 +152,7 @@ const userSchema: Schema<IUser> = new mongoose.Schema(
       type: String,
       default: "",
     },
+    playbackPreferences: { type: playbackPreferencesSchema, default: undefined },
     // Expo push tokens of the devices this user is signed in on
     pushTokens: {
       type: [String],

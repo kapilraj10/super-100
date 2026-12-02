@@ -15,16 +15,31 @@ import {
   FiVolumeX,
 } from "react-icons/fi";
 import { MdPictureInPictureAlt } from "react-icons/md";
+import {
+  DEFAULT_PLAYBACK_PREFERENCES,
+  fetchPlaybackPreferences,
+  PLAYBACK_RATES,
+  readLocalPlaybackPreferences,
+  savePlaybackPreferences,
+  writeLocalPlaybackPreferences,
+  type PlaybackPreferences,
+} from "./playbackPreferences";
 
 type Props =
   | { kind: "html5"; src: string; title?: string }
   | { kind: "youtube"; youtubeId: string; title?: string };
 
 // browsers play files from 0.0625x to 16x; YouTube only allows what it reports
-const HTML5_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 5];
-const RATE_KEY = "super100:playbackRate";
+const HTML5_RATES = [...PLAYBACK_RATES];
 const SKIP_SECONDS = 10;
 const HIDE_CONTROLS_MS = 2500;
+
+type TrackOption = { id: string; label: string };
+type AudioTrackList = {
+  length: number;
+  [index: number]: { id?: string; label?: string; language?: string; enabled: boolean };
+};
+type VideoWithAudioTracks = HTMLVideoElement & { audioTracks?: AudioTrackList };
 
 // a common surface over <video> and the YouTube iframe player so one set of
 // controls drives both
@@ -39,6 +54,10 @@ interface Engine {
   qualities(): { id: string; label: string }[];
   quality(): string;
   setQuality(id: string): void;
+  audioTracks(): TrackOption[];
+  setAudioTrack(id: string): void;
+  subtitleTracks(): TrackOption[];
+  setSubtitleTrack(id: string | null): void;
 }
 
 const formatTime = (s: number) => {
@@ -93,13 +112,14 @@ const loadYouTubeApi = () => {
   return ytApiPromise;
 };
 
-const readSavedRate = () => {
-  try {
-    const r = Number(localStorage.getItem(RATE_KEY));
-    return r > 0 ? r : 1;
-  } catch {
-    return 1;
-  }
+const qualityPreference = (
+  option: TrackOption | undefined
+): PlaybackPreferences["preferredQuality"] => {
+  if (!option || option.id === "auto") return "auto";
+  const resolution = option.label.match(/(144|240|360|480|720|1080)p/i)?.[1];
+  return resolution
+    ? (`${resolution}p` as PlaybackPreferences["preferredQuality"])
+    : "auto";
 };
 
 const VideoPlayer: FC<Props> = (props) => {
@@ -119,18 +139,127 @@ const VideoPlayer: FC<Props> = (props) => {
   const [muted, setMutedState] = useState(false);
   const [rate, setRateState] = useState(1);
   const [quality, setQualityState] = useState("auto");
-  const [qualityOptions, setQualityOptions] = useState<{ id: string; label: string }[]>([]);
+  const [qualityOptions, setQualityOptions] = useState<TrackOption[]>([]);
   const [rateOptions, setRateOptions] = useState<number[]>(HTML5_RATES);
-  const [menu, setMenu] = useState<null | "main" | "speed" | "quality">(null);
+  const [audioOptions, setAudioOptions] = useState<TrackOption[]>([]);
+  const [subtitleOptions, setSubtitleOptions] = useState<TrackOption[]>([]);
+  const [selectedAudio, setSelectedAudio] = useState<string | null>(null);
+  const [selectedSubtitle, setSelectedSubtitle] = useState<string | null>(null);
+  const [menu, setMenu] = useState<
+    null | "main" | "speed" | "quality" | "audio" | "subtitles" | "preferences"
+  >(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [flash, setFlash] = useState<string | null>(null);
+  const [preferences, setPreferences] = useState(DEFAULT_PLAYBACK_PREFERENCES);
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  const [preferencesStatus, setPreferencesStatus] = useState("Loading preferences");
+  const preferencesRef = useRef<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
+  const preferenceSaveQueue = useRef<Promise<void>>(Promise.resolve());
+  const qualityAppliedForSource = useRef<string | null>(null);
   // YouTube shows its own thumbnail + red play button before the first play
   // and a related-videos grid at the end — keep our own cover over both
   const [ytStarted, setYtStarted] = useState(false);
   const [ytEnded, setYtEnded] = useState(false);
 
   const sourceKey = props.kind === "html5" ? props.src : props.youtubeId;
+
+  useEffect(() => {
+    let active = true;
+    const loadPreferences = async () => {
+      let local = {
+        preferences: DEFAULT_PLAYBACK_PREFERENCES,
+        configured: false,
+      };
+      let remoteUnavailable = false;
+      try {
+        local = readLocalPlaybackPreferences();
+      } catch {
+        if (active) setPreferencesStatus("Browser storage is unavailable");
+      }
+
+      let remote;
+      try {
+        remote = await fetchPlaybackPreferences();
+      } catch {
+        remoteUnavailable = true;
+      }
+      if (!active) return;
+
+      let next = local.preferences;
+      if (remote?.configured && remote.preferences.syncAcrossDevices) {
+        next = remote.preferences;
+        try {
+          writeLocalPlaybackPreferences(next);
+        } catch {
+          setPreferencesStatus("Using account preferences; local storage unavailable");
+        }
+        setPreferencesStatus("Synced to your account");
+      } else if (remote?.configured) {
+        next = {
+          ...(local.configured ? local.preferences : remote.preferences),
+          syncAcrossDevices: false,
+        };
+        setPreferencesStatus("Saved on this device");
+      } else if (remote && local.configured && local.preferences.syncAcrossDevices) {
+        try {
+          const saved = await savePlaybackPreferences(local.preferences);
+          setPreferencesStatus(saved ? "Synced to your account" : "Saved on this device");
+        } catch {
+          setPreferencesStatus("Could not sync account preferences");
+        }
+      } else {
+        setPreferencesStatus(
+          remoteUnavailable
+            ? "Could not sync account preferences"
+            : local.preferences.syncAcrossDevices
+            ? "Sign in to sync preferences"
+            : "Saved on this device"
+        );
+      }
+
+      preferencesRef.current = next;
+      setPreferences(next);
+      setPreferencesReady(true);
+    };
+
+    void loadPreferences();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const persistPreferences = useCallback(
+    (next: PlaybackPreferences, syncPreferenceChange = false) => {
+      preferencesRef.current = next;
+      setPreferences(next);
+      try {
+        writeLocalPlaybackPreferences(next);
+      } catch {
+        setPreferencesStatus("Could not save preferences on this device");
+      }
+
+      if (!next.syncAcrossDevices && !syncPreferenceChange) {
+        setPreferencesStatus("Saved on this device");
+        return;
+      }
+
+      preferenceSaveQueue.current = preferenceSaveQueue.current
+        .catch(() => undefined)
+        .then(async () => {
+          const saved = await savePlaybackPreferences(next);
+          setPreferencesStatus(
+            saved
+              ? "Synced to your account"
+              : "Sign in to sync preferences"
+          );
+        })
+        .catch(() => {
+          setPreferencesStatus("Could not sync account preferences");
+        });
+    },
+    []
+  );
 
   // ---- engines -------------------------------------------------------------
 
@@ -141,9 +270,16 @@ const VideoPlayer: FC<Props> = (props) => {
     setDuration(0);
     setBuffered(0);
     setMenu(null);
+    setQualityOptions([]);
+    setQualityState("auto");
+    setRateOptions(HTML5_RATES);
+    setAudioOptions([]);
+    setSubtitleOptions([]);
+    setSelectedAudio(null);
+    setSelectedSubtitle(null);
     setYtStarted(false);
     setYtEnded(false);
-    const savedRate = readSavedRate();
+    qualityAppliedForSource.current = null;
 
     if (props.kind === "html5") {
       const v = videoRef.current;
@@ -156,16 +292,51 @@ const VideoPlayer: FC<Props> = (props) => {
         setMuted: (m) => (v.muted = m),
         setRate: (r) => (v.playbackRate = r),
         rates: () => HTML5_RATES,
-        // a single uploaded file has one rendition; show what it actually is
-        qualities: () => [{ id: "auto", label: `${heightLabel(v.videoHeight)} (original)` }],
+        qualities: () => [{
+          id: "auto",
+          label: /\.m3u8(\?|#|$)/i.test(v.currentSrc)
+            ? `Auto (adaptive${v.videoHeight ? ` · ${heightLabel(v.videoHeight)}` : ""})`
+            : `${heightLabel(v.videoHeight)} (original)`,
+        }],
         quality: () => "auto",
         setQuality: () => {},
+        audioTracks: () => {
+          const tracks = (v as VideoWithAudioTracks).audioTracks;
+          if (!tracks) return [];
+          return Array.from({ length: tracks.length }, (_, index) => {
+            const track = tracks[index];
+            return {
+              id: String(index),
+              label: track.label || track.language || `Audio ${index + 1}`,
+            };
+          });
+        },
+        setAudioTrack: (id) => {
+          const tracks = (v as VideoWithAudioTracks).audioTracks;
+          if (!tracks) return;
+          for (let index = 0; index < tracks.length; index += 1) {
+            tracks[index].enabled = String(index) === id;
+          }
+        },
+        subtitleTracks: () =>
+          Array.from(v.textTracks, (track, index) => ({
+            id: String(index),
+            label: track.label || track.language || `Caption ${index + 1}`,
+          })),
+        setSubtitleTrack: (id) => {
+          Array.from(v.textTracks).forEach((track, index) => {
+            track.mode = id === String(index) ? "showing" : "disabled";
+          });
+        },
       };
       engineRef.current = engine;
 
       const onMeta = () => {
         setDuration(v.duration);
         setQualityOptions(engine.qualities());
+        setAudioOptions(engine.audioTracks());
+        setSubtitleOptions(engine.subtitleTracks());
+        const savedRate = preferencesRef.current.playbackRate;
         v.playbackRate = HTML5_RATES.includes(savedRate) ? savedRate : 1;
         setRateState(v.playbackRate);
         setReady(true);
@@ -263,7 +434,12 @@ const VideoPlayer: FC<Props> = (props) => {
                 player.setPlaybackRate(r);
                 setRateState(r);
               },
-              rates: () => player.getAvailablePlaybackRates?.() ?? [1],
+              rates: () => {
+                const available: number[] = player.getAvailablePlaybackRates?.() ?? [1];
+                return available.filter((r) =>
+                  PLAYBACK_RATES.includes(r as PlaybackPreferences["playbackRate"])
+                );
+              },
               qualities: () => {
                 const levels: string[] = player.getAvailableQualityLevels?.() ?? [];
                 const list = levels.filter((q) => q !== "auto");
@@ -278,10 +454,33 @@ const VideoPlayer: FC<Props> = (props) => {
                 player.setPlaybackQuality?.(q);
                 setQualityState(q);
               },
+              audioTracks: () => [],
+              setAudioTrack: () => {},
+              subtitleTracks: () => {
+                try {
+                  const tracks = player.getOption?.("captions", "tracklist") ?? [];
+                  return tracks.map((track: any, index: number) => ({
+                    id: String(index),
+                    label: track.languageName || track.languageCode || `Caption ${index + 1}`,
+                  }));
+                } catch {
+                  return [];
+                }
+              },
+              setSubtitleTrack: (id) => {
+                player.loadModule?.("captions");
+                const track = id === null
+                  ? {}
+                  : player.getOption?.("captions", "tracklist")?.[Number(id)];
+                if (id === null || track) {
+                  player.setOption?.("captions", "track", track);
+                }
+              },
             };
             engineRef.current = engine;
             const rates = engine.rates();
             setRateOptions(rates);
+            const savedRate = preferencesRef.current.playbackRate;
             const r = rates.includes(savedRate) ? savedRate : 1;
             player.setPlaybackRate(r);
             setRateState(r);
@@ -289,6 +488,11 @@ const VideoPlayer: FC<Props> = (props) => {
             setVolumeState(player.getVolume() / 100);
             setMutedState(player.isMuted());
             setQualityOptions(engine.qualities());
+            setAudioOptions(engine.audioTracks());
+            player.loadModule?.("captions");
+            window.setTimeout(() => {
+              if (!cancelled) setSubtitleOptions(engine.subtitleTracks());
+            }, 500);
             setReady(true);
             poll = setInterval(() => {
               setCurrent(player.getCurrentTime?.() ?? 0);
@@ -311,7 +515,10 @@ const VideoPlayer: FC<Props> = (props) => {
               player.seekTo(0, true);
               player.pauseVideo();
             }
-            if (e.data === S.PLAYING) setQualityOptions(engineRef.current?.qualities() ?? []);
+            if (e.data === S.PLAYING) {
+              setQualityOptions(engineRef.current?.qualities() ?? []);
+              setSubtitleOptions(engineRef.current?.subtitleTracks() ?? []);
+            }
           },
           onPlaybackQualityChange: (e: any) => {
             setQualityState((q) => (q === "auto" ? "auto" : e.data));
@@ -332,6 +539,33 @@ const VideoPlayer: FC<Props> = (props) => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.kind, sourceKey]);
+
+  useEffect(() => {
+    if (!preferencesReady) return;
+    const engine = engineRef.current;
+    if (!engine) return;
+    const availableRates = engine.rates();
+    const preferredRate = preferences.playbackRate;
+    const nextRate = availableRates.includes(preferredRate) ? preferredRate : 1;
+    engine.setRate(nextRate);
+    setRateState(nextRate);
+  }, [preferencesReady, preferences.playbackRate, sourceKey]);
+
+  useEffect(() => {
+    if (!preferencesReady || qualityOptions.length === 0) return;
+    const key = `${sourceKey}:${qualityOptions.map((option) => option.id).join(",")}`;
+    if (qualityAppliedForSource.current === key) return;
+    qualityAppliedForSource.current = key;
+    const preferred = qualityOptions.find(
+      (option) =>
+        option.id !== "auto" &&
+        qualityPreference(option) === preferences.preferredQuality
+    );
+    const selected = preferences.preferredQuality === "auto" ? undefined : preferred;
+    const qualityId = selected?.id ?? "auto";
+    engineRef.current?.setQuality(qualityId);
+    setQualityState(qualityId);
+  }, [preferencesReady, preferences.preferredQuality, qualityOptions, sourceKey]);
 
   // ---- actions -------------------------------------------------------------
 
@@ -374,16 +608,62 @@ const VideoPlayer: FC<Props> = (props) => {
 
   const changeRate = (r: number) => {
     engineRef.current?.setRate(r);
-    try {
-      localStorage.setItem(RATE_KEY, String(r));
-    } catch {}
+    persistPreferences({ ...preferencesRef.current, playbackRate: r as PlaybackPreferences["playbackRate"] });
     setMenu(null);
     showFlash(`${r}x`);
   };
 
   const changeQuality = (q: string) => {
     engineRef.current?.setQuality(q);
+    const selected = qualityOptions.find((option) => option.id === q);
+    setQualityState(q);
+    persistPreferences({
+      ...preferencesRef.current,
+      preferredQuality: qualityPreference(selected),
+    });
     setMenu(null);
+  };
+
+  const toggleAutoQuality = () => {
+    if (quality !== "auto") {
+      engineRef.current?.setQuality("auto");
+      setQualityState("auto");
+      persistPreferences({
+        ...preferencesRef.current,
+        preferredQuality: "auto",
+      });
+      return;
+    }
+    const manual = qualityOptions.find((option) => option.id !== "auto");
+    if (!manual) return;
+    engineRef.current?.setQuality(manual.id);
+    setQualityState(manual.id);
+    persistPreferences({
+      ...preferencesRef.current,
+      preferredQuality: qualityPreference(manual),
+    });
+  };
+
+  const changeAudio = (id: string) => {
+    engineRef.current?.setAudioTrack(id);
+    setSelectedAudio(id);
+    setMenu(null);
+  };
+
+  const changeSubtitle = (id: string | null) => {
+    engineRef.current?.setSubtitleTrack(id);
+    setSelectedSubtitle(id);
+    setMenu(null);
+  };
+
+  const togglePreferenceSync = () => {
+    persistPreferences(
+      {
+        ...preferencesRef.current,
+        syncAcrossDevices: !preferencesRef.current.syncAcrossDevices,
+      },
+      true
+    );
   };
 
   const toggleFullscreen = useCallback(() => {
@@ -562,13 +842,37 @@ const VideoPlayer: FC<Props> = (props) => {
       {/* settings menu */}
       {menu && (
         <div
-          className="absolute right-3 bottom-16 z-20 w-56 max-h-[70%] overflow-y-auto rounded-xl bg-black/90 text-white text-sm font-Poppins shadow-2xl py-1.5"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Video settings"
+          className="fixed inset-x-0 bottom-0 z-30 w-full max-h-[72dvh] overflow-y-auto rounded-t-2xl bg-black/95 text-white text-sm font-Poppins shadow-2xl py-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:absolute sm:inset-x-auto sm:right-3 sm:bottom-16 sm:w-72 sm:max-h-[70%] sm:rounded-xl"
           onClick={(e) => e.stopPropagation()}
         >
           {menu === "main" && (
             <>
               <MenuRow label="Playback speed" value={rateLabel(rate)} onClick={() => setMenu("speed")} />
               <MenuRow label="Quality" value={qualityLabel} onClick={() => setMenu("quality")} />
+              <MenuToggle
+                label="Auto quality"
+                value={quality === "auto"}
+                disabled={!qualityOptions.some((option) => option.id !== "auto")}
+                onClick={toggleAutoQuality}
+              />
+              <MenuRow
+                label="Audio settings"
+                value={selectedAudio ? audioOptions.find((option) => option.id === selectedAudio)?.label ?? "Track" : muted ? "Muted" : "Default"}
+                onClick={() => setMenu("audio")}
+              />
+              <MenuRow
+                label="Subtitles / captions"
+                value={selectedSubtitle ? subtitleOptions.find((option) => option.id === selectedSubtitle)?.label ?? "On" : "Off"}
+                onClick={() => setMenu("subtitles")}
+              />
+              <MenuRow
+                label="Playback preferences"
+                value={preferences.syncAcrossDevices ? "Account sync" : "This device"}
+                onClick={() => setMenu("preferences")}
+              />
             </>
           )}
           {menu === "speed" && (
@@ -590,6 +894,70 @@ const VideoPlayer: FC<Props> = (props) => {
                   onClick={() => changeQuality(q.id)}
                 />
               ))}
+            </>
+          )}
+          {menu === "audio" && (
+            <>
+              <MenuHeader title="Audio settings" onBack={() => setMenu("main")} />
+              <div className="px-4 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span>Volume</span>
+                  <button
+                    type="button"
+                    className="rounded px-2 py-1 hover:bg-white/10"
+                    onClick={() => engineRef.current?.setMuted(!muted)}
+                  >
+                    {muted ? "Unmute" : "Mute"}
+                  </button>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={effectiveVolume}
+                  onChange={(event) => changeVolume(Number(event.target.value))}
+                  aria-label="Audio volume"
+                  className="mt-3 w-full accent-white"
+                />
+              </div>
+              {audioOptions.length ? audioOptions.map((option) => (
+                <MenuOption
+                  key={option.id}
+                  active={option.id === selectedAudio}
+                  label={option.label}
+                  onClick={() => changeAudio(option.id)}
+                />
+              )) : <MenuMessage>No alternate audio tracks are available for this video.</MenuMessage>}
+            </>
+          )}
+          {menu === "subtitles" && (
+            <>
+              <MenuHeader title="Subtitles / captions" onBack={() => setMenu("main")} />
+              <MenuOption
+                active={selectedSubtitle === null}
+                label="Off"
+                onClick={() => changeSubtitle(null)}
+              />
+              {subtitleOptions.length ? subtitleOptions.map((option) => (
+                <MenuOption
+                  key={option.id}
+                  active={option.id === selectedSubtitle}
+                  label={option.label}
+                  onClick={() => changeSubtitle(option.id)}
+                />
+              )) : <MenuMessage>No subtitles or captions are available for this video.</MenuMessage>}
+            </>
+          )}
+          {menu === "preferences" && (
+            <>
+              <MenuHeader title="Playback preferences" onBack={() => setMenu("main")} />
+              <MenuToggle
+                label="Sync across devices"
+                value={preferences.syncAcrossDevices}
+                onClick={togglePreferenceSync}
+              />
+              <MenuMessage>{preferencesStatus}</MenuMessage>
             </>
           )}
         </div>
@@ -661,15 +1029,6 @@ const VideoPlayer: FC<Props> = (props) => {
 
           <div className="flex-1" />
 
-          {/* quick speed chip */}
-          <button
-            onClick={() => setMenu(menu === "speed" ? null : "speed")}
-            className="px-2 h-7 rounded-md text-xs font-Poppins font-semibold bg-white/15 hover:bg-white/25"
-            aria-label="Playback speed"
-            title="Playback speed"
-          >
-            {rate}x
-          </button>
           <CtrlButton label="Settings" onClick={() => setMenu(menu ? null : "main")}>
             <FiSettings size={18} className={`transition-transform ${menu ? "rotate-45" : ""}`} />
           </CtrlButton>
@@ -727,6 +1086,28 @@ const MenuOption: FC<{ label: string; active: boolean; onClick: () => void }> = 
     <span className="w-4">{active && <FiCheck size={15} />}</span>
     <span>{label}</span>
   </button>
+);
+
+const MenuToggle: FC<{
+  label: string;
+  value: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}> = ({ label, value, disabled = false, onClick }) => (
+  <button
+    type="button"
+    aria-pressed={value}
+    disabled={disabled}
+    onClick={onClick}
+    className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-white/10 disabled:opacity-50"
+  >
+    <span>{label}</span>
+    <span className="text-xs text-white/70">{disabled ? "Auto only" : value ? "On" : "Off"}</span>
+  </button>
+);
+
+const MenuMessage: FC<{ children: React.ReactNode }> = ({ children }) => (
+  <p className="px-4 py-3 text-xs leading-relaxed text-white/60">{children}</p>
 );
 
 export default VideoPlayer;

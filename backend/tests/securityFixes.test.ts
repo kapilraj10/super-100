@@ -336,6 +336,63 @@ describe("mobile and browser authentication CSRF boundaries", () => {
   });
 });
 
+describe("playback preferences", () => {
+  it("requires authentication and returns defaults for an existing account", async () => {
+    await api().get("/api/v1/playback-preferences").expect(401);
+
+    const user = await makeUser(`playback-default-${newTokenId()}@test.io`);
+    const response = await api()
+      .get("/api/v1/playback-preferences")
+      .set(auth(await tokenFor(user)))
+      .expect(200);
+
+    expect(response.body.configured).toBe(false);
+    expect(response.body.playbackPreferences).toEqual({
+      playbackRate: 1,
+      preferredQuality: "auto",
+      syncAcrossDevices: true,
+    });
+  });
+
+  it("persists supported preferences and rejects unsupported values", async () => {
+    const user = await makeUser(`playback-save-${newTokenId()}@test.io`);
+    const token = await tokenFor(user);
+
+    const updated = await api()
+      .put("/api/v1/playback-preferences")
+      .set(auth(token))
+      .send({
+        playbackRate: 1.75,
+        preferredQuality: "720p",
+        syncAcrossDevices: true,
+      })
+      .expect(200);
+    expect(updated.body.playbackPreferences).toMatchObject({
+      playbackRate: 1.75,
+      preferredQuality: "720p",
+      syncAcrossDevices: true,
+    });
+
+    const response = await api()
+      .get("/api/v1/playback-preferences")
+      .set(auth(token))
+      .expect(200);
+
+    expect(response.body.configured).toBe(true);
+    expect(response.body.playbackPreferences).toMatchObject({
+      playbackRate: 1.75,
+      preferredQuality: "720p",
+      syncAcrossDevices: true,
+    });
+
+    await api()
+      .put("/api/v1/playback-preferences")
+      .set(auth(token))
+      .send({ playbackRate: 4 })
+      .expect(400);
+  });
+});
+
 describe("H1 logout session revocation", () => {
   it("rejects malformed, forged, and expired JWTs on authenticated routes", async () => {
     const user = await makeUser("h1-jwt-validation@test.io");

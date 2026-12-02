@@ -1,5 +1,11 @@
 import { WEB_APP_URL } from "@constants/zoom";
-import React, { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+} from "react";
 import { StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
@@ -12,18 +18,31 @@ export type WebLessonSource =
   | { kind: "vdocipher"; otp: string; playbackInfo: string }
   | { kind: "youtube"; videoId: string };
 
+export type WebLessonTrack = { id: string; label: string };
+export type WebLessonCapabilities = {
+  rates: number[];
+  qualities: WebLessonTrack[];
+  audioTracks: WebLessonTrack[];
+  subtitles: WebLessonTrack[];
+  adaptiveQuality: boolean;
+};
+
 // same custom player skin the web app uses
 const VDOCIPHER_PLAYER_ID = "3thUX4gz2Z2U5DvN";
 
 type Props = {
   source: WebLessonSource;
   startAt?: number;
+  playbackRate?: number;
+  volume?: number;
+  muted?: boolean;
   onTime?: (seconds: number) => void;
   onEnded?: () => void;
   onError?: (message: string) => void;
+  onCapabilities?: (capabilities: WebLessonCapabilities) => void;
 };
 
-const shell = (body: string) => `<!doctype html>
+const shell = (body: string, initialPlaybackRate: number) => `<!doctype html>
 <html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
@@ -31,12 +50,18 @@ iframe,#yt{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
 </head><body>${body}
 <script>
   function post(msg){ window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
-  // set by each player below; called from React Native for the ±10s buttons
+  window.__pendingRate = ${initialPlaybackRate};
   window.__seekBy = function(){};
+  window.__setPlaybackRate = function(rate){ window.__pendingRate = rate; };
 </script>
 </body></html>`;
 
-const vdoCipherHtml = (otp: string, playbackInfo: string, startAt: number) =>
+const vdoCipherHtml = (
+  otp: string,
+  playbackInfo: string,
+  startAt: number,
+  playbackRate: number
+) =>
   shell(`
 <iframe id="vdo" allow="encrypted-media; autoplay; fullscreen" allowfullscreen
   src="https://player.vdocipher.com/v2/?otp=${encodeURIComponent(otp)}&playbackInfo=${encodeURIComponent(playbackInfo)}&player=${VDOCIPHER_PLAYER_ID}&autoplay=true"></iframe>
@@ -46,27 +71,89 @@ const vdoCipherHtml = (otp: string, playbackInfo: string, startAt: number) =>
     try {
       var player = VdoPlayer.getInstance(document.getElementById('vdo'));
       var seeked = false;
+      var video = player.video;
+      function tracks(list, type){
+        if (!list) return [];
+        return Array.from({length:list.length}, function(_, index){
+          var track = list[index];
+          return { id:String(index), label:track.label || track.language || type + ' ' + (index + 1) };
+        });
+      }
+      function publishCapabilities(){
+        post({
+          type:'capabilities',
+          capabilities:{
+            rates:[0.25,0.5,0.75,1,1.25,1.5,1.75,2],
+            qualities:[{ id:'auto', label:video.videoHeight ? video.videoHeight + 'p (original)' : 'Original' }],
+            audioTracks:tracks(video.audioTracks, 'Audio'),
+            subtitles:tracks(video.textTracks, 'Caption'),
+            adaptiveQuality:false
+          }
+        });
+      }
       window.__seekBy = function(d){
-        var v = player.video;
+        var v = video;
         v.currentTime = Math.min(Math.max(v.currentTime + d, 0), v.duration || Infinity);
       };
-      player.video.addEventListener('loadedmetadata', function(){
-        if (!seeked && ${startAt} > 0) { seeked = true; player.video.currentTime = ${startAt}; }
+      window.__setPlaybackRate = function(rate){ window.__pendingRate = rate; video.playbackRate = rate; };
+      window.__setQuality = function(){};
+      window.__setVolume = function(value){ video.volume = value; };
+      window.__setMuted = function(value){ video.muted = value; };
+      window.__setAudioTrack = function(id){
+        if (!video.audioTracks) return;
+        for (var i = 0; i < video.audioTracks.length; i++) video.audioTracks[i].enabled = String(i) === id;
+      };
+      window.__setSubtitleTrack = function(id){
+        for (var i = 0; i < video.textTracks.length; i++) video.textTracks[i].mode = String(i) === id ? 'showing' : 'disabled';
+      };
+      video.addEventListener('loadedmetadata', function(){
+        video.playbackRate = window.__pendingRate || ${playbackRate};
+        if (!seeked && ${startAt} > 0) { seeked = true; video.currentTime = ${startAt}; }
+        publishCapabilities();
       });
-      player.video.addEventListener('timeupdate', function(){ post({ type: 'time', t: player.video.currentTime }); });
-      player.video.addEventListener('ended', function(){ post({ type: 'ended' }); });
+      video.addEventListener('timeupdate', function(){ post({ type: 'time', t: video.currentTime }); });
+      video.addEventListener('ended', function(){ post({ type: 'ended' }); });
+      video.addEventListener('loadeddata', publishCapabilities);
     } catch (e) {
-      // player still works without the API — only progress sync is lost
+      post({ type:'error', message:'Video settings could not be connected.' });
     }
   })();
-</script>`);
+</script>`, playbackRate);
 
-const youTubeHtml = (videoId: string, startAt: number) =>
+const youTubeHtml = (videoId: string, startAt: number, playbackRate: number) =>
   shell(`
 <div id="yt"></div>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
   var yt, timer;
+  var captionTracks = function(){
+    try { return yt.getOption('captions', 'tracklist') || []; } catch(e) { return []; }
+  };
+  var qualityLabels = {
+    hd2160:'2160p', hd1440:'1440p', hd1080:'1080p Full HD',
+    hd720:'720p HD', large:'480p', medium:'360p', small:'240p', tiny:'144p'
+  };
+  function publishCapabilities(){
+    if (!yt) return;
+    var levels = yt.getAvailableQualityLevels ? yt.getAvailableQualityLevels() : [];
+    var captions = captionTracks();
+    post({
+      type:'capabilities',
+      capabilities:{
+        rates:(yt.getAvailablePlaybackRates ? yt.getAvailablePlaybackRates() : [1]).filter(function(rate){
+          return [0.25,0.5,0.75,1,1.25,1.5,1.75,2].indexOf(rate) !== -1;
+        }),
+        qualities:[{id:'auto',label:'Auto'}].concat(levels.filter(function(level){return level !== 'auto';}).map(function(level){
+          return {id:level,label:qualityLabels[level] || level};
+        })),
+        audioTracks:[],
+        subtitles:captions.map(function(track,index){
+          return {id:String(index),label:track.languageName || track.languageCode || 'Caption ' + (index + 1)};
+        }),
+        adaptiveQuality:true
+      }
+    });
+  }
   function onYouTubeIframeAPIReady(){
     yt = new YT.Player('yt', {
       videoId: '${videoId}',
@@ -78,9 +165,24 @@ const youTubeHtml = (videoId: string, startAt: number) =>
             var t = yt.getCurrentTime() + d, dur = yt.getDuration() || Infinity;
             yt.seekTo(Math.min(Math.max(t, 0), dur), true);
           };
+          window.__setPlaybackRate = function(rate){ window.__pendingRate = rate; if (yt) yt.setPlaybackRate(rate); };
+          window.__setQuality = function(id){ yt.setPlaybackQuality(id); };
+          window.__setVolume = function(value){ yt.setVolume(Math.round(value * 100)); };
+          window.__setMuted = function(value){ value ? yt.mute() : yt.unMute(); };
+          window.__setAudioTrack = function(){};
+          window.__setSubtitleTrack = function(id){
+            yt.loadModule('captions');
+            var tracks = captionTracks();
+            yt.setOption('captions', 'track', id === null ? {} : (tracks[Number(id)] || {}));
+          };
+          yt.setPlaybackRate(window.__pendingRate || ${playbackRate});
+          yt.loadModule('captions');
+          publishCapabilities();
+          setTimeout(publishCapabilities, 500);
         },
         onStateChange: function(e){
           if (e.data === YT.PlayerState.ENDED) post({ type: 'ended' });
+          publishCapabilities();
           clearInterval(timer);
           if (e.data === YT.PlayerState.PLAYING) {
             timer = setInterval(function(){ post({ type: 'time', t: yt.getCurrentTime() }); }, 5000);
@@ -90,26 +192,68 @@ const youTubeHtml = (videoId: string, startAt: number) =>
       }
     });
   }
-</script>`);
+</script>`, playbackRate);
 
-export type WebLessonPlayerHandle = { seekBy: (seconds: number) => void };
+export type WebLessonPlayerHandle = {
+  seekBy: (seconds: number) => void;
+  setPlaybackRate: (rate: number) => void;
+  setQuality: (id: string) => void;
+  setAudioTrack: (id: string) => void;
+  setSubtitleTrack: (id: string | null) => void;
+  setVolume: (volume: number) => void;
+  setMuted: (muted: boolean) => void;
+};
 
 const WebLessonPlayer = forwardRef<WebLessonPlayerHandle, Props>(function WebLessonPlayer(
-  { source, startAt = 0, onTime, onEnded, onError },
+  {
+    source,
+    startAt = 0,
+    playbackRate = 1,
+    volume = 1,
+    muted = false,
+    onTime,
+    onEnded,
+    onError,
+    onCapabilities,
+  },
   ref,
 ) {
   const webRef = useRef<any>(null);
   useImperativeHandle(ref, () => ({
     seekBy: (seconds) =>
       webRef.current?.injectJavaScript(`window.__seekBy && window.__seekBy(${Number(seconds)}); true;`),
+    setPlaybackRate: (rate) =>
+      webRef.current?.injectJavaScript(`window.__setPlaybackRate && window.__setPlaybackRate(${Number(rate)}); true;`),
+    setQuality: (id) =>
+      webRef.current?.injectJavaScript(`window.__setQuality && window.__setQuality(${JSON.stringify(id)}); true;`),
+    setAudioTrack: (id) =>
+      webRef.current?.injectJavaScript(`window.__setAudioTrack && window.__setAudioTrack(${JSON.stringify(id)}); true;`),
+    setSubtitleTrack: (id) =>
+      webRef.current?.injectJavaScript(`window.__setSubtitleTrack && window.__setSubtitleTrack(${JSON.stringify(id)}); true;`),
+    setVolume: (volume) =>
+      webRef.current?.injectJavaScript(`window.__setVolume && window.__setVolume(${Number(volume)}); true;`),
+    setMuted: (muted) =>
+      webRef.current?.injectJavaScript(`window.__setMuted && window.__setMuted(${Boolean(muted)}); true;`),
   }));
+
+  useEffect(() => {
+    webRef.current?.injectJavaScript(
+      `window.__setPlaybackRate && window.__setPlaybackRate(${Number(playbackRate)}); true;`,
+    );
+  }, [playbackRate]);
+
+  useEffect(() => {
+    webRef.current?.injectJavaScript(
+      `window.__setVolume && window.__setVolume(${Number(volume)}); window.__setMuted && window.__setMuted(${Boolean(muted)}); true;`,
+    );
+  }, [muted, volume]);
 
   // build once per source — rebuilding would reload the player mid-playback
   const html = useMemo(
     () =>
       source.kind === "vdocipher"
-        ? vdoCipherHtml(source.otp, source.playbackInfo, startAt)
-        : youTubeHtml(source.videoId, startAt),
+        ? vdoCipherHtml(source.otp, source.playbackInfo, startAt, playbackRate)
+        : youTubeHtml(source.videoId, startAt, playbackRate),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [source],
   );
@@ -120,6 +264,9 @@ const WebLessonPlayer = forwardRef<WebLessonPlayerHandle, Props>(function WebLes
       if (msg.type === "time" && typeof msg.t === "number") onTime?.(msg.t);
       else if (msg.type === "ended") onEnded?.();
       else if (msg.type === "error") onError?.(String(msg.message));
+      else if (msg.type === "capabilities" && msg.capabilities) {
+        onCapabilities?.(msg.capabilities as WebLessonCapabilities);
+      }
     } catch {
       // ignore messages that aren't ours
     }
@@ -141,6 +288,11 @@ const WebLessonPlayer = forwardRef<WebLessonPlayerHandle, Props>(function WebLes
         thirdPartyCookiesEnabled
         sharedCookiesEnabled
         setSupportMultipleWindows={false}
+        onLoadEnd={() =>
+          webRef.current?.injectJavaScript(
+            `window.__setPlaybackRate && window.__setPlaybackRate(${Number(playbackRate)}); window.__setVolume && window.__setVolume(${Number(volume)}); window.__setMuted && window.__setMuted(${Boolean(muted)}); true;`,
+          )
+        }
         onMessage={onMessage}
         onError={(e) => onError?.(e.nativeEvent.description || "Could not load the video player.")}
       />

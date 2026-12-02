@@ -23,11 +23,30 @@ import { StatusBar } from "expo-status-bar";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useVideoPlayer, VideoView, VideoSource, VideoTrack } from "expo-video";
+import {
+  useVideoPlayer,
+  VideoView,
+  VideoSource,
+  type VideoTrack,
+  type AudioTrack,
+  type SubtitleTrack,
+} from "expo-video";
 import WebLessonPlayer, {
   type WebLessonPlayerHandle,
+  type WebLessonCapabilities,
   type WebLessonSource,
 } from "@components/courses/web.lesson.player";
+import VideoSettingsSheet, {
+  type VideoSettingOption,
+} from "@components/courses/video.settings.sheet";
+import {
+  DEFAULT_PLAYBACK_PREFERENCES,
+  PLAYBACK_RATES,
+  type PlaybackPreferences,
+  type PlaybackPreferencesResult,
+  readLocalPlaybackPreferences,
+  writeLocalPlaybackPreferences,
+} from "@utils/playbackPreferences";
 
 const SKIP_SECONDS = 10;
 
@@ -51,41 +70,31 @@ import {
   CourseMaterial,
   CourseProgressSummary,
   fetchCourseContent,
+  fetchPlaybackPreferences,
   fetchVdoCipherPlayback,
   lessonVideoKind,
   resolveVideoSource,
   youTubeVideoId,
   saveLectureProgress,
+  savePlaybackPreferences,
 } from "@utils/api";
 
 const PROGRESS_SAVE_INTERVAL_MS = 15000;
-const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+type PlaybackRate = PlaybackPreferences["playbackRate"];
+const isPlaybackRate = (rate: number): rate is PlaybackRate =>
+  (PLAYBACK_RATES as readonly number[]).includes(rate);
 
-// derive alternative-resolution URLs for Cloudinary-hosted videos so the user
-// can actually switch quality. Returns null for any non-Cloudinary source.
-function cloudinaryQualities(
-  url: string,
-): Array<{ label: string; url: string }> | null {
-  if (!/res\.cloudinary\.com/i.test(url)) return null;
-  const marker = "/video/upload/";
-  const idx = url.indexOf(marker);
-  if (idx === -1) return null;
-  const prefix = url.slice(0, idx + marker.length);
-  const rest = url.slice(idx + marker.length);
+const qualityPreferenceFromLabel = (label: string): PlaybackPreferences["preferredQuality"] => {
+  const resolution = label.match(/(144|240|360|480|720|1080)p/i)?.[1];
+  return resolution
+    ? (`${resolution}p` as PlaybackPreferences["preferredQuality"])
+    : "auto";
+};
 
-  const options: Array<{ label: string; w?: number }> = [
-    { label: "Auto" },
-    { label: "1080p", w: 1920 },
-    { label: "720p", w: 1280 },
-    { label: "480p", w: 854 },
-    { label: "360p", w: 640 },
-  ];
-
-  return options.map((o) => ({
-    label: o.label,
-    url: o.w ? `${prefix}w_${o.w},q_auto/${rest}` : url,
-  }));
-}
+const sameTrack = (track: AudioTrack | SubtitleTrack, other: AudioTrack | SubtitleTrack) =>
+  track.id && other.id
+    ? track.id === other.id
+    : track.language === other.language && track.label === other.label;
 
 // give ExoPlayer/Media3 an explicit hint for HLS manifests so it doesn't fall
 // back to content sniffing (which produced "NoDeclaredBrand" for live streams)
@@ -97,8 +106,8 @@ function toVideoSource(url: string): VideoSource {
 }
 
 function trackLabel(track: VideoTrack): string {
-  const { width, height } = track.size ?? {};
-  if (height) return `${height}${width && height % 2 ? "p" : "p"}`;
+  const { height } = track.size ?? {};
+  if (height) return `${height}p`;
   if (track.averageBitrate) return `${Math.round(track.averageBitrate / 1000)}k`;
   return "Adaptive";
 }
@@ -129,19 +138,29 @@ export default function CoursePlayerScreen() {
   const [playbackErrorMsg, setPlaybackErrorMsg] = useState<string | null>(null);
   const [playerStatus, setPlayerStatus] = useState<string>("idle");
   const [speed, setSpeed] = useState(1);
-  const [qualityVisible, setQualityVisible] = useState(false);
+  const [settingsVisible, setSettingsVisible] = useState(false);
   const [sheetVisible, setSheetVisible] = useState(false);
-  const [selectedQualityLabel, setSelectedQualityLabel] = useState("Auto");
-  const [qualityOptions, setQualityOptions] = useState<
-    Array<{ label: string; url: string }> | null
-  >(null);
+  const [quality, setQuality] = useState("auto");
   const [adaptiveTracks, setAdaptiveTracks] = useState<VideoTrack[]>([]);
+  const [audioTracks, setAudioTracks] = useState<AudioTrack[]>([]);
+  const [subtitleTracks, setSubtitleTracks] = useState<SubtitleTrack[]>([]);
+  const [selectedAudio, setSelectedAudio] = useState<string | null>(null);
+  const [selectedSubtitle, setSelectedSubtitle] = useState<string | null>(null);
+  const [webCapabilities, setWebCapabilities] = useState<WebLessonCapabilities | null>(null);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [preferences, setPreferences] = useState(DEFAULT_PLAYBACK_PREFERENCES);
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  const [preferencesStatus, setPreferencesStatus] = useState("Loading preferences");
   const [slides, setSlides] = useState<CourseMaterial[]>([]);
   const [notes, setNotes] = useState<CourseMaterial[]>([]);
   // VdoCipher / YouTube lessons play in a WebView instead of expo-video
   const [webSource, setWebSource] = useState<WebLessonSource | null>(null);
   const [webStartAt, setWebStartAt] = useState(0);
   const usingWebRef = useRef(false);
+  const preferencesRef = useRef<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
+  const preferenceSaveQueue = useRef<Promise<void>>(Promise.resolve());
+  const webPlayerRef = useRef<WebLessonPlayerHandle>(null);
 
   // refs mirroring state for use inside player listeners without re-subscribing
   const activeRef = useRef<{ id: string | null; completed: boolean }>({
@@ -262,6 +281,107 @@ export default function CoursePlayerScreen() {
     // periodic progress saves, resume positions and watch-time tracking fail
     p.timeUpdateEventInterval = 5;
   });
+  const playerRef = useRef(player);
+
+  const persistPreferences = useCallback(
+    (next: PlaybackPreferences, syncPreferenceChange = false) => {
+      preferencesRef.current = next;
+      setPreferences(next);
+      void writeLocalPlaybackPreferences(next).catch(() => {
+        setPreferencesStatus("Could not save preferences on this device");
+      });
+
+      if (!next.syncAcrossDevices && !syncPreferenceChange) {
+        setPreferencesStatus("Saved on this device");
+        return;
+      }
+
+      preferenceSaveQueue.current = preferenceSaveQueue.current
+        .catch(() => undefined)
+        .then(async () => {
+          await savePlaybackPreferences(next);
+          setPreferencesStatus("Synced to your account");
+        })
+        .catch(() => {
+          setPreferencesStatus("Could not sync account preferences");
+        });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let active = true;
+    const loadPreferences = async () => {
+      let local: PlaybackPreferencesResult | null = null;
+      let remote: PlaybackPreferencesResult | null = null;
+      let remoteUnavailable = false;
+      try {
+        local = await readLocalPlaybackPreferences();
+      } catch {
+        if (active) setPreferencesStatus("Could not read device preferences");
+      }
+      try {
+        remote = await fetchPlaybackPreferences();
+      } catch {
+        remoteUnavailable = true;
+      }
+      if (!active) return;
+
+      let next = local?.preferences ?? DEFAULT_PLAYBACK_PREFERENCES;
+      if (remote?.configured && remote.preferences.syncAcrossDevices) {
+        next = remote.preferences;
+        try {
+          await writeLocalPlaybackPreferences(next);
+        } catch {
+          setPreferencesStatus("Using account preferences; local storage unavailable");
+        }
+        setPreferencesStatus("Synced to your account");
+      } else if (remote?.configured) {
+        next = {
+          ...(local?.configured ? local.preferences : remote.preferences),
+          syncAcrossDevices: false,
+        };
+        setPreferencesStatus("Saved on this device");
+      } else if (
+        remote &&
+        local?.configured &&
+        local.preferences.syncAcrossDevices
+      ) {
+        try {
+          await savePlaybackPreferences(local.preferences);
+          setPreferencesStatus("Synced to your account");
+        } catch {
+          setPreferencesStatus("Could not sync account preferences");
+        }
+      } else {
+        setPreferencesStatus(
+          remoteUnavailable
+            ? "Could not sync account preferences"
+            : next.syncAcrossDevices
+            ? "Sign in to sync preferences"
+            : "Saved on this device",
+        );
+      }
+
+      preferencesRef.current = next;
+      setPreferences(next);
+      setSpeed(next.playbackRate);
+      setPreferencesReady(true);
+    };
+
+    void loadPreferences();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!preferencesReady) return;
+    playerRef.current.playbackRate = preferences.playbackRate;
+    if (usingWebRef.current) {
+      webPlayerRef.current?.setPlaybackRate(preferences.playbackRate);
+    }
+  }, [player, preferences.playbackRate, preferencesReady]);
 
   const startLecture = useCallback(
     async (lecture: CourseLecture) => {
@@ -282,7 +402,13 @@ export default function CoursePlayerScreen() {
       // reset watch-time tracking for the new segment
       lastWatchPositionRef.current = 0;
       watchedAccumulatorRef.current = 0;
-      setSelectedQualityLabel("Auto");
+      setQuality("auto");
+      setWebCapabilities(null);
+      setAudioTracks([]);
+      setSubtitleTracks([]);
+      setSelectedAudio(null);
+      setSelectedSubtitle(null);
+      setAdaptiveTracks([]);
 
       const resumeAt = progress?.lastPositionByLecture[lecture._id] ?? 0;
       const kind = lessonVideoKind(lecture.videoUrl);
@@ -433,7 +559,6 @@ export default function CoursePlayerScreen() {
   }, [player]);
 
   // ---- fullscreen + ±10s ---------------------------------------------------
-  const webPlayerRef = useRef<WebLessonPlayerHandle>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const { width: winW, height: winH } = useWindowDimensions();
@@ -513,8 +638,30 @@ export default function CoursePlayerScreen() {
       }
     });
 
-    const loadedSub = player.addListener("sourceLoad", ({ availableVideoTracks }) => {
+    const loadedSub = player.addListener(
+      "sourceLoad",
+      ({
+        availableVideoTracks,
+        availableAudioTracks,
+        availableSubtitleTracks,
+      }) => {
       setAdaptiveTracks(availableVideoTracks ?? []);
+      const audios = availableAudioTracks ?? [];
+      const subtitles = availableSubtitleTracks ?? [];
+      setAudioTracks(audios);
+      setSubtitleTracks(subtitles);
+      const selectedAudioIndex = player.audioTrack
+        ? audios.findIndex((track) => sameTrack(track, player.audioTrack!))
+        : -1;
+      const selectedSubtitleIndex = player.subtitleTrack
+        ? subtitles.findIndex((track) => sameTrack(track, player.subtitleTrack!))
+        : -1;
+      setSelectedAudio(
+        selectedAudioIndex >= 0 ? String(selectedAudioIndex) : null,
+      );
+      setSelectedSubtitle(
+        selectedSubtitleIndex >= 0 ? String(selectedSubtitleIndex) : null,
+      );
     });
 
     return () => {
@@ -604,31 +751,120 @@ export default function CoursePlayerScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeLectureId]);
 
-  const handleSpeedChange = (rate: number) => {
+  const qualityOptions: VideoSettingOption[] =
+    webSource && webCapabilities?.qualities.length
+      ? webCapabilities.qualities
+      : [{ id: "auto", label: "Auto" }];
+  const audioOptions: VideoSettingOption[] = webSource
+    ? webCapabilities?.audioTracks ?? []
+    : audioTracks.map((track, index) => ({
+        id: String(index),
+        label: track.label || track.language || `Audio ${index + 1}`,
+      }));
+  const subtitleOptions: VideoSettingOption[] = webSource
+    ? webCapabilities?.subtitles ?? []
+    : subtitleTracks.map((track, index) => ({
+        id: String(index),
+        label: track.label || track.language || `Subtitle ${index + 1}`,
+      }));
+  const playbackRates: PlaybackRate[] = webSource
+    ? webCapabilities?.rates.length
+      ? webCapabilities.rates.filter(isPlaybackRate)
+      : [1]
+    : [...PLAYBACK_RATES];
+  const adaptiveQuality = webSource
+    ? webCapabilities?.adaptiveQuality ?? false
+    : adaptiveTracks.length > 1;
+  const availableVideoTracks = adaptiveTracks.map(trackLabel).join(", ");
+
+  const handleSpeedChange = (rate: PlaybackRate) => {
     setSpeed(rate);
-    player.playbackRate = rate;
+    playerRef.current.playbackRate = rate;
+    if (usingWebRef.current) webPlayerRef.current?.setPlaybackRate(rate);
+    persistPreferences({ ...preferencesRef.current, playbackRate: rate });
   };
 
-  const openQualityMenu = () => {
-    const cloudinary = activeLecture?.videoUrl
-      ? cloudinaryQualities(activeLecture.videoUrl)
-      : null;
-    setQualityOptions(cloudinary);
-    setQualityVisible(true);
+  const handleQualityChange = (id: string) => {
+    const option = qualityOptions.find((item) => item.id === id);
+    if (!option) return;
+    setQuality(id);
+    if (usingWebRef.current) webPlayerRef.current?.setQuality(id);
+    persistPreferences({
+      ...preferencesRef.current,
+      preferredQuality: qualityPreferenceFromLabel(option.label),
+    });
   };
 
-  const applyQuality = (label: string, url: string) => {
-    setQualityVisible(false);
-    if (!url || url === activeLecture?.videoUrl) {
-      setSelectedQualityLabel(label);
+  const handleAutoQualityChange = () => {
+    const next = quality === "auto"
+      ? qualityOptions.find((item) => item.id !== "auto")?.id ?? "auto"
+      : "auto";
+    handleQualityChange(next);
+  };
+
+  const handleAudioChange = (id: string) => {
+    setSelectedAudio(id);
+    if (usingWebRef.current) {
+      webPlayerRef.current?.setAudioTrack(id);
       return;
     }
-    setSelectedQualityLabel(label);
-    sourceUrlRef.current = url;
-    pendingSeekRef.current = player.currentTime || 0;
-    playOnReadyRef.current = player.playing;
-    void player.replaceAsync(toVideoSource(url));
+    const track = audioTracks[Number(id)];
+    if (track) playerRef.current.audioTrack = track;
   };
+
+  const handleSubtitleChange = (id: string | null) => {
+    setSelectedSubtitle(id);
+    if (usingWebRef.current) {
+      webPlayerRef.current?.setSubtitleTrack(id);
+      return;
+    }
+    playerRef.current.subtitleTrack =
+      id === null ? null : subtitleTracks[Number(id)] ?? null;
+  };
+
+  const handleVolumeChange = (nextVolume: number) => {
+    const next = Math.min(1, Math.max(0, nextVolume));
+    setVolume(next);
+    playerRef.current.volume = next;
+    if (usingWebRef.current) webPlayerRef.current?.setVolume(next);
+  };
+
+  const handleMutedChange = (nextMuted: boolean) => {
+    setMuted(nextMuted);
+    playerRef.current.muted = nextMuted;
+    if (usingWebRef.current) webPlayerRef.current?.setMuted(nextMuted);
+  };
+
+  const handleSyncChange = () => {
+    persistPreferences(
+      {
+        ...preferencesRef.current,
+        syncAcrossDevices: !preferencesRef.current.syncAcrossDevices,
+      },
+      true,
+    );
+  };
+
+  const handleWebCapabilities = useCallback((capabilities: WebLessonCapabilities) => {
+    setWebCapabilities(capabilities);
+    const preferredRate = preferencesRef.current.playbackRate;
+    const rate = capabilities.rates.includes(preferredRate)
+      ? preferredRate
+      : 1;
+    setSpeed(rate);
+    webPlayerRef.current?.setPlaybackRate(rate);
+
+    const preferredQuality = preferencesRef.current.preferredQuality;
+    const preferredOption =
+      preferredQuality === "auto"
+        ? null
+        : capabilities.qualities.find(
+            (item) => qualityPreferenceFromLabel(item.label) === preferredQuality,
+          );
+    const nextQuality = preferredOption?.id ?? "auto";
+    setQuality(nextQuality);
+    webPlayerRef.current?.setQuality(nextQuality);
+  }, []);
 
   if (loading) return <LoadingView label="Opening course..." />;
 
@@ -645,13 +881,6 @@ export default function CoursePlayerScreen() {
       />
     );
   }
-
-  const currentQualityLabel =
-    qualityOptions !== null
-      ? selectedQualityLabel
-      : adaptiveTracks.length > 0
-        ? trackLabel(adaptiveTracks[adaptiveTracks.length - 1])
-        : "Auto";
 
   if (showingPicker) {
     const done = new Set(progress?.completedLectureIds ?? []);
@@ -756,8 +985,12 @@ export default function CoursePlayerScreen() {
                 key={activeLectureId ?? "web"}
                 source={webSource}
                 startAt={webStartAt}
+                playbackRate={speed}
+                volume={volume}
+                muted={muted}
                 onTime={onPlaybackTime}
                 onEnded={onPlaybackEnded}
+                onCapabilities={handleWebCapabilities}
                 onError={(message) => {
                   setPlaybackFailed(true);
                   setPlaybackErrorMsg(message);
@@ -802,6 +1035,15 @@ export default function CoursePlayerScreen() {
             <Pressable
               style={styles.overlayBtn}
               hitSlop={6}
+              onPress={() => setSettingsVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Video settings"
+            >
+              <Ionicons name="settings-outline" size={17} color="#FFFFFF" />
+            </Pressable>
+            <Pressable
+              style={styles.overlayBtn}
+              hitSlop={6}
               onPress={toggleFullscreen}
               accessibilityLabel={fullscreen ? "Exit full screen" : "Full screen"}
             >
@@ -813,41 +1055,6 @@ export default function CoursePlayerScreen() {
             </Pressable>
           </View>
         </View>
-
-        {/* playback controls bar — speed + quality (the embedded VdoCipher /
-            YouTube players have their own controls) */}
-        {webSource ? null : (
-        <View style={styles.controlsRow}>
-          <View style={styles.controlGroup}>
-            <Ionicons name="speedometer-outline" size={15} color={Colors.primaryDark} />
-            {PLAYBACK_RATES.map((rate) => {
-              const activeRate = Math.abs(rate - speed) < 0.001;
-              return (
-                <Pressable
-                  key={rate}
-                  onPress={() => handleSpeedChange(rate)}
-                  style={[styles.chipBtn, activeRate && styles.chipBtnActive]}
-                >
-                  <Text
-                    style={[
-                      styles.chipBtnText,
-                      activeRate && styles.chipBtnTextActive,
-                    ]}
-                  >
-                    {rate === 1 ? "1x" : `${rate}x`}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Pressable style={styles.controlGroup} onPress={openQualityMenu}>
-            <Ionicons name="settings-outline" size={15} color={Colors.primaryDark} />
-            <Text style={styles.qualityLabel}>{currentQualityLabel}</Text>
-            <Ionicons name="chevron-down" size={12} color={Colors.textMuted} />
-          </Pressable>
-        </View>
-        )}
 
         {playbackFailed ? (
           <View style={styles.playbackErrorWrap}>
@@ -1062,58 +1269,32 @@ export default function CoursePlayerScreen() {
         </Pressable>
       </Modal>
 
-      {/* quality picker */}
-      <Modal visible={qualityVisible} transparent animationType="fade">
-        <Pressable
-          style={styles.qualityBackdrop}
-          onPress={() => setQualityVisible(false)}
-        >
-          <Pressable style={styles.qualityCard} onPress={() => undefined}>
-            <Text style={styles.qualityTitle}>Video quality</Text>
-            {(qualityOptions ?? []).map((option) => {
-              const isCurrent = option.label === selectedQualityLabel;
-              return (
-                <Pressable
-                  key={option.label}
-                  style={styles.qualityRow}
-                  onPress={() => applyQuality(option.label, option.url)}
-                >
-                  <Text
-                    style={[
-                      styles.qualityRowText,
-                      isCurrent && styles.qualityRowTextActive,
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                  {isCurrent ? (
-                    <Ionicons name="checkmark" size={16} color={Colors.primary} />
-                  ) : null}
-                </Pressable>
-              );
-            })}
-
-            {qualityOptions === null ? (
-              <View style={styles.adaptiveNote}>
-                <Ionicons
-                  name="sparkles-outline"
-                  size={15}
-                  color={Colors.textMuted}
-                />
-                <Text style={styles.adaptiveNoteText}>
-                  This video uses adaptive quality — the device picks the best
-                  resolution automatically (up to {currentQualityLabel}).
-                  {adaptiveTracks.length > 0
-                    ? ` Available: ${adaptiveTracks
-                        .map(trackLabel)
-                        .join(", ")}.`
-                    : ""}
-                </Text>
-              </View>
-            ) : null}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <VideoSettingsSheet
+        visible={settingsVisible}
+        onClose={() => setSettingsVisible(false)}
+        playbackRate={speed}
+        playbackRates={playbackRates}
+        onPlaybackRateChange={handleSpeedChange}
+        quality={quality}
+        qualityOptions={qualityOptions}
+        adaptiveQuality={adaptiveQuality}
+        onQualityChange={handleQualityChange}
+        onAutoQualityChange={handleAutoQualityChange}
+        audioOptions={audioOptions}
+        selectedAudio={selectedAudio}
+        onAudioChange={handleAudioChange}
+        volume={volume}
+        muted={muted}
+        onVolumeChange={handleVolumeChange}
+        onMutedChange={handleMutedChange}
+        subtitles={subtitleOptions}
+        selectedSubtitle={selectedSubtitle}
+        onSubtitleChange={handleSubtitleChange}
+        syncAcrossDevices={preferences.syncAcrossDevices}
+        onSyncChange={handleSyncChange}
+        preferencesStatus={preferencesStatus}
+        availableVideoTracks={availableVideoTracks}
+      />
 
     </View>
   );
@@ -1166,41 +1347,6 @@ const styles = StyleSheet.create({
   player: {
     width: "100%",
     aspectRatio: 16 / 9,
-  },
-  controlsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-  },
-  controlGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  chipBtn: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: Colors.chipBackground,
-  },
-  chipBtnActive: {
-    backgroundColor: Colors.primary,
-  },
-  chipBtnText: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 11.5,
-    color: Colors.textMuted,
-  },
-  chipBtnTextActive: {
-    color: "#FFFFFF",
-  },
-  qualityLabel: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 12,
-    color: Colors.primaryDark,
   },
   playbackErrorWrap: {
     alignItems: "center",
@@ -1426,59 +1572,6 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_600SemiBold",
     fontSize: 13.5,
     color: Colors.textPrimary,
-  },
-  qualityBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(11,31,58,0.45)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
-  qualityCard: {
-    width: "100%",
-    backgroundColor: Colors.background,
-    borderRadius: 18,
-    padding: 16,
-    gap: 4,
-  },
-  qualityTitle: {
-    fontFamily: "Raleway_700Bold",
-    fontSize: 16,
-    color: Colors.textPrimary,
-    marginBottom: 8,
-  },
-  qualityRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-  },
-  qualityRowText: {
-    fontFamily: "Nunito_600SemiBold",
-    fontSize: 14,
-    color: Colors.textPrimary,
-  },
-  qualityRowTextActive: {
-    color: Colors.primaryDark,
-    fontFamily: "Nunito_700Bold",
-  },
-  adaptiveNote: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 7,
-    backgroundColor: Colors.chipBackground,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 8,
-  },
-  adaptiveNoteText: {
-    flex: 1,
-    fontFamily: "Nunito_400Regular",
-    fontSize: 12,
-    lineHeight: 17,
-    color: Colors.textMuted,
   },
   materialSection: {
     paddingHorizontal: 16,
