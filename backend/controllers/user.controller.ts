@@ -10,6 +10,12 @@ import {
   refreshTokenOptions,
   sendToken,
 } from "../utils/jwt";
+import {
+  DEFAULT_PLAYBACK_PREFERENCES,
+  PLAYBACK_QUALITIES,
+  PLAYBACK_RATES,
+  PlaybackPreferences,
+} from "../models/user.model";
 import { redis } from "../utils/redis";
 import { getVerifiedClientIp } from "../utils/proxySecurity";
 import {
@@ -587,6 +593,76 @@ export const updateUserInfo = CatchAsyncError(
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));
     }
+  }
+);
+
+export const getPlaybackPreferences = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const user = await userModel.findById(req.user?._id);
+    if (!user) return next(new ErrorHandler("User not found", 404));
+
+    res.status(200).json({
+      success: true,
+      configured: Boolean(user.playbackPreferences),
+      playbackPreferences: {
+        playbackRate:
+          user.playbackPreferences?.playbackRate ??
+          DEFAULT_PLAYBACK_PREFERENCES.playbackRate,
+        preferredQuality:
+          user.playbackPreferences?.preferredQuality ??
+          DEFAULT_PLAYBACK_PREFERENCES.preferredQuality,
+        syncAcrossDevices:
+          user.playbackPreferences?.syncAcrossDevices ??
+          DEFAULT_PLAYBACK_PREFERENCES.syncAcrossDevices,
+      },
+    });
+  }
+);
+
+export const updatePlaybackPreferences = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const body = req.body as Partial<PlaybackPreferences>;
+    const keys = Object.keys(body ?? {});
+    const allowedKeys = ["playbackRate", "preferredQuality", "syncAcrossDevices"];
+
+    if (
+      keys.length === 0 ||
+      keys.some((key) => !allowedKeys.includes(key)) ||
+      (body.playbackRate !== undefined &&
+        !PLAYBACK_RATES.includes(body.playbackRate as (typeof PLAYBACK_RATES)[number])) ||
+      (body.preferredQuality !== undefined &&
+        !PLAYBACK_QUALITIES.includes(
+          body.preferredQuality as (typeof PLAYBACK_QUALITIES)[number]
+        )) ||
+      (body.syncAcrossDevices !== undefined &&
+        typeof body.syncAcrossDevices !== "boolean")
+    ) {
+      return next(new ErrorHandler("Invalid playback preferences", 400));
+    }
+
+    const user = await userModel.findById(req.user?._id);
+    if (!user) return next(new ErrorHandler("User not found", 404));
+
+    user.playbackPreferences = {
+      playbackRate:
+        user.playbackPreferences?.playbackRate ??
+        DEFAULT_PLAYBACK_PREFERENCES.playbackRate,
+      preferredQuality:
+        user.playbackPreferences?.preferredQuality ??
+        DEFAULT_PLAYBACK_PREFERENCES.preferredQuality,
+      syncAcrossDevices:
+        user.playbackPreferences?.syncAcrossDevices ??
+        DEFAULT_PLAYBACK_PREFERENCES.syncAcrossDevices,
+      ...body,
+    };
+    await user.save();
+    await setCachedUser(String(user._id), user);
+
+    res.status(200).json({
+      success: true,
+      configured: true,
+      playbackPreferences: user.playbackPreferences,
+    });
   }
 );
 

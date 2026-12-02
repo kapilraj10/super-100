@@ -5,6 +5,10 @@ import {
   getDeviceId,
   saveAuthSession,
 } from "@utils/storage";
+import type {
+  PlaybackPreferences,
+  PlaybackPreferencesResult,
+} from "@utils/playbackPreferences";
 
 const BASE_URL = (process.env.EXPO_PUBLIC_API_URL as string | undefined) ?? "https://api.super100.online/api/v1";
 // This app uses AsyncStorage/Bearer auth and must not share browser cookies.
@@ -33,6 +37,8 @@ interface ApiEnvelope {
   message?: string;
   code?: string;
   user?: AuthUser;
+  playbackPreferences?: PlaybackPreferences;
+  configured?: boolean;
   accessToken?: string;
   refreshToken?: string;
   activationToken?: string;
@@ -943,6 +949,30 @@ export async function changePassword(payload: {
     body: payload,
     auth: true,
   });
+}
+
+export async function fetchPlaybackPreferences(): Promise<PlaybackPreferencesResult> {
+  const data = await request("/playback-preferences", { auth: true });
+  if (!data.playbackPreferences) {
+    throw new ApiError("Could not load playback preferences.", 500);
+  }
+  return {
+    preferences: data.playbackPreferences,
+    configured: data.configured === true,
+  };
+}
+
+export async function savePlaybackPreferences(
+  preferences: PlaybackPreferences,
+): Promise<void> {
+  const data = await request("/playback-preferences", {
+    method: "PUT",
+    body: preferences,
+    auth: true,
+  });
+  if (!data.playbackPreferences) {
+    throw new ApiError("Could not save playback preferences.", 500);
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -8,6 +8,7 @@ import {
   getUserSessionsAdmin,
   removeUserSessionsAdmin,
   getUserInfo,
+  getPlaybackPreferences,
   loginUser,
   logoutUser,
   refreshTokenUser,
@@ -19,6 +20,7 @@ import {
   updatePassword,
   updateProfilePicture,
   updateUserInfo,
+  updatePlaybackPreferences,
   updateUserRole,
 } from "../controllers/user.controller";
 import {
@@ -63,6 +65,8 @@ userRouter.get("/logout", rejectLegacyLogout);
 userRouter.post("/logout", protectLogout, logoutUser);
 
 userRouter.get("/me", isAutheticated, getUserInfo);
+userRouter.get("/playback-preferences", isAutheticated, getPlaybackPreferences);
+userRouter.put("/playback-preferences", isAutheticated, updatePlaybackPreferences);
 
 userRouter.post("/push-token", isAutheticated, registerPushToken);
 
