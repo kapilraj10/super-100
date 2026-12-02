@@ -22,9 +22,33 @@ import {
 } from "../../../../redux/features/traffic/trafficApi";
 
 type ViewTab = "ips" | "events" | "blocks" | "audit";
+type Period = "5m" | "10m" | "7d" | "30d" | "90d";
+
+const periodMilliseconds: Record<Period, number> = {
+  "5m": 5 * 60 * 1000,
+  "10m": 10 * 60 * 1000,
+  "7d": 7 * 24 * 60 * 60 * 1000,
+  "30d": 30 * 24 * 60 * 60 * 1000,
+  "90d": 90 * 24 * 60 * 60 * 1000,
+};
+
+const isPeriod = (value: string): value is Period =>
+  value === "5m" ||
+  value === "10m" ||
+  value === "7d" ||
+  value === "30d" ||
+  value === "90d";
 
 const displayDate = (value?: string) =>
   value ? new Date(value).toLocaleString("en-NP") : "—";
+
+const displayMetric = (value: unknown, digits = 1) =>
+  typeof value === "number" && Number.isFinite(value)
+    ? value.toFixed(digits)
+    : "—";
+
+const isLoopbackIp = (ip: string) =>
+  ip === "::1" || ip.startsWith("127.");
 
 const errorMessage = (error: unknown) => {
   if (
@@ -48,7 +72,8 @@ const cell =
   "border-b border-surface-100 px-3 py-3 text-left align-top text-sm dark:border-surface-800";
 
 export default function TrafficSecurityConsole() {
-  const [days, setDays] = useState(7);
+  const [period, setPeriod] = useState<Period>("7d");
+  const [rangeAnchor, setRangeAnchor] = useState(() => new Date());
   const [activeTab, setActiveTab] = useState<ViewTab>("ips");
   const [page, setPage] = useState(1);
   const [ipSearch, setIpSearch] = useState("");
@@ -59,10 +84,11 @@ export default function TrafficSecurityConsole() {
   const [actionError, setActionError] = useState("");
 
   const range = useMemo(() => {
-    const to = new Date();
-    const from = new Date(to.getTime() - days * 24 * 60 * 60 * 1000);
+    const to = rangeAnchor;
+    const from = new Date(to.getTime() - periodMilliseconds[period]);
     return { from: from.toISOString(), to: to.toISOString() };
-  }, [days]);
+  }, [period, rangeAnchor]);
+  const isShortPeriod = period === "5m" || period === "10m";
 
   const overviewQuery = useGetTrafficOverviewQuery(range);
   const ipsQuery = useGetTrafficIpsQuery({
@@ -85,6 +111,9 @@ export default function TrafficSecurityConsole() {
   const [createBlock, createState] = useCreateIpBlockMutation();
   const [removeBlock, removeState] = useRemoveIpBlockMutation();
   const totals = overviewQuery.data?.totals ?? {};
+  const processMetrics = overviewQuery.data?.processMetrics;
+  const routeMetrics = overviewQuery.data?.routeMetrics ?? [];
+  const ipActivity = ipsQuery.data?.ips ?? [];
 
   const submitBlock = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -150,16 +179,27 @@ export default function TrafficSecurityConsole() {
           Period
           <select
             className="rounded-lg border border-surface-300 bg-white px-3 py-2 dark:border-surface-700 dark:bg-surface-900"
-            value={days}
+            value={period}
             onChange={(event) => {
-              setDays(Number(event.target.value));
+              if (!isPeriod(event.target.value)) return;
+              setPeriod(event.target.value);
+              setRangeAnchor(new Date());
               setPage(1);
             }}
           >
-            <option value={7}>7 days</option>
-            <option value={30}>30 days</option>
-            <option value={90}>90 days</option>
+            <option value="5m">Last 5 minutes</option>
+            <option value="10m">Last 10 minutes</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+            <option value="90d">Last 90 days</option>
           </select>
+          <button
+            type="button"
+            onClick={() => setRangeAnchor(new Date())}
+            className="rounded-lg border border-surface-300 px-3 py-2 dark:border-surface-700"
+          >
+            Refresh window
+          </button>
         </label>
       </header>
 
@@ -193,7 +233,7 @@ export default function TrafficSecurityConsole() {
 
       <section className={`${panel} h-[330px]`}>
         <h2 className="mb-4 font-semibold text-navy dark:text-white">
-          API requests by day
+          {isShortPeriod ? "API requests by minute" : "API requests by day"}
         </h2>
         {overviewQuery.data?.timeline?.length ? (
           <ResponsiveContainer width="100%" height="90%">
@@ -219,6 +259,97 @@ export default function TrafficSecurityConsole() {
       </section>
 
       <section className={panel}>
+        <h2 className="font-semibold text-navy dark:text-white">
+          Backend process sample
+        </h2>
+        {processMetrics ? (
+          <>
+            <p className={`${muted} mt-1`}>
+              Metrics are for the worker serving this request, not the whole VPS.
+              CPU is measured since its previous sample.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <p className={muted}>
+                CPU: {displayMetric(processMetrics.cpuUsagePercent)}%
+              </p>
+              <p className={muted}>
+                RSS: {displayMetric(processMetrics.rssBytes / (1024 * 1024))} MiB
+              </p>
+              <p className={muted}>
+                Event-loop P95:{" "}
+                {displayMetric(processMetrics.eventLoopDelayMs?.p95)} ms
+              </p>
+              <p className={muted}>
+                Uptime: {processMetrics.uptimeSeconds ?? "—"} seconds
+              </p>
+            </div>
+          </>
+        ) : (
+          <p className={`${muted} mt-2`}>
+            Process metrics are unavailable from the backend serving this page.
+          </p>
+        )}
+      </section>
+
+      <section className={panel}>
+        <h2 className="font-semibold text-navy dark:text-white">
+          API latency by route
+        </h2>
+        <p className={`${muted} mt-1`}>
+          Percentiles are approximate. Status details help separate client
+          errors from server errors.
+        </p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[850px]">
+            <thead>
+              <tr className="text-xs uppercase text-surface-500">
+                <th className={cell}>Method / route</th>
+                <th className={cell}>Requests</th>
+                <th className={cell}>Average</th>
+                <th className={cell}>P95</th>
+                <th className={cell}>P99</th>
+                <th className={cell}>4xx / 5xx status counts</th>
+              </tr>
+            </thead>
+            <tbody>
+              {routeMetrics.slice(0, 25).map((metric: any) => {
+                const errorStatuses = Object.entries(
+                  metric.statusCodes ?? {}
+                )
+                  .filter(([status]) => Number(status) >= 400)
+                  .map(([status, count]) => `${status}: ${count}`)
+                  .join(" · ");
+                return (
+                  <tr key={`${metric.method}:${metric.endpoint}`}>
+                    <td className={`${cell} font-mono`}>
+                      {metric.method} {metric.endpoint}
+                    </td>
+                    <td className={cell}>{metric.count}</td>
+                    <td className={cell}>
+                      {displayMetric(metric.meanDurationMs)} ms
+                    </td>
+                    <td className={cell}>
+                      {displayMetric(metric.p95DurationMs)} ms
+                    </td>
+                    <td className={cell}>
+                      {displayMetric(metric.p99DurationMs)} ms
+                    </td>
+                    <td className={cell}>{errorStatuses || "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!routeMetrics.length && (
+            <p className={`${muted} py-4`}>
+              Route metrics are unavailable or no requests were recorded in
+              this period.
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section className={panel}>
         <div className="mb-5 flex flex-wrap gap-2 border-b border-surface-200 pb-4 dark:border-surface-700">
           {tabs.map((tab) => (
             <button
@@ -238,6 +369,15 @@ export default function TrafficSecurityConsole() {
 
         {activeTab === "ips" && (
           <div className="space-y-4">
+            {ipActivity.some((item: any) => isLoopbackIp(item.ip)) && (
+              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                A loopback IP (such as 127.0.0.1) is being recorded. This
+                usually means the API sees a local reverse proxy, not the
+                visitor. Verify the proxy chain and forwarded-header handling
+                before configuring TRUSTED_PROXY_CIDRS; do not trust arbitrary
+                client-supplied headers.
+              </p>
+            )}
             <label className="block max-w-sm text-sm">
               Search exact IP
               <input
@@ -515,6 +655,11 @@ export default function TrafficSecurityConsole() {
       <section className="grid gap-4 lg:grid-cols-2">
         <article className={panel}>
           <h2 className="mb-3 font-semibold">Requests by country</h2>
+          <p className={`${muted} mb-3`}>
+            Country is available only when the API receives verified
+            Cloudflare metadata from a Cloudflare peer; otherwise it is
+            Unknown.
+          </p>
           <div className="space-y-2">
             {(overviewQuery.data?.countries ?? []).slice(0, 8).map((item: any) => (
               <div key={item.country} className="flex justify-between text-sm">
@@ -523,7 +668,7 @@ export default function TrafficSecurityConsole() {
               </div>
             ))}
             {!overviewQuery.data?.countries?.length && (
-              <p className={muted}>Country is Unknown unless verified Cloudflare metadata is present.</p>
+              <p className={muted}>No country data recorded for this period.</p>
             )}
           </div>
         </article>

@@ -63,6 +63,8 @@ An earlier isolated profiler run issued only five requests per endpoint and repo
 |---|---|
 | Backend test suite | Passed: 14 suites, 116 tests (`cd backend && npm test`) |
 | Backend production build | Passed (`cd backend && npm run build`) |
+| Recent-window aggregation test | Passed (`cd backend && npm test -- --runTestsByPath tests/performanceMetrics.test.ts`) |
+| Traffic dashboard lint/build | Passed (`cd client && npm run lint -- --file app/components/Admin/Traffic/TrafficSecurityConsole.tsx`; `cd client && npm run build`) |
 | Same-condition production baseline | Not run; production access/telemetry unavailable |
 | New isolated benchmark | Not run; no separate generator and matched staging dataset available |
 | Before/after comparison | Not available; no latency optimization was applied |

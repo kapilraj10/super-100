@@ -12,6 +12,7 @@ Existing repository load-test figures remain historical, synthetic measurements 
 
 - The existing protected traffic overview now adds normalized route+method counts, mean and approximate P50/P95/P99 response durations, exact status-code counts, and 4xx/5xx totals. Existing response fields remain present.
 - The overview now includes current-worker CPU usage, RSS/heap usage, uptime, and event-loop-delay samples. These are per-worker samples, not a cluster-wide aggregate.
+- The admin traffic view now offers 5- and 10-minute windows with manual refresh, minute-level timeline buckets for short windows, per-route latency/status tables, and worker-process metrics. It warns when loopback addresses are recorded; it does not change proxy trust automatically.
 - `PERFORMANCE_DIAGNOSTICS=true` enables structured per-request spans for wrapped middleware, Mongoose queries/aggregations, Redis commands, Axios calls, and remote media fetches. It is off by default; logs use route templates and omit raw identifiers, query bodies, Redis arguments, and external URLs.
 - Added focused tests for route analytics, status counts, process metrics, and opt-in diagnostics.
 - No auth, authorization, CSRF, CORS, rate-limit, IP-block, API response, secret, or production setting was weakened or changed.
@@ -42,7 +43,7 @@ These are not claimed as latency improvements or as having met the requested tar
 
 ## Validation and benchmark status
 
-`cd backend && npm test` passed: 14 suites and 116 tests. `cd backend && npm run build` passed. No same-condition before/after benchmark has been run, and a separate load-generator host/staging environment is not established here. Therefore average, P50/P95/P99, RPS, failure percentage, CPU/RSS, and event-loop-delay improvements are all **unknown**.
+The focused route-analytics test passed, `cd backend && npm run build` passed, `cd client && npm run lint -- --file app/components/Admin/Traffic/TrafficSecurityConsole.tsx` passed, and `cd client && npm run build` passed. The full backend suite previously passed: 14 suites and 116 tests. No same-condition before/after benchmark has been run. Therefore average, P50/P95/P99, RPS, failure percentage, CPU/RSS, and event-loop-delay improvements are all **unknown**.
 
 ## Next steps
 
