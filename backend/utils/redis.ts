@@ -1,4 +1,5 @@
 import {Redis} from 'ioredis';
+import { instrumentRedisCommands } from './performanceDiagnostics';
 require('dotenv').config();
 
 const redisClient = () => {
@@ -14,3 +15,5 @@ export const redis = new Redis(redisClient(), {
   commandTimeout: 5000,
   maxRetriesPerRequest: 1,
 });
+
+instrumentRedisCommands(redis);

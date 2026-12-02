@@ -3,7 +3,6 @@ import Link from "next/link";
 import React, { FC } from "react";
 import { AiOutlineUnorderedList } from "react-icons/ai";
 import SafeImage from "../../utils/SafeImage";
-import { FiUsers } from "react-icons/fi";
 
 type Props = {
   item: any;
@@ -38,6 +37,11 @@ const CourseCard: FC<Props> = ({ item, isProfile }) => {
           <h3 className="text-lg font-semibold text-navy dark:text-white font-Poppins leading-snug mb-2">
             {item.name}
           </h3>
+          {!isProfile && item.usesSubjects && item.subjects?.length > 0 && (
+            <p className="mb-2 text-xs font-medium text-brand-600 dark:text-brand-400 font-Poppins">
+              {item.subjects.length} subject{item.subjects.length === 1 ? "" : "s"} included
+            </p>
+          )}
           <p className="text-sm text-surface-500 dark:text-surface-400 font-Poppins line-clamp-2 mb-4">
             {item.description}
           </p>
@@ -53,10 +57,6 @@ const CourseCard: FC<Props> = ({ item, isProfile }) => {
                 <AiOutlineUnorderedList size={14} />
                 {item.courseData?.length} Lessons
               </div>
-              <div className="flex items-center gap-1 text-xs text-surface-400 font-Poppins">
-                <FiUsers size={14} />
-                {item.purchased}
-              </div>
             </div>
           </div>
           <div className="mt-3 flex items-center gap-2">
@@ -69,11 +69,6 @@ const CourseCard: FC<Props> = ({ item, isProfile }) => {
               </span>
             )}
           </div>
-          {!isProfile && item.usesSubjects && item.subjects?.length > 0 && (
-            <p className="mt-1 text-xs text-brand-600 dark:text-brand-400 font-Poppins">
-              {item.subjects.length} subject{item.subjects.length === 1 ? "" : "s"} included
-            </p>
-          )}
         </div>
       </div>
     </Link>

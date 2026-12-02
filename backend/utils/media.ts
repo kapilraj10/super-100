@@ -9,6 +9,7 @@ import {
   uploadR2Buffer,
   uploadR2File,
 } from "../services/r2Storage.service";
+import { timePerformance } from "./performanceDiagnostics";
 
 export interface UploadedMedia {
   public_id: string;
@@ -120,13 +121,27 @@ const parseInput = async (
 
   const value = input.trim();
   if (/^https?:\/\//i.test(value)) {
-    const response = await fetch(value);
-    if (!response.ok) throw new Error(`Failed to fetch remote media (${response.status})`);
+    const { response, buffer } = await timePerformance(
+      "external",
+      "fetch.remote-media",
+      async () => {
+        const response = await fetch(value);
+        if (!response.ok) {
+          throw new Error(`Failed to fetch remote media (${response.status})`);
+        }
+        return {
+          response,
+          buffer: Buffer.from(await response.arrayBuffer()),
+        };
+      }
+    );
     const mime = normalizedMime(
-      response.headers.get("content-type") || mimeHint || "application/octet-stream"
+      response.headers.get("content-type") ||
+        mimeHint ||
+        "application/octet-stream"
     );
     return {
-      buffer: Buffer.from(await response.arrayBuffer()),
+      buffer,
       mime,
       suggestedName: path.basename(new URL(value).pathname) || "upload",
     };
