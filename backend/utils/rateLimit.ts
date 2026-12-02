@@ -6,6 +6,7 @@ import { verifyAccessToken } from "./token";
 import { redis } from "./redis";
 import ErrorHandler from "./ErrorHandler";
 import { getVerifiedClientIp } from "./proxySecurity";
+import { timeMiddleware } from "./performanceDiagnostics";
 
 const readPositiveInt = (name: string, fallback: number): number => {
   const raw = process.env[name];
@@ -230,7 +231,7 @@ export const createRateLimiter = ({
     store: createRedisStore(name),
   });
 
-  return (req, res, next) => {
+  const rateLimiter: RequestHandler = (req, res, next) => {
     limiter(req, res, (error?: unknown) => {
       if (!error) return next();
       const errorName = error instanceof Error ? error.name : "UnknownError";
@@ -240,6 +241,8 @@ export const createRateLimiter = ({
       );
     });
   };
+
+  return timeMiddleware(`rate-limit:${name}`, rateLimiter);
 };
 
 export const globalLimiter = createRateLimiter({

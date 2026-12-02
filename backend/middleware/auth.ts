@@ -1,13 +1,14 @@
-import { Request, Response, NextFunction } from "express";
+import { Request, Response, NextFunction, RequestHandler } from "express";
 import { CatchAsyncError } from "./catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import { updateAccessToken } from "../controllers/user.controller";
 import { getCachedUser, getOwnedSession } from "../utils/session";
 import { verifyAccessToken } from "../utils/token";
 import { isAllowedOrigin } from "../utils/originSecurity";
+import { timeMiddleware } from "../utils/performanceDiagnostics";
 
 // authenticated user — supports Authorization: Bearer header (mobile) and cookies (web)
-export const isAutheticated = CatchAsyncError(
+const authenticatedMiddleware = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     const authHeader = req.headers.authorization;
     const bearerToken =
@@ -81,10 +82,14 @@ export const isAutheticated = CatchAsyncError(
     next();
   }
 );
+export const isAutheticated = timeMiddleware(
+  "authentication",
+  authenticatedMiddleware
+);
 
 // validate user role
 export const authorizeRoles = (...roles: string[]) => {
-  return (req: Request, res: Response, next: NextFunction) => {
+  const authorize: RequestHandler = (req, res, next) => {
     if (!roles.includes(req.user?.role || "")) {
       return next(
         new ErrorHandler(
@@ -95,6 +100,7 @@ export const authorizeRoles = (...roles: string[]) => {
     }
     next();
   };
+  return timeMiddleware("role-authorization", authorize);
 };
 
 export const protectLogout = (
@@ -129,7 +135,7 @@ export const rejectLegacyLogout = (_req: Request, res: Response) => {
 
 // attach req.user when a valid token is present, but never block the request.
 // used by public endpoints that personalise their response (e.g. leaderboard rank)
-export const optionalAuth = CatchAsyncError(
+const optionalAuthenticationMiddleware = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const authHeader = req.headers.authorization;
@@ -159,4 +165,8 @@ export const optionalAuth = CatchAsyncError(
       next();
     }
   }
+);
+export const optionalAuth = timeMiddleware(
+  "optional-authentication",
+  optionalAuthenticationMiddleware
 );

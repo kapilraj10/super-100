@@ -40,45 +40,53 @@ import { trafficCollector } from "./middleware/trafficCollector";
 import { ipBlockEnforcement } from "./middleware/ipBlockEnforcement";
 import { createApiSecurityHeaders } from "./middleware/securityHeaders";
 import { redis } from "./utils/redis";
+import {
+  performanceDiagnosticsMiddleware,
+  timeMiddleware,
+} from "./utils/performanceDiagnostics";
 
 // fail fast on boot when the Zoom credentials are missing
 assertZoomConfig();
 assertR2Config();
 
-app.use(createApiSecurityHeaders());
-app.use(verifiedClientIpMiddleware);
-app.use(trafficCollector);
+app.use(performanceDiagnosticsMiddleware);
+app.use(timeMiddleware("security-headers", createApiSecurityHeaders()));
+app.use(timeMiddleware("verified-client-ip", verifiedClientIpMiddleware));
+app.use(timeMiddleware("traffic-collector", trafficCollector));
 
 // cors => cross origin resource sharing
 // origin: process.env.ORIGIN,
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin || isAllowedOrigin(origin)) {
-        callback(null, true);
-        return;
-      }
+  timeMiddleware(
+    "cors",
+    cors({
+      origin: (origin, callback) => {
+        if (!origin || isAllowedOrigin(origin)) {
+          callback(null, true);
+          return;
+        }
 
-      callback(new Error("Origin not allowed by CORS"));
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
-  }),
+        callback(new Error("Origin not allowed by CORS"));
+      },
+      credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
+    })
+  )
 );
 // app.use(cors({ origin: process.env.ORIGIN, credentials: true, }))
 
-app.use(ipBlockEnforcement);
-app.use("/api/v1", globalLimiter);
+app.use(timeMiddleware("ip-block-enforcement", ipBlockEnforcement));
+app.use("/api/v1", timeMiddleware("rate-limit:global", globalLimiter));
 
 // body parser — registered after cors so errors it raises (e.g. 413 payload
 // too large) still carry CORS headers and reach the browser readably.
 // course slides/notes arrive as base64 data-URLs, so this needs headroom.
-app.use(express.json({ limit: "150mb" }));
+app.use(timeMiddleware("json-body-parser", express.json({ limit: "150mb" })));
 
 // cookie parser
-app.use(cookieParser());
-app.use(csrfProtection);
+app.use(timeMiddleware("cookie-parser", cookieParser()));
+app.use(timeMiddleware("csrf", csrfProtection));
 app.get("/api/v1/csrf-token", issueCsrfToken);
 app.get("/health/ready", async (_req, res) => {
   if (mongoose.connection.readyState !== 1) {

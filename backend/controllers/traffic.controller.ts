@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import mongoose from "mongoose";
 import ipaddr from "ipaddr.js";
 import { CatchAsyncError } from "../middleware/catchAsyncErrors";
 import AdminSecurityAudit from "../models/adminSecurityAudit.model";
@@ -7,6 +8,7 @@ import IPReputation from "../models/ipReputation.model";
 import SecurityEvent, { SECURITY_EVENT_TYPES } from "../models/securityEvent.model";
 import TrafficLog from "../models/trafficLog.model";
 import ErrorHandler from "../utils/ErrorHandler";
+import { getProcessMetrics } from "../utils/processMetrics";
 import { getVerifiedClientIp } from "../utils/proxySecurity";
 import {
   addBlockToRedis,
@@ -58,6 +60,50 @@ const dateRange = (req: Request): { from: Date; to: Date } => {
 const dateFilter = ({ from, to }: { from: Date; to: Date }) => ({
   createdAt: { $gte: from, $lte: to },
 });
+
+// Mongoose 7's pipeline types predate MongoDB 7's $percentile accumulator.
+const routePercentileGroup = {
+  $group: {
+    _id: { endpoint: "$endpoint", method: "$method" },
+    count: { $sum: 1 },
+    meanDurationMs: { $avg: "$durationMs" },
+    percentiles: {
+      $percentile: {
+        input: "$durationMs",
+        p: [0.5, 0.95, 0.99],
+        method: "approximate",
+      },
+    },
+    clientErrors: {
+      $sum: {
+        $cond: [
+          {
+            $and: [
+              { $gte: ["$statusCode", 400] },
+              { $lt: ["$statusCode", 500] },
+            ],
+          },
+          1,
+          0,
+        ],
+      },
+    },
+    serverErrors: {
+      $sum: {
+        $cond: [
+          {
+            $and: [
+              { $gte: ["$statusCode", 500] },
+              { $lt: ["$statusCode", 600] },
+            ],
+          },
+          1,
+          0,
+        ],
+      },
+    },
+  },
+} as unknown as mongoose.PipelineStage.Group;
 
 const pagination = (req: Request) => {
   const page = positiveInt(req.query.page, 1, 1_000_000);
@@ -138,6 +184,47 @@ export const getTrafficOverview = CatchAsyncError(
               { $limit: 10 },
               { $project: { endpoint: "$_id", requests: 1, _id: 0 } },
             ],
+            routeLatencies: [
+              routePercentileGroup,
+              {
+                $sort: {
+                  count: -1,
+                  "_id.endpoint": 1,
+                  "_id.method": 1,
+                },
+              },
+            ],
+            routeStatuses: [
+              {
+                $group: {
+                  _id: {
+                    endpoint: "$endpoint",
+                    method: "$method",
+                    statusCode: "$statusCode",
+                  },
+                  count: { $sum: 1 },
+                },
+              },
+              {
+                $group: {
+                  _id: { endpoint: "$_id.endpoint", method: "$_id.method" },
+                  statusCodes: {
+                    $push: {
+                      k: { $toString: "$_id.statusCode" },
+                      v: "$count",
+                    },
+                  },
+                },
+              },
+              {
+                $project: {
+                  _id: 0,
+                  endpoint: "$_id.endpoint",
+                  method: "$_id.method",
+                  statusCodes: { $arrayToObject: "$statusCodes" },
+                },
+              },
+            ],
             statuses: [
               { $group: { _id: "$statusCode", requests: { $sum: 1 } } },
               { $sort: { _id: 1 } },
@@ -148,6 +235,48 @@ export const getTrafficOverview = CatchAsyncError(
       ]);
 
       const totals = result?.totals?.[0] ?? {};
+      const routeStatuses = new Map(
+        (result?.routeStatuses ?? []).map(
+          (item: {
+            endpoint: string;
+            method: string;
+            statusCodes: Record<string, number>;
+          }) => [`${item.method}\u0000${item.endpoint}`, item.statusCodes]
+        )
+      );
+      const routeMetrics = (result?.routeLatencies ?? []).map(
+        (item: {
+          _id: { endpoint: string; method: string };
+          count: number;
+          meanDurationMs: number;
+          percentiles: number[];
+          clientErrors: number;
+          serverErrors: number;
+        }) => {
+          const key = `${item._id.method}\u0000${item._id.endpoint}`;
+          const percentile = (index: number) => {
+            const value = item.percentiles?.[index];
+            return Number.isFinite(value)
+              ? Math.round(value * 100) / 100
+              : null;
+          };
+
+          return {
+            endpoint: item._id.endpoint,
+            method: item._id.method,
+            count: item.count,
+            meanDurationMs: Math.round(item.meanDurationMs * 100) / 100,
+            p50DurationMs: percentile(0),
+            p95DurationMs: percentile(1),
+            p99DurationMs: percentile(2),
+            statusGroups: {
+              "4xx": item.clientErrors,
+              "5xx": item.serverErrors,
+            },
+            statusCodes: routeStatuses.get(key) ?? {},
+          };
+        }
+      );
       res.status(200).json({
         success: true,
         timezone: TIMEZONE,
@@ -163,6 +292,8 @@ export const getTrafficOverview = CatchAsyncError(
         countries: result?.countries ?? [],
         topEndpoints: result?.endpoints ?? [],
         statuses: result?.statuses ?? [],
+        routeMetrics,
+        processMetrics: getProcessMetrics(),
       });
     } catch (error) {
       if (error instanceof ErrorHandler) return next(error);
