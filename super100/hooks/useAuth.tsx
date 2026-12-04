@@ -29,7 +29,11 @@ type AuthStatus = "initializing" | "authenticated" | "unauthenticated";
 interface AuthContextValue {
   user: AuthUser | null;
   status: AuthStatus;
-  signIn: (email: string, password: string) => Promise<AuthUser>;
+  signIn: (
+    email: string,
+    password: string,
+    signal?: AbortSignal,
+  ) => Promise<AuthUser>;
   beginSignUp: (
     name: string,
     email: string,
@@ -89,12 +93,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const signedInUser = await loginUser({ email, password });
-    setUser(signedInUser);
-    setStatus("authenticated");
-    return signedInUser;
-  }, []);
+  const signIn = useCallback(
+    async (email: string, password: string, signal?: AbortSignal) => {
+      const signedInUser = await loginUser({ email, password }, signal);
+      setUser(signedInUser);
+      setStatus("authenticated");
+      return signedInUser;
+    },
+    [],
+  );
 
   const beginSignUp = useCallback(
     (name: string, email: string, phone: string, password: string) =>

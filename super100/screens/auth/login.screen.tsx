@@ -4,8 +4,14 @@ import PrimaryButton from "@components/onboarding/PrimaryButton";
 import { Colors } from "@constants/Colors";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@hooks/useAuth";
-import React, { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
+import {
+  ApiAbortError,
+  ApiError,
+  ApiNetworkError,
+  ApiTimeoutError,
+} from "@utils/api";
+import React, { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import { Link, useRouter } from "expo-router";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -25,12 +31,22 @@ export default function LoginScreen() {
   const { signIn } = useAuth();
   const router = useRouter();
   const passwordRef = useRef<TextInputInstance>(null);
+  const loginControllerRef = useRef<AbortController | null>(null);
+  const submittingRef = useRef(false);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(
+    () => () => {
+      loginControllerRef.current?.abort();
+      loginControllerRef.current = null;
+    },
+    [],
+  );
 
   const handleSubmit = async () => {
     setFormError(null);
@@ -44,20 +60,32 @@ export default function LoginScreen() {
       nextErrors.password = "Password is required";
     }
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || submitting) return;
+    if (Object.keys(nextErrors).length > 0 || submittingRef.current) return;
 
+    submittingRef.current = true;
     setSubmitting(true);
+    const controller = new AbortController();
+    loginControllerRef.current = controller;
     try {
-      await signIn(email.trim().toLowerCase(), password);
+      await signIn(email.trim().toLowerCase(), password, controller.signal);
       router.replace("/(tabs)");
     } catch (error) {
-      setFormError(
-        error instanceof Error
-          ? error.message
-          : "Unable to login. Please try again.",
-      );
+      if (error instanceof ApiAbortError || controller.signal.aborted) return;
+      if (error instanceof ApiTimeoutError || error instanceof ApiNetworkError) {
+        setFormError(error.message);
+      } else if (error instanceof ApiError && error.status === 429) {
+        setFormError("Too many login attempts. Please wait a moment and try again.");
+      } else if (error instanceof ApiError) {
+        setFormError("We couldn't sign you in. Check your details and try again.");
+      } else {
+        setFormError("Unable to log in right now. Please try again.");
+      }
     } finally {
-      setSubmitting(false);
+      if (loginControllerRef.current === controller) {
+        loginControllerRef.current = null;
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
     }
   };
 
@@ -137,6 +165,7 @@ export default function LoginScreen() {
         label="Login"
         onPress={() => void handleSubmit()}
         loading={submitting}
+        disabled={submitting}
       />
 
       <View style={styles.secureRow}>
