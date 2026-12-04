@@ -140,9 +140,13 @@ describe("R2 storage service", () => {
     await expect(
       createR2UploadPartUrl("videos/a.mp4", "mock-upload-id", 1)
     ).resolves.toBe("https://r2.example/signed");
-    await expect(createR2DownloadUrl("videos/a.mp4", 99999)).resolves.toBe(
+    await expect(createR2DownloadUrl("pdf-notes/a.pdf", 5400)).resolves.toBe(
       "https://r2.example/signed"
     );
+    expect(
+      mockState.signedUrlOptions[mockState.signedUrlOptions.length - 1]
+    ).toEqual({ expiresIn: 5400 });
+    await createR2DownloadUrl("videos/a.mp4", 7200);
     expect(
       mockState.signedUrlOptions[mockState.signedUrlOptions.length - 1]
     ).toEqual({ expiresIn: 7200 });

@@ -3,7 +3,7 @@ import { createR2DownloadUrl, isR2ObjectKey } from "../services/r2Storage.servic
 const PRIVATE_PREFIXES = ["videos/", "hls/", "pdf-notes/", "slides/", "subtitles/"];
 const VIDEO_PREFIXES = ["videos/", "hls/", "subtitles/"];
 const PRIVATE_VIDEO_URL_TTL_SECONDS = 2 * 60 * 60;
-const PRIVATE_DOCUMENT_URL_TTL_SECONDS = 30 * 60;
+const PRIVATE_DOCUMENT_URL_TTL_SECONDS = 90 * 60;
 
 const objectKeyFromUrl = (value: unknown): string | null => {
   if (typeof value !== "string") return null;

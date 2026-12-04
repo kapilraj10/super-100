@@ -105,7 +105,7 @@ denied.
 Course video, HLS, and subtitle URLs are presigned for two hours only after
 existing course or subject access checks pass. This covers the lifetime of a
 56-minute playback session, including byte-range requests made while seeking.
-Private PDFs and slides are presigned for 30 minutes. The course-content
+Private PDFs and slides are presigned for 90 minutes. The course-content
 endpoints already enforce enrollment/payment/preview access; subject-content
 endpoints omit locked media and sign only content the caller can view.
 Previously stored Drive URLs are returned unchanged. R2 upload keys/credentials
