@@ -250,7 +250,7 @@ export const createR2DownloadUrl = async (
   key: string,
   expiresIn = 300
 ): Promise<string> => {
-  const safeExpiry = Math.max(30, Math.min(3600, Math.floor(expiresIn)));
+  const safeExpiry = Math.max(30, Math.min(7200, Math.floor(expiresIn)));
   return getSignedUrl(
     getClient(),
     new GetObjectCommand({ Bucket: bucketName(), Key: key }),

@@ -102,12 +102,16 @@ public image prefixes to five-minute presigned R2 GET URLs. Direct access to
 private `videos/`, `hls/`, `pdf-notes/`, `slides/`, and `subtitles/` locators is
 denied.
 
-Course media is presigned for five minutes only after existing course or
-subject access checks pass. The course-content endpoints already enforce
-enrollment/payment/preview access; subject-content endpoints omit locked
-media and sign only content the caller can view. Previously stored Drive URLs
-are returned unchanged. R2 upload keys/credentials are never used as student
-credentials.
+Course video, HLS, and subtitle URLs are presigned for two hours only after
+existing course or subject access checks pass. This covers the lifetime of a
+56-minute playback session, including byte-range requests made while seeking.
+Private PDFs and slides are presigned for 30 minutes. The course-content
+endpoints already enforce enrollment/payment/preview access; subject-content
+endpoints omit locked media and sign only content the caller can view.
+Previously stored Drive URLs are returned unchanged. R2 upload keys/credentials
+are never used as student credentials. Presigned URLs are bearer links; anyone
+who obtains one can use it until its expiry, so keep the two-hour lifetime
+limited to video playback and do not log or publish the URLs.
 
 There is no current FFmpeg/HLS encoding worker. R2 stores the original video;
 it does not encode or generate thumbnails. A future worker can produce
@@ -131,8 +135,9 @@ each request); signing only the master playlist is insufficient.
   ingress body and timeout settings. Browser multipart transfers should use
   the presigned flow and only send control requests through the API.
 - **Private video returns 403:** use the authorized course-content endpoint;
-  stable private media locators are not public playback URLs. Playback links
-  expire after five minutes and should be refreshed through the API.
+  stable private media locators are not public playback URLs. Video playback
+  links expire after two hours and are refreshed by reopening the authorized
+  course-content endpoint.
 
 ## Deployment and rollback
 
