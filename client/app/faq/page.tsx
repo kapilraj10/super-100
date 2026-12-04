@@ -20,7 +20,7 @@ const Page = (props: Props) => {
         keywords="FAQ,help,Super 100"
       />
       <Header open={open} setOpen={setOpen} activeItem={activeItem} setRoute={setRoute} route={route} />
-      <FAQ />
+      <FAQ isPage />
       <Footer />
     </div>
   );

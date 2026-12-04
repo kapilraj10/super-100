@@ -6,9 +6,11 @@ import SectionHeading from "../Route/SectionHeading";
 import Reveal from "../ui/Reveal";
 import { Skeleton } from "../ui/Skeleton";
 
-type Props = {};
+type Props = {
+  isPage?: boolean;
+};
 
-const FAQ = (props: Props) => {
+const FAQ = ({ isPage = false }: Props) => {
   const { data, isLoading } = useGetHeroDataQuery("FAQ", {});
   const [activeQuestion, setActiveQuestion] = useState<string | null>(null);
   const [questions, setQuestions] = useState<any[]>([]);
@@ -32,12 +34,29 @@ const FAQ = (props: Props) => {
   return (
     <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20 py-20 lg:py-28">
       <div className="container-narrow">
-        <SectionHeading
-          id="faq-title"
-          eyebrow="FAQ"
-          title="Frequently asked questions"
-          description="Everything you need to know about getting started with Super 100."
-        />
+        {isPage ? (
+          <div className="text-center">
+            <p className="text-xs font-semibold uppercase tracking-widest text-brand-600 dark:text-brand-400 font-Poppins">
+              FAQ
+            </p>
+            <h1
+              id="faq-title"
+              className="mt-3 text-3xl sm:text-4xl font-bold font-Josefin text-navy dark:text-white"
+            >
+              Frequently asked questions
+            </h1>
+            <p className="mt-3 text-surface-500 dark:text-surface-400 font-Poppins">
+              Everything you need to know about getting started with Super 100.
+            </p>
+          </div>
+        ) : (
+          <SectionHeading
+            id="faq-title"
+            eyebrow="FAQ"
+            title="Frequently asked questions"
+            description="Everything you need to know about getting started with Super 100."
+          />
+        )}
         <div className="mt-12 space-y-3">
           {isLoading &&
             Array.from({ length: 4 }).map((_, i) => (

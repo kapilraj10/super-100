@@ -5,6 +5,25 @@ import type { Metadata } from "next";
 import AppProviders from "./AppProviders";
 
 const SITE_URL = "https://super100.online";
+const organizationStructuredData = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Super 100",
+  url: SITE_URL,
+  logo: `${SITE_URL}/logo.png`,
+};
+const websiteStructuredData = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Super 100",
+  url: SITE_URL,
+  inLanguage: "en",
+  potentialAction: {
+    "@type": "SearchAction",
+    target: `${SITE_URL}/courses?title={search_term_string}`,
+    "query-input": "required name=search_term_string",
+  },
+};
 
 // Site-wide defaults only. Page titles/descriptions are left to each page
 // (most pages still render them through <Heading />), so none are set here
@@ -12,23 +31,6 @@ const SITE_URL = "https://super100.online";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "Super 100",
-  openGraph: {
-    type: "website",
-    siteName: "Super 100",
-    url: SITE_URL,
-    title: "Super 100 — Smarter Learning, Better Progress",
-    description:
-      "Structured video courses, timed mock tests, live classes and progress analytics for CEE medical entrance preparation.",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Super 100 — CEE Preparation" }],
-    locale: "en_US",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Super 100 — Smarter Learning, Better Progress",
-    description:
-      "Structured video courses, timed mock tests, live classes and progress analytics for CEE medical entrance preparation.",
-    images: ["/og-image.png"],
-  },
 };
 
 // self-hosted fonts — keeps Docker builds offline-safe
@@ -62,6 +64,15 @@ export default function RootLayout({
       <body
         className={`${poppins.variable} ${josefin.variable} !bg-white bg-no-repeat dark:bg-gradient-to-b dark:from-gray-900 dark:to-black duration-300`}
       >
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify([
+              organizationStructuredData,
+              websiteStructuredData,
+            ]).replace(/</g, "\\u003c"),
+          }}
+        />
         {/* scroll-reveal content must stay visible when JS is unavailable */}
         <noscript>
           <style>{`.reveal{opacity:1!important;transform:none!important}`}</style>

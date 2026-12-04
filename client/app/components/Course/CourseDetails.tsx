@@ -207,7 +207,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <h5 className="text-sm font-semibold text-navy dark:text-white font-Poppins">
-                                {item.user.name}
+                                {item.user?.name}
                               </h5>
                               <Ratings rating={item.rating} />
                             </div>
@@ -218,7 +218,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                           <p className="text-sm text-surface-600 dark:text-surface-400 font-Poppins mt-1.5">
                             {item.comment}
                           </p>
-                          {item.commentReplies.map((i: any, replyIndex: number) => (
+                          {item.commentReplies?.map((i: any, replyIndex: number) => (
                             <div key={replyIndex} className="mt-3 pt-3 border-t border-surface-100 dark:border-surface-800">
                               <div className="flex items-start gap-2.5">
                                 <SafeImage
@@ -230,7 +230,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                                 />
                                 <div>
                                   <h5 className="text-xs font-semibold text-surface-700 dark:text-surface-300 font-Poppins">
-                                    {i.user.name}
+                                    {i.user?.name}
                                   </h5>
                                   <p className="text-xs text-surface-500 dark:text-surface-400 font-Poppins mt-0.5">
                                     {i.comment}
@@ -255,9 +255,9 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
                 <CoursePlayer videoUrl={data?.demoUrl} title={data?.title} />
                 <div className="p-6">
                   <div className="flex items-baseline gap-3 mb-1">
-                    <h1 className="text-3xl font-bold font-Poppins text-navy dark:text-white">
+                    <p className="text-3xl font-bold font-Poppins text-navy dark:text-white">
                       {data.price === 0 ? "Free" : `Rs. ${data.price}`}
-                    </h1>
+                    </p>
                     {data.estimatedPrice > data.price && (
                       <div className="flex items-center gap-2">
                         <h5 className="text-base text-surface-400 line-through font-Poppins">

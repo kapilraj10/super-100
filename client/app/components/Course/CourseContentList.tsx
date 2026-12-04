@@ -178,7 +178,7 @@ const CourseContentList: FC<Props> = (props) => {
                                   : "text-surface-400"
                               }`}
                             />
-                            <h1
+                            <h3
                               className={`text-[13.5px] font-Poppins break-words ${
                                 isActive
                                   ? "text-brand-700 dark:text-brand-400 font-semibold"
@@ -186,7 +186,7 @@ const CourseContentList: FC<Props> = (props) => {
                               }`}
                             >
                               {item.title}
-                            </h1>
+                            </h3>
                           </div>
                           {props.isDemo && minutes > 0 && (
                             <h5 className="pl-7 text-[12px] font-Poppins text-surface-400">

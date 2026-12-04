@@ -50,6 +50,26 @@ const securityHeaders = [
   { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
 ];
+const noIndexHeaders = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
+const noIndexRoutes = [
+  "/admin/:path*",
+  "/batch/:path*",
+  "/course-access/:path*",
+  "/dashboard/:path*",
+  "/delete-account/:path*",
+  "/history/:path*",
+  "/live-classes/:path*",
+  "/meeting/:path*",
+  "/mobile-meeting/:path*",
+  "/notifications/:path*",
+  "/payment/:path*",
+  "/payments/:path*",
+  "/plans/:path*",
+  "/profile/:path*",
+  "/quizzes/:path*",
+  "/reset-password/:path*",
+  "/results/:path*",
+];
 
 if (process.env.ENABLE_HSTS === "true") {
   securityHeaders.push({
@@ -60,7 +80,13 @@ if (process.env.ENABLE_HSTS === "true") {
 
 const nextConfig = {
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      ...noIndexRoutes.map((source) => ({
+        source,
+        headers: noIndexHeaders,
+      })),
+    ];
   },
   images: {
     remotePatterns: [
