@@ -2,6 +2,7 @@ const mockState = {
   commands: [] as any[],
   uploadOptions: [] as any[],
   clientConfig: undefined as any,
+  signedUrlOptions: [] as any[],
 };
 
 jest.mock("@aws-sdk/client-s3", () => {
@@ -57,7 +58,10 @@ jest.mock("@aws-sdk/lib-storage", () => ({
 }));
 
 jest.mock("@aws-sdk/s3-request-presigner", () => ({
-  getSignedUrl: jest.fn(async () => "https://r2.example/signed"),
+  getSignedUrl: jest.fn(async (_client: any, _command: any, options: any) => {
+    mockState.signedUrlOptions.push(options);
+    return "https://r2.example/signed";
+  }),
 }));
 
 import { Readable } from "stream";
@@ -80,6 +84,7 @@ describe("R2 storage service", () => {
   beforeEach(() => {
     mockState.commands.length = 0;
     mockState.uploadOptions.length = 0;
+    mockState.signedUrlOptions.length = 0;
   });
 
   it("validates startup settings without printing secret values", () => {
@@ -135,9 +140,20 @@ describe("R2 storage service", () => {
     await expect(
       createR2UploadPartUrl("videos/a.mp4", "mock-upload-id", 1)
     ).resolves.toBe("https://r2.example/signed");
-    await expect(createR2DownloadUrl("videos/a.mp4", 99999)).resolves.toBe(
+    await expect(createR2DownloadUrl("pdf-notes/a.pdf", 5400)).resolves.toBe(
       "https://r2.example/signed"
     );
+    expect(
+      mockState.signedUrlOptions[mockState.signedUrlOptions.length - 1]
+    ).toEqual({ expiresIn: 5400 });
+    await createR2DownloadUrl("videos/a.mp4", 7200);
+    expect(
+      mockState.signedUrlOptions[mockState.signedUrlOptions.length - 1]
+    ).toEqual({ expiresIn: 7200 });
+    await createR2DownloadUrl("videos/a.mp4", 999999);
+    expect(
+      mockState.signedUrlOptions[mockState.signedUrlOptions.length - 1]
+    ).toEqual({ expiresIn: 7200 });
 
     await completeR2MultipartUpload("videos/a.mp4", "mock-upload-id", [
       { ETag: '"etag"', PartNumber: 1 },

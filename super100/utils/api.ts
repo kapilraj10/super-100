@@ -13,6 +13,10 @@ import type {
 const BASE_URL = (process.env.EXPO_PUBLIC_API_URL as string | undefined) ?? "https://api.super100.online/api/v1";
 // This app uses AsyncStorage/Bearer auth and must not share browser cookies.
 const API_CREDENTIALS = "omit" as const;
+const API_TIMEOUTS = {
+  default: 20_000,
+  login: 30_000,
+} as const;
 
 export interface AuthUser {
   _id: string;
@@ -55,6 +59,27 @@ export class ApiError extends Error {
   }
 }
 
+export class ApiTimeoutError extends Error {
+  constructor() {
+    super("This is taking longer than usual. Please check your connection and try again.");
+    this.name = "ApiTimeoutError";
+  }
+}
+
+export class ApiNetworkError extends Error {
+  constructor() {
+    super("Unable to connect right now. Check your internet connection and try again.");
+    this.name = "ApiNetworkError";
+  }
+}
+
+export class ApiAbortError extends Error {
+  constructor() {
+    super("Request was cancelled.");
+    this.name = "AbortError";
+  }
+}
+
 const RATE_LIMIT_MESSAGE = "Too many requests. Please try again shortly.";
 const AUTH_FAILURE_MESSAGES = ["please login", "access token expired"];
 
@@ -83,6 +108,7 @@ interface RequestOptions {
   auth?: boolean;
   allowRefreshRetry?: boolean;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 async function rawRequest(
@@ -91,7 +117,8 @@ async function rawRequest(
     method = "GET",
     body,
     auth = false,
-    timeoutMs = 30_000,
+    timeoutMs = API_TIMEOUTS.default,
+    signal,
   }: RequestOptions,
 ): Promise<{ data: ApiEnvelope; response: Response }> {
   const headers: Record<string, string> = {
@@ -107,23 +134,49 @@ async function rawRequest(
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  if (signal?.aborted) throw new ApiAbortError();
+  const abortFromCaller = () => controller.abort();
+  signal?.addEventListener("abort", abortFromCaller, { once: true });
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   let response: Response;
   let data: ApiEnvelope;
   try {
-    response = await fetch(`${BASE_URL}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: API_CREDENTIALS,
-      signal: controller.signal,
-    });
-    data = await parseResponse(response);
+    try {
+      response = await fetch(`${BASE_URL}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        credentials: API_CREDENTIALS,
+        signal: controller.signal,
+      });
+      data = await parseResponse(response);
+    } catch (error) {
+      if (timedOut) throw new ApiTimeoutError();
+      if (signal?.aborted || isAbortError(error)) throw new ApiAbortError();
+      if (isNetworkFailure(error)) throw new ApiNetworkError();
+      throw error;
+    }
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener("abort", abortFromCaller);
   }
 
   return { data, response };
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
+function isNetworkFailure(error: unknown): boolean {
+  return (
+    error instanceof TypeError ||
+    (error instanceof Error && /network request failed|fetch failed/i.test(error.message))
+  );
 }
 
 async function refreshSession(): Promise<boolean> {
@@ -132,7 +185,7 @@ async function refreshSession(): Promise<boolean> {
 
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30_000);
+    const timeout = setTimeout(() => controller.abort(), API_TIMEOUTS.default);
     let response: Response;
     let data: ApiEnvelope;
     try {
@@ -186,26 +239,40 @@ async function request(
   path: string,
   options: RequestOptions = {},
 ): Promise<ApiEnvelope> {
-  try {
-    return (await rawRequest(path, options)).data;
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 429) throw error;
+  const method = options.method ?? "GET";
+  let networkRetryUsed = false;
+  let refreshRetryUsed = false;
 
-    const isAuthFailure =
-      error instanceof ApiError &&
-      options.auth &&
-      options.allowRefreshRetry !== false &&
-      (error.status === 401 ||
-        AUTH_FAILURE_MESSAGES.some((pattern) =>
-          error.message.toLowerCase().includes(pattern),
-        ));
+  while (true) {
+    try {
+      return (await rawRequest(path, options)).data;
+    } catch (error) {
+      if (
+        method === "GET" &&
+        error instanceof ApiNetworkError &&
+        !networkRetryUsed
+      ) {
+        networkRetryUsed = true;
+        continue;
+      }
 
-    if (!isAuthFailure) throw error;
+      if (error instanceof ApiError && error.status === 429) throw error;
 
-    const refreshed = await refreshSessionOnce();
-    if (!refreshed) throw error;
+      const isAuthFailure =
+        error instanceof ApiError &&
+        options.auth &&
+        options.allowRefreshRetry !== false &&
+        (error.status === 401 ||
+          AUTH_FAILURE_MESSAGES.some((pattern) =>
+            error.message.toLowerCase().includes(pattern),
+          ));
 
-    return (await rawRequest(path, options)).data;
+      if (!isAuthFailure || refreshRetryUsed) throw error;
+
+      refreshRetryUsed = true;
+      const refreshed = await refreshSessionOnce();
+      if (!refreshed) throw error;
+    }
   }
 }
 
@@ -263,11 +330,20 @@ export async function resendActivationOtp(
 
 // Login — direct email + password login (no OTP). Returns the signed-in user
 // and persists the refreshed token pair.
-export async function loginUser(payload: {
-  email: string;
-  password: string;
-}): Promise<AuthUser> {
-  const data = await request("/login", { method: "POST", body: payload });
+export async function loginUser(
+  payload: {
+    email: string;
+    password: string;
+  },
+  signal?: AbortSignal,
+): Promise<AuthUser> {
+  const data = await request("/login", {
+    method: "POST",
+    body: payload,
+    allowRefreshRetry: false,
+    timeoutMs: API_TIMEOUTS.login,
+    signal,
+  });
   return persistTokens(data);
 }
 
@@ -1578,7 +1654,6 @@ export async function joinLiveClass(id: string): Promise<MeetingJoinPayload> {
   const data = await request(`/meetings/${id}/join`, {
     method: "POST",
     auth: true,
-    timeoutMs: 20_000,
   });
   return data as unknown as MeetingJoinPayload;
 }
@@ -1588,7 +1663,6 @@ export async function fetchMobileMeetingToken(id: string): Promise<string> {
   const data = await request(`/meetings/${id}/mobile-token`, {
     method: "POST",
     auth: true,
-    timeoutMs: 20_000,
   });
   return (data as ApiEnvelope & { token: string }).token;
 }
