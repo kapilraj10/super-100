@@ -50,6 +50,35 @@ export const toPublicQuiz = (quiz: IQuiz) => {
   };
 };
 
+const quizSummaryProjection = {
+  title: 1,
+  description: 1,
+  category: 1,
+  unit: 1,
+  type: 1,
+  mockDate: 1,
+  examType: 1,
+  difficulty: 1,
+  durationMinutes: 1,
+  isPremium: 1,
+  negativeMarking: 1,
+  isActive: 1,
+  courseId: 1,
+  createdAt: 1,
+  questionCount: {
+    $size: { $ifNull: ["$questions", []] },
+  },
+  totalMarks: {
+    $sum: {
+      $map: {
+        input: { $ifNull: ["$questions", []] },
+        as: "question",
+        in: { $ifNull: ["$$question.marks", 0] },
+      },
+    },
+  },
+};
+
 // create quiz --- admin
 interface ICreateQuizBody {
   title: string;
@@ -290,7 +319,11 @@ export const getAllQuizzes = CatchAsyncError(
 
       const key = `list:${JSON.stringify(query)}`;
       const quizzes = await cachedQuizData(key, async () =>
-        (await QuizModel.find(query).sort({ createdAt: -1 })).map(toPublicQuiz),
+        QuizModel.aggregate([
+          { $match: query },
+          { $sort: { createdAt: -1 } },
+          { $project: quizSummaryProjection },
+        ]),
       );
 
       res.status(200).json({
@@ -336,12 +369,36 @@ export const getSingleQuiz = CatchAsyncError(
 export const getAdminQuizzes = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const quizzes = await QuizModel.find().sort({ createdAt: -1 });
+      const quizzes = await QuizModel.aggregate([
+        { $sort: { createdAt: -1 } },
+        { $project: quizSummaryProjection },
+      ]);
 
       res.status(200).json({
         success: true,
         quizzes,
       });
+    } catch (error: any) {
+      return next(new ErrorHandler(error.message, 500));
+    }
+  }
+);
+
+// get a single quiz with answer data --- admin
+export const getAdminQuiz = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return next(new ErrorHandler("Quiz not found", 404));
+      }
+
+      const quiz = await QuizModel.findById(id);
+      if (!quiz) {
+        return next(new ErrorHandler("Quiz not found", 404));
+      }
+
+      res.status(200).json({ success: true, quiz });
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 500));
     }

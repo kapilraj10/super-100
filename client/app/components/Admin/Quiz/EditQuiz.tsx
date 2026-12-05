@@ -1,10 +1,10 @@
 "use client";
-import React, { FC, useEffect, useMemo, useState } from "react";
+import React, { FC, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { styles } from "@/app/styles/style";
 import {
   useEditQuizMutation,
-  useGetAdminQuizzesQuery,
+  useGetAdminQuizQuery,
 } from "@/redux/features/quiz/quizzesApi";
 import { useRouter } from "next/navigation";
 import Loader from "../../Loader/Loader";
@@ -24,16 +24,13 @@ type Props = {
 const EditQuiz: FC<Props> = ({ id }) => {
   const router = useRouter();
   const categories = useQuizCategories();
-  const { isLoading, data } = useGetAdminQuizzesQuery(undefined, {
+  const { isLoading, data } = useGetAdminQuizQuery(id, {
     refetchOnMountOrArgChange: true,
   });
   const [editQuiz, { isLoading: isSaving, isSuccess, error }] =
     useEditQuizMutation();
 
-  const quiz = useMemo(
-    () => data?.quizzes?.find((q: any) => q._id === id),
-    [data, id]
-  );
+  const quiz = data?.quiz;
 
   const [quizMeta, setQuizMeta] = useState({
     title: "",

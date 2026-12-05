@@ -9,6 +9,7 @@ import {
   bulkImportQuiz,
   deleteQuiz,
   downloadQuizTemplate,
+  getAdminQuiz,
   editQuiz,
   getAdminQuizzes,
   getAllQuizzes,
@@ -54,6 +55,13 @@ quizRouter.get(
   authorizeRoles("admin"),
   adminSensitiveLimiter,
   getAdminQuizzes
+);
+quizRouter.get(
+  "/get-admin-quiz/:id",
+  isAutheticated,
+  authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  getAdminQuiz
 );
 
 // admin — question/option images

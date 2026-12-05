@@ -132,3 +132,79 @@ describe("quiz types", () => {
     expect(started.status).toBe(201);
   });
 });
+
+describe("admin quiz list", () => {
+  const createQuizWithQuestions = () =>
+    create({
+      questions: [
+        {
+          questionText: "First question",
+          options: ["a", "b"],
+          correctIndex: 0,
+          explanation: "Private explanation",
+          marks: 3,
+        },
+        {
+          questionText: "Second question",
+          options: ["a", "b"],
+          correctIndex: 1,
+          marks: 2,
+        },
+      ],
+    });
+
+  it("returns student quiz summaries without question bodies", async () => {
+    const made = await createQuizWithQuestions();
+    const response = await api().get("/api/v1/get-quizzes").expect(200);
+    const quiz = response.body.quizzes.find(
+      (item: { _id: string }) => item._id === made.body.quiz._id,
+    );
+
+    expect(quiz).toMatchObject({ questionCount: 2, totalMarks: 5 });
+    expect(quiz).not.toHaveProperty("questions");
+  });
+
+  it("returns admin quiz summaries without question bodies", async () => {
+    const made = await createQuizWithQuestions();
+
+    const response = await api()
+      .get("/api/v1/get-admin-quizzes")
+      .set(auth(adminToken))
+      .expect(200);
+    const quiz = response.body.quizzes.find(
+      (item: { _id: string }) => item._id === made.body.quiz._id,
+    );
+
+    expect(quiz).toMatchObject({ questionCount: 2, totalMarks: 5 });
+    expect(quiz).not.toHaveProperty("questions");
+  });
+
+  it("keeps full quiz questions available to the admin editor", async () => {
+    const made = await createQuizWithQuestions();
+    const response = await api()
+      .get(`/api/v1/get-admin-quiz/${made.body.quiz._id}`)
+      .set(auth(adminToken))
+      .expect(200);
+
+    expect(response.body.quiz.questions).toHaveLength(2);
+    expect(response.body.quiz.questions[0]).toMatchObject({
+      correctIndex: 0,
+      explanation: "Private explanation",
+    });
+  });
+
+  it("does not allow students to read admin quiz details", async () => {
+    const made = await createQuizWithQuestions();
+    await api()
+      .get(`/api/v1/get-admin-quiz/${made.body.quiz._id}`)
+      .set(auth(studentToken))
+      .expect(403);
+  });
+
+  it("validates admin quiz ids", async () => {
+    await api()
+      .get("/api/v1/get-admin-quiz/not-an-id")
+      .set(auth(adminToken))
+      .expect(404);
+  });
+});

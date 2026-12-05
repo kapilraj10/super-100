@@ -20,7 +20,7 @@ const AdminQuizzes = () => {
   const [search, setSearch] = useState("");
   const PER_PAGE = 15;
 
-  const { isLoading, data, refetch } = useGetAdminQuizzesQuery(
+  const { isLoading, data } = useGetAdminQuizzesQuery(
     undefined,
     { refetchOnMountOrArgChange: true },
   );
@@ -49,11 +49,9 @@ const AdminQuizzes = () => {
   useEffect(() => {
     if (isSuccess) {
       setOpen(false);
-      refetch();
       toast.success("Quiz deleted.");
     }
     if (editSuccess) {
-      refetch();
       toast.success("Quiz updated.");
     }
     if (error) {
@@ -61,7 +59,7 @@ const AdminQuizzes = () => {
         toast.error((error as any).data.message);
       }
     }
-  }, [isSuccess, error, editSuccess, refetch]);
+  }, [isSuccess, error, editSuccess]);
 
   const filtered = rawRows.filter(
     (r) =>
