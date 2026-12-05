@@ -2,10 +2,7 @@
 import React, { FC, useState } from "react";
 import toast from "react-hot-toast";
 import { styles } from "@/app/styles/style";
-import {
-  useCreateQuizMutation,
-  useGetAdminQuizzesQuery,
-} from "@/redux/features/quiz/quizzesApi";
+import { useCreateQuizMutation } from "@/redux/features/quiz/quizzesApi";
 import { useRouter } from "next/navigation";
 import { useQuizCategories } from "./quizCategories";
 import QuizCategorySelect from "./QuizCategorySelect";
@@ -23,9 +20,6 @@ const CreateQuiz: FC<Props> = () => {
   const categories = useQuizCategories();
   const [createQuiz, { isLoading, isSuccess, error }] =
     useCreateQuizMutation();
-  const { refetch: refetchAdmin } = useGetAdminQuizzesQuery(undefined, {
-    skip: true,
-  });
 
   const [quizMeta, setQuizMeta] = useState({
     title: "",
@@ -86,14 +80,13 @@ const CreateQuiz: FC<Props> = () => {
   React.useEffect(() => {
     if (isSuccess) {
       toast.success("Quiz created.");
-      refetchAdmin();
       router.push("/admin/quizzes");
     }
     if (error) {
       const err = error as any;
       toast.error(err?.data?.message || "Could not create quiz");
     }
-  }, [isSuccess, error, refetchAdmin, router]);
+  }, [isSuccess, error, router]);
 
   return (
     <div className="w-full max-w-4xl mx-auto p-6">

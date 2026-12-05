@@ -77,6 +77,13 @@ export const quizzesApi = apiSlice.injectEndpoints({
       }),
       providesTags: ["Quiz"],
     }),
+    getAdminQuiz: builder.query({
+      query: (id: string) => ({
+        url: `get-admin-quiz/${id}`,
+        method: "GET",
+        credentials: "include" as const,
+      }),
+    }),
     createQuiz: builder.mutation({
       query: (data) => ({
         url: "create-quiz",
@@ -132,6 +139,7 @@ export const {
   useGetAttemptQuery,
   useGetMyAttemptsQuery,
   useGetAdminQuizzesQuery,
+  useGetAdminQuizQuery,
   useCreateQuizMutation,
   useEditQuizMutation,
   useDeleteQuizMutation,

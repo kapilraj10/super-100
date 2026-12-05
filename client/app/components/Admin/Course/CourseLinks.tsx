@@ -134,7 +134,7 @@ const CourseLinks: FC<Props> = ({
                       <div>
                         <p className="font-Poppins text-[15px]">{q.title}</p>
                         <p className="text-[12px] text-surface-500">
-                          {q.category} · {q.questions?.length ?? 0} questions
+                          {q.category} · {q.questionCount ?? q.questions?.length ?? 0} questions
                           {q.isPremium ? " · Premium" : ""}
                         </p>
                       </div>
