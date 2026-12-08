@@ -76,7 +76,9 @@ export default function LoginScreen() {
       } else if (error instanceof ApiError && error.status === 429) {
         setFormError("Too many login attempts. Please wait a moment and try again.");
       } else if (error instanceof ApiError) {
-        setFormError("We couldn't sign you in. Check your details and try again.");
+        setFormError(error.message || "We couldn't sign you in. Check your details and try again.");
+      } else if (error instanceof Error) {
+        setFormError(error.message || "Unable to log in right now. Please try again.");
       } else {
         setFormError("Unable to log in right now. Please try again.");
       }

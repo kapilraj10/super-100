@@ -277,6 +277,7 @@ export default function CoursePlayerScreen() {
   // one player instance for the whole screen; source managed via replace()
   const player = useVideoPlayer(null, (p) => {
     p.loop = false;
+    p.preservesPitch = true;
     // the default 0 means NO timeUpdate events fire at all — this made
     // periodic progress saves, resume positions and watch-time tracking fail
     p.timeUpdateEventInterval = 5;

@@ -72,6 +72,7 @@ const vdoCipherHtml = (
       var player = VdoPlayer.getInstance(document.getElementById('vdo'));
       var seeked = false;
       var video = player.video;
+      video.preservesPitch = true;
       function tracks(list, type){
         if (!list) return [];
         return Array.from({length:list.length}, function(_, index){
