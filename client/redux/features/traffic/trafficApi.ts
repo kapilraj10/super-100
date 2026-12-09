@@ -2,6 +2,17 @@ import { apiSlice } from "../api/apiSlice";
 
 type TrafficRange = { from: string; to: string };
 type TrafficQuery = TrafficRange & { page?: number; limit?: number; ip?: string };
+type TrafficAnalyticsQuery = TrafficRange & {
+  page?: number;
+  limit?: number;
+  country?: string;
+  city?: string;
+  campaign?: string;
+  search?: string;
+  source?: string;
+  category?: string;
+  deviceType?: string;
+};
 
 const queryString = (params: Record<string, string | number | undefined>) =>
   new URLSearchParams(
@@ -14,8 +25,28 @@ const queryString = (params: Record<string, string | number | undefined>) =>
 export const trafficApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getTrafficOverview: builder.query({
-      query: (range: TrafficRange) =>
-        `admin/traffic/overview?${queryString(range)}`,
+      query: (params: TrafficAnalyticsQuery) =>
+        `admin/traffic/overview?${queryString(params)}`,
+      providesTags: ["Traffic"],
+    }),
+    getTrafficGeographyCountries: builder.query({
+      query: (params: TrafficAnalyticsQuery) =>
+        `admin/traffic/geography/countries?${queryString(params)}`,
+      providesTags: ["Traffic"],
+    }),
+    getTrafficGeographyCities: builder.query({
+      query: (params: TrafficAnalyticsQuery) =>
+        `admin/traffic/geography/cities?${queryString(params)}`,
+      providesTags: ["Traffic"],
+    }),
+    getTrafficAcquisition: builder.query({
+      query: (params: TrafficAnalyticsQuery) =>
+        `admin/traffic/acquisition?${queryString(params)}`,
+      providesTags: ["Traffic"],
+    }),
+    getTrafficCampaigns: builder.query({
+      query: (params: TrafficAnalyticsQuery) =>
+        `admin/traffic/acquisition/campaigns?${queryString(params)}`,
       providesTags: ["Traffic"],
     }),
     getTrafficIps: builder.query({
@@ -71,6 +102,10 @@ export const trafficApi = apiSlice.injectEndpoints({
 
 export const {
   useGetTrafficOverviewQuery,
+  useGetTrafficGeographyCountriesQuery,
+  useGetTrafficGeographyCitiesQuery,
+  useGetTrafficAcquisitionQuery,
+  useGetTrafficCampaignsQuery,
   useGetTrafficIpsQuery,
   useGetTrafficIpDetailsQuery,
   useGetSecurityEventsQuery,

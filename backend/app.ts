@@ -44,6 +44,7 @@ import {
   performanceDiagnosticsMiddleware,
   timeMiddleware,
 } from "./utils/performanceDiagnostics";
+import { isReady, isShuttingDown } from "./utils/lifecycle";
 
 // fail fast on boot when the Zoom credentials are missing
 assertZoomConfig();
@@ -86,14 +87,70 @@ app.use("/api/v1", timeMiddleware("rate-limit:global", globalLimiter));
 
 // body parser — registered after cors so errors it raises (e.g. 413 payload
 // too large) still carry CORS headers and reach the browser readably.
-// course slides/notes arrive as base64 data-URLs, so this needs headroom.
-app.use(timeMiddleware("json-body-parser", express.json({ limit: "150mb" })));
+// Default is deliberately small; only course create/edit accepts base64
+// slides/notes and therefore gets the large limit.
+const parsePathList = (raw: string | undefined, fallback: string[]): string[] =>
+  (raw || fallback.join(","))
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+const defaultJsonLimit = process.env.JSON_BODY_LIMIT?.trim() || "1mb";
+const mediaJsonLimit = process.env.MEDIA_JSON_BODY_LIMIT?.trim() || "15mb";
+const largeJsonLimit = process.env.LARGE_JSON_BODY_LIMIT?.trim() || "150mb";
+const mediaJsonPaths = parsePathList(process.env.MEDIA_JSON_BODY_PATHS, [
+  "/api/v1/update-user-avatar",
+  "/api/v1/create-layout",
+  "/api/v1/edit-layout",
+  "/api/v1/admin/about",
+  "/api/v1/admin/team-member",
+  "/api/v1/create-popup",
+  "/api/v1/admin/cee-ranker",
+  "/api/v1/admin/create-payment-method",
+  "/api/v1/admin/update-payment-method",
+  "/api/v1/submit-payment",
+  "/api/v1/conversation/message",
+]);
+const largeJsonPaths = parsePathList(process.env.LARGE_JSON_BODY_PATHS, [
+  "/api/v1/create-course",
+  "/api/v1/edit-course",
+  "/api/v1/admin/subjects",
+  "/api/v1/admin/chapters",
+  "/api/v1/admin/contents",
+  "/api/v1/admin/routine",
+]);
+const matchesPath = (path: string, prefixes: string[]): boolean =>
+  prefixes.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`)
+  );
+const defaultJsonParser = express.json({ limit: defaultJsonLimit });
+const mediaJsonParser = express.json({ limit: mediaJsonLimit });
+const largeJsonParser = express.json({ limit: largeJsonLimit });
+app.use((req, res, next) => {
+  const path = req.path;
+  const parser = matchesPath(path, largeJsonPaths)
+    ? largeJsonParser
+    : matchesPath(path, mediaJsonPaths)
+      ? mediaJsonParser
+      : defaultJsonParser;
+  return parser(req, res, next);
+});
 
 // cookie parser
 app.use(timeMiddleware("cookie-parser", cookieParser()));
 app.use(timeMiddleware("csrf", csrfProtection));
 app.get("/api/v1/csrf-token", issueCsrfToken);
+
+// Liveness: the process is up. Readiness: dependencies are reachable *and*
+// the process is not draining, so a load balancer removes it before exit.
+app.get("/health/live", (_req, res) => {
+  res.sendStatus(isShuttingDown() ? 503 : 200);
+});
 app.get("/health/ready", async (_req, res) => {
+  if (!isReady()) {
+    res.sendStatus(503);
+    return;
+  }
   if (mongoose.connection.readyState !== 1) {
     res.sendStatus(503);
     return;
@@ -108,7 +165,7 @@ app.get("/health/ready", async (_req, res) => {
   }
 });
 app.get("/api/v1/media/*", redirectPublicMedia);
-app.get("/", (_req, res) => {
+app.get("/", globalLimiter, (_req, res) => {
   res.status(200).json({
     success: true,
     message: "Super100 API is running"
@@ -140,17 +197,23 @@ app.use(
   trafficRouter,
 );
 
-// testing api
-app.get("/test", async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    res.status(200).json({
-      success: true,
-      message: "API is working",
-    });
-  } catch (error) {
-    next(error);
-  }
-});
+// testing api — development only; never expose a public echo endpoint in prod
+if (process.env.NODE_ENV !== "production") {
+  app.get(
+    "/test",
+    globalLimiter,
+    async (_req: Request, res: Response, next: NextFunction) => {
+      try {
+        res.status(200).json({
+          success: true,
+          message: "API is working",
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+}
 
 // unknown route
 app.all("*", (req: Request, res: Response, next: NextFunction) => {

@@ -7,9 +7,12 @@ import { extractYouTubeVideoId } from "./youtube";
 type Props = {
   videoUrl: string;
   title: string;
+  courseId?: string;
+  contentId?: string;
+  demo?: boolean;
 };
 
-const CoursePlayer: FC<Props> = ({ videoUrl, title }) => {
+const CoursePlayer: FC<Props> = ({ videoUrl, title, courseId, contentId, demo }) => {
   const [videoData, setVideoData] = useState({
     otp: "",
     playbackInfo: "",
@@ -62,7 +65,18 @@ const CoursePlayer: FC<Props> = ({ videoUrl, title }) => {
       {playerType === "youtube" && youtubeId && (
         <VideoPlayer kind="youtube" youtubeId={youtubeId} title={title} />
       )}
-      {playerType === "html5" && <VideoPlayer kind="html5" src={videoUrl} title={title} />}
+      {playerType === "html5" && (
+        <VideoPlayer
+          kind="html5"
+          src={videoUrl}
+          title={title}
+          refreshRequest={
+            courseId
+              ? { courseId, contentId, demo, currentUrl: videoUrl }
+              : undefined
+          }
+        />
+      )}
       {playerType === "vdocipher" && videoData.otp && videoData.playbackInfo !== "" && (
         <iframe
           src={`https://player.vdocipher.com/v2/?otp=${videoData?.otp}&playbackInfo=${videoData.playbackInfo}&player=3thUX4gz2Z2U5DvN`}

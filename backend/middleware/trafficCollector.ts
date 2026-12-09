@@ -6,12 +6,23 @@ import SecurityEvent, {
   SecurityEventType,
   SecuritySeverity,
 } from "../models/securityEvent.model";
-import TrafficLog from "../models/trafficLog.model";
+import TrafficLog, {
+  TrafficDeviceType,
+  TrafficEventType,
+  TrafficSourceCategory,
+} from "../models/trafficLog.model";
 import { redis } from "../utils/redis";
 import {
   getVerifiedClientIp,
   isCloudflareAddress,
 } from "../utils/proxySecurity";
+import { getAllowedOrigins } from "../utils/originSecurity";
+import {
+  classifyTrafficSource,
+  lookupGeo,
+  parseDeviceType,
+  shouldEnableGeoLookup,
+} from "../utils/geoIp";
 
 const hashSecret = process.env.RATE_LIMIT_HASH_SECRET || process.env.ACCESS_TOKEN;
 if (!hashSecret) {
@@ -45,8 +56,98 @@ const securityResponseThreshold = positiveInt(
   30
 );
 
+const readRate = (name: string, fallback: number): number => {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0 || value > 1) {
+    console.warn(`${name} must be between 0 and 1; using ${fallback}`);
+    return fallback;
+  }
+  return value;
+};
+
+// Successful read traffic is sampled to cut Mongo/Redis writes. Writes,
+// authentication flow, 4xx/5xx and blocked-IP requests are always recorded.
+const getSampleRate = readRate(
+  "TRAFFIC_GET_SAMPLE_RATE",
+  process.env.NODE_ENV === "production" ? 0.25 : 1
+);
+const analyticsConcurrency = positiveInt("TRAFFIC_ANALYTICS_CONCURRENCY", 4);
+const analyticsQueueMax = positiveInt("TRAFFIC_ANALYTICS_QUEUE_MAX", 1_000);
+
+const analyticsQueue: Array<() => Promise<void>> = [];
+let activeAnalytics = 0;
+let droppedAnalytics = 0;
+let lastDropLogAt = 0;
+
+const drainAnalyticsQueue = (): void => {
+  while (activeAnalytics < analyticsConcurrency && analyticsQueue.length > 0) {
+    const task = analyticsQueue.shift();
+    if (!task) return;
+    activeAnalytics += 1;
+    void Promise.resolve()
+      .then(task)
+      .catch(() => undefined)
+      .finally(() => {
+        activeAnalytics -= 1;
+        drainAnalyticsQueue();
+      });
+  }
+};
+
+const enqueueAnalytics = (task: () => Promise<void>): void => {
+  if (analyticsQueue.length >= analyticsQueueMax) {
+    droppedAnalytics += 1;
+    const now = Date.now();
+    if (now - lastDropLogAt >= 10_000) {
+      lastDropLogAt = now;
+      console.error(
+        `Traffic analytics queue full; dropped ${droppedAnalytics} event(s)`
+      );
+      droppedAnalytics = 0;
+    }
+    return;
+  }
+  analyticsQueue.push(task);
+  drainAnalyticsQueue();
+};
+
+const shouldRecordRequest = (
+  req: Parameters<RequestHandler>[0],
+  res: Parameters<RequestHandler>[1]
+): boolean => {
+  const method = req.method.toUpperCase();
+  const isRead = method === "GET" || method === "HEAD";
+  const isError = res.statusCode >= 400;
+  const isBlocked = Boolean(res.locals.ipBlockId);
+  if (!isRead || isError || isBlocked) return true;
+  if (getSampleRate >= 1) return true;
+  if (getSampleRate <= 0) return false;
+  return Math.random() < getSampleRate;
+};
+
 const hashIdentifier = (value: string): string =>
   createHmac("sha256", hashSecret).update(value).digest("hex");
+
+const visitorIdFor = (ip: string, userAgent: string | undefined, userId?: string): string =>
+  hashIdentifier(`visitor:${ip}\u0000${userAgent || ""}\u0000${userId || ""}`).slice(0, 48);
+
+const internalHosts = (): Set<string> => {
+  const hosts = new Set<string>();
+  for (const origin of getAllowedOrigins()) {
+    try {
+      hosts.add(new URL(origin).hostname.toLowerCase());
+    } catch {
+      // ignore malformed configured origins; they are filtered by originSecurity
+    }
+  }
+  for (const value of (process.env.TRAFFIC_INTERNAL_DOMAINS || "").split(",")) {
+    const host = value.trim().toLowerCase();
+    if (host) hosts.add(host.replace(/^www\./, ""));
+  }
+  return hosts;
+};
 
 export const normalizeTrafficEndpoint = (url: string): string =>
   url
@@ -65,13 +166,6 @@ export const normalizeTrafficEndpoint = (url: string): string =>
     })
     .join("/")
     .slice(0, 180);
-
-const cloudflareCountry = (value: string | undefined): string => {
-  const country = value?.trim().toUpperCase();
-  return country && /^[A-Z]{2}$/.test(country) && country !== "XX"
-    ? country
-    : "Unknown";
-};
 
 const incrementWindowCounter = async (
   ipHash: string,
@@ -378,47 +472,148 @@ const detectSignals = async ({
   }
 };
 
-const logRequest = async (
+type TrafficSnapshot = {
+  ip: string;
+  storeIp?: string;
+  trustedCloudflarePeer: boolean;
+  userId?: string;
+  visitorId?: string;
+  blockId?: string;
+  cfRay?: string;
+  cfCountry?: string;
+  cfCity?: string;
+  cfRegion?: string;
+  endpoint: string;
+  method: string;
+  statusCode: number;
+  durationMs: number;
+  hasBearerToken: boolean;
+  eventType: TrafficEventType;
+  deviceType: TrafficDeviceType;
+  source: string;
+  sourceCategory: TrafficSourceCategory;
+  medium: string;
+  referrerDomain: string;
+  landingPage: string;
+  utmSource: string;
+  utmMedium: string;
+  utmCampaign: string;
+  utmTerm: string;
+  utmContent: string;
+};
+
+const trustedCloudflareMetadata = (
+  req: Parameters<RequestHandler>[0],
+  trusted: boolean
+) => ({
+  cfRay: trusted ? req.get("cf-ray") : undefined,
+  cfCountry: trusted ? req.get("cf-ipcountry") : undefined,
+  cfCity: trusted ? req.get("cf-ipcity") : undefined,
+  cfRegion: trusted ? req.get("cf-region") || req.get("cf-region-code") : undefined,
+});
+
+const attributionFor = (
+  landingPage: string | undefined,
+  referrer: string | undefined
+) => classifyTrafficSource({ landingPage, referrer, internalHosts: internalHosts() });
+
+const captureSnapshot = (
   req: Parameters<RequestHandler>[0],
   res: Parameters<RequestHandler>[1],
   endpoint: string,
   durationMs: number,
   hasBearerToken: boolean
-): Promise<void> => {
-  const ip = getVerifiedClientIp(req);
-  const trustedCloudflarePeer = isCloudflareAddress(req.socket.remoteAddress);
-  const parsedIp = ipaddr.isValid(ip) ? ipaddr.process(ip) : null;
-  const userId = req.user?._id ? String(req.user._id) : undefined;
+): TrafficSnapshot => {
+  const remoteAddress = req.socket.remoteAddress;
+  const trustedCloudflarePeer = isCloudflareAddress(remoteAddress);
   const blockId = res.locals.ipBlockId as string | undefined;
-  const cfRay = trustedCloudflarePeer ? req.get("cf-ray") : undefined;
+  const userAgent = req.get("user-agent");
+  const userId = req.user?._id ? String(req.user._id) : undefined;
+  const attribution = attributionFor(
+    req.get("referer") || req.get("referrer"),
+    req.get("referer") || req.get("referrer")
+  );
+  return {
+    ip: getVerifiedClientIp(req),
+    trustedCloudflarePeer,
+    userId,
+    visitorId: visitorIdFor(getVerifiedClientIp(req), userAgent, userId),
+    blockId,
+    ...trustedCloudflareMetadata(req, trustedCloudflarePeer),
+    endpoint,
+    method: req.method,
+    statusCode: res.statusCode,
+    durationMs,
+    hasBearerToken,
+    eventType: "api",
+    deviceType: parseDeviceType(userAgent),
+    ...attribution,
+  };
+};
+
+const persistSnapshot = async (snapshot: TrafficSnapshot): Promise<void> => {
+  const { ip, trustedCloudflarePeer, userId, blockId } = snapshot;
+  const storedIp = snapshot.storeIp ?? ip;
+  const parsedIp = ipaddr.isValid(storedIp) ? ipaddr.process(storedIp) : null;
+  const geo = shouldEnableGeoLookup()
+    ? await lookupGeo(ip, {
+        countryCode: snapshot.cfCountry,
+        region: snapshot.cfRegion,
+        city: snapshot.cfCity,
+      })
+    : {
+        country: "Unknown",
+        countryCode: "UNKNOWN",
+        region: "Unknown",
+        city: "Unknown",
+        geoProvider: "none" as const,
+        geoLookupStatus: "unavailable" as const,
+      };
 
   await TrafficLog.create({
-    ip,
+    ip: storedIp,
     ipVersion:
       parsedIp instanceof ipaddr.IPv4
         ? "IPv4"
         : parsedIp instanceof ipaddr.IPv6
           ? "IPv6"
           : "Unknown",
-    country: trustedCloudflarePeer
-      ? cloudflareCountry(req.get("cf-ipcountry"))
-      : "Unknown",
-    province: "Unknown",
+    country: geo.country,
+    countryCode: geo.countryCode,
+    province: geo.region,
+    region: geo.region,
     district: "Unknown",
-    city: "Unknown",
+    city: geo.city,
     asn: "Unknown",
+    geoProvider: geo.geoProvider,
+    geoLookupStatus: geo.geoLookupStatus,
     cfRayId:
-      trustedCloudflarePeer && /^[a-z\d-]{1,64}$/i.test(req.get("cf-ray") || "")
-        ? req.get("cf-ray")
+      trustedCloudflarePeer && /^[a-z\d-]{1,64}$/i.test(snapshot.cfRay || "")
+        ? snapshot.cfRay
         : undefined,
     userId,
-    endpoint,
-    method: req.method,
-    statusCode: res.statusCode,
-    durationMs,
+    visitorId: snapshot.visitorId,
+    eventType: snapshot.eventType,
+    deviceType: snapshot.deviceType,
+    source: snapshot.source,
+    sourceCategory: snapshot.sourceCategory,
+    medium: snapshot.medium,
+    referrerDomain: snapshot.referrerDomain,
+    landingPage: snapshot.landingPage,
+    utmSource: snapshot.utmSource,
+    utmMedium: snapshot.utmMedium,
+    utmCampaign: snapshot.utmCampaign,
+    utmTerm: snapshot.utmTerm,
+    utmContent: snapshot.utmContent,
+    endpoint: snapshot.endpoint,
+    method: snapshot.method,
+    statusCode: snapshot.statusCode,
+    durationMs: snapshot.durationMs,
     blockId,
     blockSource: blockId ? "application" : undefined,
   });
+
+  if (snapshot.eventType === "pageview") return;
 
   await Promise.all([
     IPReputation.findOneAndUpdate(
@@ -428,7 +623,7 @@ const logRequest = async (
         $set: { lastSeen: new Date() },
         $inc: {
           totalRequests: 1,
-          failedRequests: res.statusCode >= 400 ? 1 : 0,
+          failedRequests: snapshot.statusCode >= 400 ? 1 : 0,
         },
       },
       { upsert: true, setDefaultsOnInsert: true }
@@ -436,12 +631,72 @@ const logRequest = async (
     detectSignals({
       ip,
       userId,
-      endpoint,
-      method: req.method,
-      statusCode: res.statusCode,
-      hasBearerToken,
+      endpoint: snapshot.endpoint,
+      method: snapshot.method,
+      statusCode: snapshot.statusCode,
+      hasBearerToken: snapshot.hasBearerToken,
     }),
   ]);
+};
+
+const logRequest = async (snapshot: TrafficSnapshot): Promise<void> => {
+  await persistSnapshot(snapshot);
+};
+
+const enqueueTrafficSnapshot = (snapshot: TrafficSnapshot): void => {
+  setImmediate(() => {
+    enqueueAnalytics(async () => {
+      try {
+        await logRequest(snapshot);
+      } catch (error) {
+        const errorName = error instanceof Error ? error.name : "UnknownError";
+        console.error(`Traffic collection failed (${errorName})`);
+      }
+    });
+  });
+};
+
+const pageViewPath = "/api/v1/traffic/pageview";
+
+export type PageViewBody = {
+  url?: unknown;
+  path?: unknown;
+  referrer?: unknown;
+};
+
+export const recordPageView = (
+  req: Parameters<RequestHandler>[0],
+  body: PageViewBody
+): void => {
+  const remoteAddress = req.socket.remoteAddress;
+  const trustedCloudflarePeer = isCloudflareAddress(remoteAddress);
+  const userAgent = req.get("user-agent");
+  const pageUrl = typeof body.url === "string" ? body.url : undefined;
+  const path = typeof body.path === "string" ? body.path : undefined;
+  const headerReferrer = req.get("referer") || req.get("referrer");
+  const referrer = typeof body.referrer === "string" && body.referrer.trim()
+    ? body.referrer
+    : headerReferrer;
+  const attribution = attributionFor(pageUrl || path, referrer);
+  const ip = getVerifiedClientIp(req);
+  const endpoint = attribution.landingPage.split("?")[0] || path || "/";
+  const snapshot: TrafficSnapshot = {
+    ip,
+    storeIp: "unknown",
+    trustedCloudflarePeer,
+    userId: req.user?._id ? String(req.user._id) : undefined,
+    visitorId: visitorIdFor(ip, userAgent),
+    ...trustedCloudflareMetadata(req, trustedCloudflarePeer),
+    endpoint: endpoint.slice(0, 180),
+    method: "PAGE",
+    statusCode: 204,
+    durationMs: 0,
+    hasBearerToken: false,
+    eventType: "pageview",
+    deviceType: parseDeviceType(userAgent),
+    ...attribution,
+  };
+  enqueueTrafficSnapshot(snapshot);
 };
 
 export const trafficCollector: RequestHandler = (req, res, next) => {
@@ -453,20 +708,22 @@ export const trafficCollector: RequestHandler = (req, res, next) => {
     return;
   }
 
+  if (req.originalUrl.split("?")[0] === pageViewPath) {
+    next();
+    return;
+  }
+
   const endpoint = normalizeTrafficEndpoint(req.originalUrl);
   const start = process.hrtime.bigint();
   const hasBearerToken = req.headers.authorization?.startsWith("Bearer ") ?? false;
 
   res.once("finish", () => {
+    if (!shouldRecordRequest(req, res)) return;
     const durationMs = Number((process.hrtime.bigint() - start) / 1_000_000n);
-    setImmediate(() => {
-      void logRequest(req, res, endpoint, durationMs, hasBearerToken).catch(
-        (error: unknown) => {
-          const errorName = error instanceof Error ? error.name : "UnknownError";
-          console.error(`Traffic collection failed (${errorName})`);
-        }
-      );
-    });
+    // Snapshot primitives now so the queue does not retain request/response
+    // objects (and their buffers) while waiting for capacity.
+    const snapshot = captureSnapshot(req, res, endpoint, durationMs, hasBearerToken);
+    enqueueTrafficSnapshot(snapshot);
   });
 
   next();

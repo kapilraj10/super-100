@@ -35,3 +35,27 @@ multi-worker-safe data structures but was not tested against a live multi-worker
 deployment. The production Mongoose indexes, data volume/performance, Cloudflare
 edge analytics, and backup restoration procedure require staging/owner
 verification. No live credentials were used, and no deployment was performed.
+
+## Geography and acquisition analytics update
+
+The admin traffic page now includes country/city aggregations, country-to-city
+drill-down, traffic-source and UTM reports, device/source distribution, and
+Kathmandu-time date presets. Aggregation endpoints use bounded pagination,
+90-day maximum ranges, short-lived in-process caching, and the existing admin
+authorization and sensitive-route limiter. GeoIP uses a locally mounted City
+MMDB or verified Cloudflare metadata; see
+[`TRAFFIC_GEO_ANALYTICS.md`](TRAFFIC_GEO_ANALYTICS.md) for setup, privacy,
+indexes, retention, and limitations.
+
+Validation of the expanded workspace:
+
+| Check | Result |
+|---|---|
+| Backend production build | Passed |
+| Full backend suite | Passed: 18 suites, 157 tests |
+| Client TypeScript check | Passed |
+| Client production build | Compiled and passed lint/type checks, then failed static generation for `/courses` and `/sitemap.xml` because the configured backend at `127.0.0.1:5000` was unavailable |
+
+GeoIP accuracy depends on the operator mounting and updating the MMDB; without
+it or trusted Cloudflare metadata, location reports correctly show Unknown. No
+production services or data were accessed.

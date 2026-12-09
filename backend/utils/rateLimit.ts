@@ -116,6 +116,10 @@ const LIMITS = {
     windowMs: readPositiveInt("RATE_LIMIT_ADMIN_WINDOW_MS", 60 * 1000),
     max: readPositiveInt("RATE_LIMIT_ADMIN_MAX", 30),
   },
+  pageView: {
+    windowMs: readPositiveInt("RATE_LIMIT_PAGEVIEW_WINDOW_MS", 60 * 1000),
+    max: readPositiveInt("RATE_LIMIT_PAGEVIEW_MAX", 120),
+  },
 };
 
 const clientIp = (req: Request): string => {
@@ -297,4 +301,9 @@ export const chatWriteLimiter = createRateLimiter({
 export const adminSensitiveLimiter = createRateLimiter({
   name: "admin-sensitive",
   ...LIMITS.adminSensitive,
+});
+export const pageViewLimiter = createRateLimiter({
+  name: "pageview",
+  ...LIMITS.pageView,
+  keyGenerator: (req) => `ip:${clientIp(req)}`,
 });

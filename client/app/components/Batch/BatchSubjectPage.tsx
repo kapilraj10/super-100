@@ -122,7 +122,7 @@ const BatchSubjectPage = ({ batchId, subjectId }: { batchId: string; subjectId: 
                             </button>
                             {previewId === c._id && (
                               <div className="px-4 pb-4">
-                                <CoursePlayer videoUrl={c.videoUrl} title={c.title} />
+                                <CoursePlayer videoUrl={c.videoUrl} title={c.title} courseId={batchId} contentId={c._id} />
                               </div>
                             )}
                           </li>

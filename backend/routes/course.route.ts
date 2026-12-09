@@ -17,6 +17,7 @@ import {
   getCourseResources,
   getMyCourses,
   getSingleCourse,
+  refreshVideoPlaybackUrl,
   resolveDirectVideo,
   updateCourseProgress,
   uploadCourse,
@@ -178,6 +179,13 @@ courseRouter.post(
   isAutheticated,
   videoLimiter,
   resolveDirectVideo
+);
+
+courseRouter.post(
+  "/refresh-video-playback-url",
+  isAutheticated,
+  videoLimiter,
+  refreshVideoPlaybackUrl
 );
 
 courseRouter.delete(

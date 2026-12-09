@@ -5,6 +5,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListMultipartUploadsCommand,
   S3Client,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
@@ -317,4 +318,45 @@ export const abortR2MultipartUpload = async (
       UploadId: uploadId,
     })
   );
+};
+
+export type R2MultipartUploadInfo = {
+  key: string;
+  uploadId: string;
+  initiated?: Date;
+};
+
+// Lists in-progress multipart uploads so abandoned sessions can be aborted
+// before they accumulate unbounded storage on the R2 bucket.
+export const listR2MultipartUploads = async (): Promise<
+  R2MultipartUploadInfo[]
+> => {
+  const uploads: R2MultipartUploadInfo[] = [];
+  let keyMarker: string | undefined;
+  let uploadIdMarker: string | undefined;
+
+  for (let page = 0; page < 100; page += 1) {
+    const response = await getClient().send(
+      new ListMultipartUploadsCommand({
+        Bucket: bucketName(),
+        KeyMarker: keyMarker,
+        UploadIdMarker: uploadIdMarker,
+      })
+    );
+    for (const upload of response.Uploads ?? []) {
+      if (upload.Key && upload.UploadId) {
+        uploads.push({
+          key: upload.Key,
+          uploadId: upload.UploadId,
+          initiated: upload.Initiated,
+        });
+      }
+    }
+    if (!response.IsTruncated) break;
+    keyMarker = response.NextKeyMarker;
+    uploadIdMarker = response.NextUploadIdMarker;
+    if (!keyMarker && !uploadIdMarker) break;
+  }
+
+  return uploads;
 };

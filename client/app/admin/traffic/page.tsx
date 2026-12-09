@@ -3,6 +3,7 @@
 import AdminSidebar from "../../components/Admin/sidebar/AdminSidebar";
 import DashboardHeader from "../../components/Admin/DashboardHeader";
 import TrafficSecurityConsole from "../../components/Admin/Traffic/TrafficSecurityConsole";
+import TrafficGeoAnalytics from "../../components/Admin/Traffic/TrafficGeoAnalytics";
 import Heading from "../../utils/Heading";
 
 export default function TrafficPage() {
@@ -19,7 +20,10 @@ export default function TrafficPage() {
         </div>
         <div className="min-w-0 flex-1">
           <DashboardHeader />
-          <TrafficSecurityConsole />
+          <div className="space-y-8">
+            <TrafficGeoAnalytics />
+            <TrafficSecurityConsole />
+          </div>
         </div>
       </div>
     </div>

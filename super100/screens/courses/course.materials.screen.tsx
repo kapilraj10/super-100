@@ -32,6 +32,40 @@ const KIND_STYLE: Record<MaterialKind, { icon: keyof typeof Ionicons.glyphMap; c
   link: { icon: "link", color: Colors.primaryDark, bg: Colors.chipBackground },
 };
 
+type MaterialGroup = {
+  key: string;
+  subject: string;
+  unit: string;
+  chapter: string;
+  items: CourseMaterial[];
+};
+
+// group notes/slides by subject → unit → chapter so they read chapter-wise,
+// matching the lesson list
+const groupMaterials = (items: CourseMaterial[]): MaterialGroup[] => {
+  const groups: MaterialGroup[] = [];
+  const byKey = new Map<string, MaterialGroup>();
+  for (const item of items) {
+    const subject = (item.subject ?? "").trim();
+    const unit = (item.unit ?? "").trim();
+    const chapter = (item.chapter ?? "").trim();
+    const key = `${subject}\u0000${unit}\u0000${chapter}`;
+    let group = byKey.get(key);
+    if (!group) {
+      group = { key, subject, unit, chapter, items: [] };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups;
+};
+
+const groupTitle = (group: MaterialGroup) => {
+  const path = [group.unit, group.chapter].filter(Boolean).join(" › ");
+  return [group.subject, path].filter(Boolean).join(" · ") || "General";
+};
+
 export default function CourseMaterialsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -90,6 +124,12 @@ export default function CourseMaterialsScreen() {
   };
   const visibleNotes = filter(notes);
   const visibleSlides = filter(slides);
+
+  const noteGroups = useMemo(() => groupMaterials(visibleNotes), [visibleNotes]);
+  const slideGroups = useMemo(() => groupMaterials(visibleSlides), [visibleSlides]);
+  const showGroupHeaders = (groups: MaterialGroup[]) =>
+    groups.length > 1 ||
+    Boolean(groups[0] && (groups[0].subject || groups[0].unit || groups[0].chapter));
 
   const allMaterials = [...notes, ...slides];
   const viewedCount = allMaterials.filter((m) => viewed.includes(m.url)).length;
@@ -216,43 +256,57 @@ export default function CourseMaterialsScreen() {
               message={query ? "Try a different search." : "Your teacher hasn't uploaded notes for this course yet."}
             />
           ) : (
-            <View style={styles.list}>
-              {visibleNotes.map((note, index) => {
-                const kind = materialKind(note.url);
-                const k = KIND_STYLE[kind];
-                const seen = viewed.includes(note.url);
-                const fallback = `Note ${index + 1}`;
-                return (
-                  <Pressable
-                    key={`${note.url}-${index}`}
-                    style={({ pressed }) => [styles.noteRow, pressed && styles.pressed]}
-                    onPress={() => openItem(note, fallback)}
-                  >
-                    <View style={[styles.noteIcon, { backgroundColor: k.bg }]}>
-                      <Ionicons name={k.icon} size={20} color={k.color} />
-                    </View>
-                    <View style={styles.flex}>
-                      <Text style={styles.noteTitle} numberOfLines={2}>
-                        {note.title || fallback}
+            <View style={styles.groups}>
+              {noteGroups.map((group) => (
+                <View key={group.key} style={styles.group}>
+                  {showGroupHeaders(noteGroups) ? (
+                    <View style={styles.groupHead}>
+                      <Text style={styles.groupTitle} numberOfLines={1}>
+                        {groupTitle(group)}
                       </Text>
-                      <View style={styles.metaRow}>
-                        <Text style={[styles.badge, { color: k.color, backgroundColor: k.bg }]}>
-                          {materialBadge(kind)}
-                        </Text>
-                        {seen ? (
-                          <View style={styles.seenRow}>
-                            <Ionicons name="checkmark-circle" size={13} color={Colors.success} />
-                            <Text style={styles.seenText}>Opened</Text>
-                          </View>
-                        ) : (
-                          <Text style={styles.newText}>New</Text>
-                        )}
-                      </View>
+                      <Text style={styles.groupCount}>{group.items.length}</Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
-                  </Pressable>
-                );
-              })}
+                  ) : null}
+                  <View style={styles.list}>
+                    {group.items.map((note, index) => {
+                      const kind = materialKind(note.url);
+                      const k = KIND_STYLE[kind];
+                      const seen = viewed.includes(note.url);
+                      const fallback = `Note ${index + 1}`;
+                      return (
+                        <Pressable
+                          key={`${group.key}-${note.url}-${index}`}
+                          style={({ pressed }) => [styles.noteRow, pressed && styles.pressed]}
+                          onPress={() => openItem(note, fallback)}
+                        >
+                          <View style={[styles.noteIcon, { backgroundColor: k.bg }]}>
+                            <Ionicons name={k.icon} size={20} color={k.color} />
+                          </View>
+                          <View style={styles.flex}>
+                            <Text style={styles.noteTitle} numberOfLines={2}>
+                              {note.title || fallback}
+                            </Text>
+                            <View style={styles.metaRow}>
+                              <Text style={[styles.badge, { color: k.color, backgroundColor: k.bg }]}>
+                                {materialBadge(kind)}
+                              </Text>
+                              {seen ? (
+                                <View style={styles.seenRow}>
+                                  <Ionicons name="checkmark-circle" size={13} color={Colors.success} />
+                                  <Text style={styles.seenText}>Opened</Text>
+                                </View>
+                              ) : (
+                                <Text style={styles.newText}>New</Text>
+                              )}
+                            </View>
+                          </View>
+                          <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
             </View>
           )
         ) : visibleSlides.length === 0 ? (
@@ -271,38 +325,52 @@ export default function CourseMaterialsScreen() {
                 </Text>
               </Pressable>
             ) : null}
-            <View style={styles.grid}>
-              {visibleSlides.map((slide, index) => {
-                const kind = materialKind(slide.url);
-                const seen = viewed.includes(slide.url);
-                const fallback = `Slide ${index + 1}`;
-                return (
-                  <Pressable
-                    key={`${slide.url}-${index}`}
-                    style={({ pressed }) => [styles.slideCard, { width: cardWidth }, pressed && styles.pressed]}
-                    onPress={() => openItem(slide, fallback)}
-                  >
-                    {kind === "image" ? (
-                      <Image source={{ uri: slide.url }} style={styles.slideThumb} resizeMode="cover" />
-                    ) : (
-                      <View style={[styles.slideThumb, styles.slideThumbDoc, { backgroundColor: KIND_STYLE[kind].bg }]}>
-                        <Ionicons name={KIND_STYLE[kind].icon} size={28} color={KIND_STYLE[kind].color} />
-                        <Text style={[styles.docBadge, { color: KIND_STYLE[kind].color }]}>
-                          {materialBadge(kind)}
-                        </Text>
-                      </View>
-                    )}
-                    {seen ? (
-                      <View style={styles.seenDot}>
-                        <Ionicons name="checkmark" size={11} color="#FFFFFF" />
-                      </View>
-                    ) : null}
-                    <Text style={styles.slideTitle} numberOfLines={2}>
-                      {slide.title || fallback}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <View style={styles.groups}>
+              {slideGroups.map((group) => (
+                <View key={group.key} style={styles.group}>
+                  {showGroupHeaders(slideGroups) ? (
+                    <View style={styles.groupHead}>
+                      <Text style={styles.groupTitle} numberOfLines={1}>
+                        {groupTitle(group)}
+                      </Text>
+                      <Text style={styles.groupCount}>{group.items.length}</Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.grid}>
+                    {group.items.map((slide, index) => {
+                      const kind = materialKind(slide.url);
+                      const seen = viewed.includes(slide.url);
+                      const fallback = `Slide ${index + 1}`;
+                      return (
+                        <Pressable
+                          key={`${group.key}-${slide.url}-${index}`}
+                          style={({ pressed }) => [styles.slideCard, { width: cardWidth }, pressed && styles.pressed]}
+                          onPress={() => openItem(slide, fallback)}
+                        >
+                          {kind === "image" ? (
+                            <Image source={{ uri: slide.url }} style={styles.slideThumb} resizeMode="cover" />
+                          ) : (
+                            <View style={[styles.slideThumb, styles.slideThumbDoc, { backgroundColor: KIND_STYLE[kind].bg }]}>
+                              <Ionicons name={KIND_STYLE[kind].icon} size={28} color={KIND_STYLE[kind].color} />
+                              <Text style={[styles.docBadge, { color: KIND_STYLE[kind].color }]}>
+                                {materialBadge(kind)}
+                              </Text>
+                            </View>
+                          )}
+                          {seen ? (
+                            <View style={styles.seenDot}>
+                              <Ionicons name="checkmark" size={11} color="#FFFFFF" />
+                            </View>
+                          ) : null}
+                          <Text style={styles.slideTitle} numberOfLines={2}>
+                            {slide.title || fallback}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
             </View>
           </>
         )}
@@ -445,6 +513,32 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: 10,
+  },
+  groups: {
+    gap: 18,
+  },
+  group: {
+    gap: 10,
+  },
+  groupHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingHorizontal: 2,
+  },
+  groupTitle: {
+    flex: 1,
+    fontFamily: "Nunito_700Bold",
+    fontSize: 12.5,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    color: Colors.textMuted,
+  },
+  groupCount: {
+    fontFamily: "Nunito_700Bold",
+    fontSize: 11.5,
+    color: Colors.textMuted,
   },
   noteRow: {
     flexDirection: "row",

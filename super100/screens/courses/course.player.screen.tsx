@@ -72,7 +72,9 @@ import {
   fetchCourseContent,
   fetchPlaybackPreferences,
   fetchVdoCipherPlayback,
+  isPrivateR2PlaybackUrl,
   lessonVideoKind,
+  refreshVideoPlaybackUrl,
   resolveVideoSource,
   youTubeVideoId,
   saveLectureProgress,
@@ -174,9 +176,16 @@ export default function CoursePlayerScreen() {
   const playOnReadyRef = useRef(false);
   // the actual URL handed to the player, so playback errors can be diagnosed
   const sourceUrlRef = useRef<string | null>(null);
+  const sourceKindRef = useRef<"native" | "youtube" | "vdocipher" | null>(null);
+  const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
+  const lastRefreshAtRef = useRef(0);
 
   const activeLecture =
     content.find((l) => l._id === activeLectureId) ?? null;
+  const activeLectureRef = useRef<CourseLecture | null>(null);
+  useEffect(() => {
+    activeLectureRef.current = activeLecture;
+  }, [activeLecture]);
 
   // lessons grouped as Subject → (Unit · Chapter) sections. Older courses
   // without a subject fall back to their flat videoSection.
@@ -430,14 +439,16 @@ export default function CoursePlayerScreen() {
           setWebSource(null);
           usingWebRef.current = false;
           setPlaybackFailed(true);
+          const msg = err instanceof Error ? err.message : "Could not load video.";
           setPlaybackErrorMsg(
-            err instanceof Error
-              ? `Could not load video: ${err.message}`
-              : "Could not load video.",
+            /decoder|mediacodec|format|unsupported|not supported|avc|hevc/i.test(msg)
+              ? "This video format is not supported on this device. Use an H.264/AAC MP4 (Main/Baseline, yuv420p, faststart)."
+              : `Could not load video: ${msg}`,
           );
           return;
         }
         usingWebRef.current = true;
+        sourceKindRef.current = kind;
         setWebStartAt(Math.max(0, resumeAt - 3));
         setWebSource(source);
         void persistProgress(lecture._id, {});
@@ -475,6 +486,7 @@ export default function CoursePlayerScreen() {
       }
 
       sourceUrlRef.current = sourceUrl;
+      sourceKindRef.current = "native";
       console.log("[course-player] starting lecture", {
         lectureId: lecture._id,
         kind: /\.m3u8(\?|#|$)/i.test(sourceUrl) ? "hls" : "mp4",
@@ -616,14 +628,46 @@ export default function CoursePlayerScreen() {
     const statusSub = player.addListener("statusChange", ({ status, error }) => {
       setPlayerStatus(status);
       if (status === "error") {
+        const message = error?.message || "This video could not be played. Please retry.";
+        const source = sourceUrlRef.current;
+        const maybeExpired = isPrivateR2PlaybackUrl(source) && /403|401|forbidden|unauthor|source|network/i.test(message);
+        const decoderLike = /decoder|mediacodec|format|unsupported|not supported|avc|hevc/i.test(message);
+        if (maybeExpired && !decoderLike) {
+          const resume = player.currentTime || lastWatchPositionRef.current || 0;
+          void (async () => {
+            try {
+              const refreshed = await refreshCurrentPlaybackUrl("status_error");
+              if (!refreshed) throw new Error("refresh unavailable");
+              setPlaybackFailed(false);
+              setPlaybackErrorMsg(null);
+              pendingSeekRef.current = Math.max(0, resume - 2);
+              playOnReadyRef.current = true;
+              sourceUrlRef.current = refreshed;
+              await player.replaceAsync(toVideoSource(refreshed));
+              return;
+            } catch (refreshErr) {
+              setPlaybackFailed(true);
+              setPlaybackErrorMsg("The secure video link expired. Tap retry to load a fresh link.");
+              console.log("[course-player] refresh failed", {
+                lectureId: activeRef.current.id,
+                source,
+                error: refreshErr instanceof Error ? refreshErr.message : String(refreshErr),
+              });
+            }
+          })();
+          return;
+        }
+
         setPlaybackFailed(true);
         setPlaybackErrorMsg(
-          error?.message || "This video could not be played. Please retry.",
+          decoderLike
+            ? "This video format is not supported on this device. Use an H.264/AAC MP4 (Main/Baseline, yuv420p, faststart)."
+            : message,
         );
         console.log("[course-player] playback error", {
           lectureId: activeRef.current.id,
-          source: sourceUrlRef.current,
-          message: error?.message,
+          source,
+          message,
         });
         return;
       }
@@ -700,6 +744,31 @@ export default function CoursePlayerScreen() {
     },
     [persistProgress],
   );
+
+  const refreshCurrentPlaybackUrl = useCallback(async (reason: string) => {
+    const lecture = activeLectureRef.current;
+    const currentUrl = sourceUrlRef.current;
+    if (!lecture || !currentUrl || !isPrivateR2PlaybackUrl(currentUrl)) return null;
+    if (refreshPromiseRef.current) return refreshPromiseRef.current;
+    const now = Date.now();
+    if (now - lastRefreshAtRef.current < 3000) return null;
+    lastRefreshAtRef.current = now;
+
+    const run = (async () => {
+      const refreshed = await refreshVideoPlaybackUrl({
+        url: currentUrl,
+        courseId,
+        contentId: lecture._id,
+      });
+      return refreshed;
+    })();
+    refreshPromiseRef.current = run;
+    try {
+      return await run;
+    } finally {
+      refreshPromiseRef.current = null;
+    }
+  }, [courseId]);
 
   const onPlaybackEnded = useCallback(() => {
       const lectureId = activeRef.current.id;

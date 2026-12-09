@@ -7,6 +7,7 @@ import { Providers } from "./Provider";
 import { useLoadUserQuery } from "@/redux/features/api/apiSlice";
 import HomePopup from "./components/Route/HomePopup";
 import WhatsAppButton from "./components/WhatsAppButton";
+import TrafficPageViewTracker from "./components/Traffic/TrafficPageViewTracker";
 
 type Props = {
   children: React.ReactNode;
@@ -16,6 +17,7 @@ const AppProviders: FC<Props> = ({ children }) => {
   return (
     <Providers>
       <AuthBootstrap />
+      <TrafficPageViewTracker />
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
         {children}
         <HomePopup />

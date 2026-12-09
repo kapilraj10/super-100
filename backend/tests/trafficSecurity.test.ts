@@ -4,22 +4,33 @@ import { redis } from "../utils/redis";
 import {
   addBlockToRedis,
   assertBlockDoesNotIncludeAdmin,
+  ensureActiveIPBlocksLoaded,
   findMatchingIPBlock,
   parseBlockNetwork,
 } from "../utils/ipBlock";
-import { normalizeTrafficEndpoint, trafficCollector } from "../middleware/trafficCollector";
+import {
+  normalizeTrafficEndpoint,
+  recordPageView,
+  trafficCollector,
+} from "../middleware/trafficCollector";
 import { ipBlockEnforcement } from "../middleware/ipBlockEnforcement";
 import { requireSuperAdmin } from "../middleware/permissions";
 import TrafficLog from "../models/trafficLog.model";
 import IPReputation from "../models/ipReputation.model";
 import SecurityEvent from "../models/securityEvent.model";
+import IPBlock from "../models/ipBlock.model";
 
 const redisValues = new Map<string, string>();
 const redisSets = new Map<string, Set<string>>();
 
-jest.mock("../utils/redis", () => ({
+jest.mock("../utils/redis", () => {
+  const handlers = new Map<string, () => void>();
+  return {
   redis: {
-    on: jest.fn(),
+    __handlers: handlers,
+    on: jest.fn((event: string, handler: () => void) => {
+      handlers.set(event, handler);
+    }),
     eval: jest.fn().mockResolvedValue(1),
     set: jest.fn().mockResolvedValue("OK"),
     del: jest.fn(async (...keys: string[]) => {
@@ -55,7 +66,8 @@ jest.mock("../utils/redis", () => ({
       return chain;
     }),
   },
-}));
+  };
+});
 
 jest.mock("../models/trafficLog.model", () => ({
   __esModule: true,
@@ -150,6 +162,47 @@ describe("traffic analytics privacy and IP block controls", () => {
     expect(JSON.stringify(logged)).not.toContain("private@example.com");
   });
 
+  it("stores page views with attribution but without a raw visitor IP", async () => {
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      req.verifiedClientIp = "8.8.8.8";
+      next();
+    });
+    app.post("/pageview", (req, res) => {
+      recordPageView(req, req.body ?? {});
+      res.sendStatus(202);
+    });
+
+    await request(app)
+      .post("/pageview")
+      .set("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)")
+      .send({
+        url: "https://super100.online/plans?utm_source=google&utm_medium=cpc&utm_campaign=launch",
+        path: "/plans",
+        referrer: "https://www.google.com/search?q=super100",
+      })
+      .expect(202);
+    await waitForCollector();
+
+    const pageView = (TrafficLog.create as jest.Mock).mock.calls
+      .map((call) => call[0])
+      .find((record) => record.eventType === "pageview");
+    expect(pageView).toEqual(
+      expect.objectContaining({
+        ip: "unknown",
+        eventType: "pageview",
+        method: "PAGE",
+        source: "google",
+        sourceCategory: "paid",
+        deviceType: "mobile",
+        landingPage: "/plans",
+        utmCampaign: "launch",
+      })
+    );
+    expect(JSON.stringify(pageView)).not.toContain("8.8.8.8");
+  });
+
   it("detects repeated failed logins using the controller's 400 response", async () => {
     (redis.eval as jest.Mock).mockImplementation(
       async (_script: string, _keyCount: number, key: string) =>
@@ -196,6 +249,22 @@ describe("traffic analytics privacy and IP block controls", () => {
       new Error("Redis unavailable")
     );
     await request(app).get("/api/v1/test").expect(503);
+  });
+
+  it("rehydrates the block index after Redis reconnects", async () => {
+    const find = IPBlock.find as jest.Mock;
+    find.mockClear();
+
+    await ensureActiveIPBlocksLoaded();
+    const beforeReconnect = find.mock.calls.length;
+
+    const handlers = (
+      redis as unknown as { __handlers: Map<string, () => void> }
+    ).__handlers;
+    handlers.get("close")?.();
+    await ensureActiveIPBlocksLoaded();
+
+    expect(find.mock.calls.length).toBeGreaterThan(beforeReconnect);
   });
 
   it("restricts the traffic console to super admins", () => {

@@ -24,9 +24,17 @@ import {
   writeLocalPlaybackPreferences,
   type PlaybackPreferences,
 } from "./playbackPreferences";
+import { getCsrfToken } from "./csrf";
+
+type PlaybackRefreshRequest = {
+  courseId: string;
+  contentId?: string;
+  demo?: boolean;
+  currentUrl: string;
+};
 
 type Props =
-  | { kind: "html5"; src: string; title?: string }
+  | { kind: "html5"; src: string; title?: string; refreshRequest?: PlaybackRefreshRequest }
   | { kind: "youtube"; youtubeId: string; title?: string };
 
 // browsers play files from 0.0625x to 16x; YouTube only allows what it reports
@@ -122,6 +130,20 @@ const qualityPreference = (
     : "auto";
 };
 
+const isPrivateR2VideoUrl = (url: string) =>
+  /\/api\/v1\/media\/(videos|hls|subtitles)\//.test(url) ||
+  /\.r2\.cloudflarestorage\.com\//.test(url);
+
+const isProbablyDecoderError = (mediaError: MediaError | null, message = "") => {
+  const code = mediaError?.code;
+  const text = `${message} ${mediaError?.message ?? ""}`.toLowerCase();
+  return (
+    code === MediaError.MEDIA_ERR_DECODE ||
+    code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED ||
+    /mediacodec|decoder|decode|unsupported|not supported|avc|hevc|mime/.test(text)
+  );
+};
+
 const VideoPlayer: FC<Props> = (props) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -157,12 +179,75 @@ const VideoPlayer: FC<Props> = (props) => {
   const preferencesRef = useRef<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
   const preferenceSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const qualityAppliedForSource = useRef<string | null>(null);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const [refreshingUrl, setRefreshingUrl] = useState(false);
+  const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
+  const lastRefreshAtRef = useRef(0);
+  const resumeAfterRefreshRef = useRef<{ time: number; shouldPlay: boolean } | null>(null);
   // YouTube shows its own thumbnail + red play button before the first play
   // and a related-videos grid at the end — keep our own cover over both
   const [ytStarted, setYtStarted] = useState(false);
   const [ytEnded, setYtEnded] = useState(false);
 
   const sourceKey = props.kind === "html5" ? props.src : props.youtubeId;
+  const [htmlSrc, setHtmlSrc] = useState(props.kind === "html5" ? props.src : "");
+
+  useEffect(() => {
+    if (props.kind === "html5") {
+      setHtmlSrc(props.src);
+      setPlaybackError(null);
+    }
+  }, [props.kind, props.kind === "html5" ? props.src : ""]);
+
+  const refreshPlaybackUrl = useCallback(async (reason: string) => {
+    if (props.kind !== "html5" || !props.refreshRequest) return null;
+    const refreshRequest = props.refreshRequest;
+    if (refreshPromiseRef.current) return refreshPromiseRef.current;
+
+    const now = Date.now();
+    if (now - lastRefreshAtRef.current < 3000) return null;
+    lastRefreshAtRef.current = now;
+    setRefreshingUrl(true);
+    setPlaybackError(null);
+
+    const run = (async () => {
+      const csrfToken = await getCsrfToken().catch(() => null);
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_SERVER_URI}/refresh-video-playback-url`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+          },
+          body: JSON.stringify({
+            ...refreshRequest,
+            url: htmlSrc || refreshRequest.currentUrl,
+            reason,
+          }),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.video?.url) {
+        throw new Error(data?.message || "Could not refresh video URL");
+      }
+      return String(data.video.url);
+    })();
+
+    refreshPromiseRef.current = run;
+    try {
+      const nextUrl = await run;
+      if (nextUrl) {
+        setHtmlSrc(nextUrl);
+        return nextUrl;
+      }
+      return null;
+    } finally {
+      refreshPromiseRef.current = null;
+      setRefreshingUrl(false);
+    }
+  }, [props, htmlSrc]);
 
   useEffect(() => {
     let active = true;
@@ -348,12 +433,51 @@ const VideoPlayer: FC<Props> = (props) => {
       const onPlay = () => setPlaying(true);
       const onPause = () => setPlaying(false);
       const onWaiting = () => setWaiting(true);
-      const onPlaying = () => setWaiting(false);
+      const onPlaying = () => {
+        setWaiting(false);
+        setPlaybackError(null);
+      };
       const onVolume = () => {
         setVolumeState(v.volume);
         setMutedState(v.muted);
       };
       const onRate = () => setRateState(v.playbackRate);
+      const onError = async () => {
+        const mediaError = v.error;
+        const src = v.currentSrc || htmlSrc;
+        const wasPlaying = !v.paused;
+        const resumeTime = Number.isFinite(v.currentTime) ? v.currentTime : 0;
+        const decoderLike = isProbablyDecoderError(mediaError);
+        const maybeExpiredSignedUrl =
+          isPrivateR2VideoUrl(src) && (mediaError?.code === MediaError.MEDIA_ERR_NETWORK || mediaError?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED || mediaError?.code === MediaError.MEDIA_ERR_DECODE);
+
+        if (maybeExpiredSignedUrl && props.refreshRequest && !decoderLike) {
+          try {
+            resumeAfterRefreshRef.current = { time: resumeTime, shouldPlay: wasPlaying };
+            const refreshed = await refreshPlaybackUrl(`media_error_${mediaError?.code ?? "unknown"}`);
+            if (refreshed) {
+              setFlash("Refreshing video link…");
+              return;
+            }
+          } catch {
+            // fall through to visible error
+          }
+        }
+
+        if (decoderLike) {
+          setPlaybackError(
+            "This video format is not compatible with this device. Please use a re-encoded H.264/AAC MP4 (Main/Baseline, yuv420p, faststart)."
+          );
+          return;
+        }
+
+        if (mediaError?.code === MediaError.MEDIA_ERR_NETWORK && isPrivateR2VideoUrl(src)) {
+          setPlaybackError("The secure video link expired or the network dropped. Please retry.");
+          return;
+        }
+
+        setPlaybackError("This video could not be played. Please try again.");
+      };
 
       v.addEventListener("loadedmetadata", onMeta);
       v.addEventListener("timeupdate", onTime);
@@ -366,6 +490,7 @@ const VideoPlayer: FC<Props> = (props) => {
       v.addEventListener("canplay", onPlaying);
       v.addEventListener("volumechange", onVolume);
       v.addEventListener("ratechange", onRate);
+      v.addEventListener("error", onError);
       if (v.readyState >= 1) onMeta();
       return () => {
         v.removeEventListener("loadedmetadata", onMeta);
@@ -379,6 +504,7 @@ const VideoPlayer: FC<Props> = (props) => {
         v.removeEventListener("canplay", onPlaying);
         v.removeEventListener("volumechange", onVolume);
         v.removeEventListener("ratechange", onRate);
+        v.removeEventListener("error", onError);
         engineRef.current = null;
       };
     }
@@ -778,11 +904,25 @@ const VideoPlayer: FC<Props> = (props) => {
       {props.kind === "html5" ? (
         <video
           ref={videoRef}
-          src={props.src}
+          src={htmlSrc}
           playsInline
           preload="metadata"
           controlsList="nodownload"
           className="absolute inset-0 w-full h-full object-contain"
+          onLoadedMetadata={() => {
+            const resume = resumeAfterRefreshRef.current;
+            const v = videoRef.current;
+            if (!resume || !v) return;
+            resumeAfterRefreshRef.current = null;
+            try {
+              if (Number.isFinite(resume.time) && resume.time > 0) {
+                v.currentTime = Math.min(resume.time, Math.max(0, v.duration - 1));
+              }
+              if (resume.shouldPlay) void v.play().catch(() => {});
+            } catch {
+              // ignore seek restore failures
+            }
+          }}
         />
       ) : (
         <>
@@ -819,9 +959,40 @@ const VideoPlayer: FC<Props> = (props) => {
       />
 
       {/* center indicators */}
-      {(!ready || waiting) && (
+      {(!ready || waiting || refreshingUrl) && !playbackError && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <div className="w-12 h-12 rounded-full border-4 border-white/30 border-t-white animate-spin" />
+        </div>
+      )}
+      {playbackError && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/75 px-4">
+          <div className="max-w-lg rounded-2xl bg-black/70 p-5 text-center text-white ring-1 ring-white/10">
+            <p className="text-sm font-Poppins leading-relaxed">{playbackError}</p>
+            <div className="mt-4 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-medium hover:bg-brand-700"
+                onClick={() => {
+                  setPlaybackError(null);
+                  const v = videoRef.current;
+                  if (v) {
+                    const src = v.currentSrc || htmlSrc;
+                    if (isPrivateR2VideoUrl(src) && props.kind === "html5" && props.refreshRequest) {
+                      void refreshPlaybackUrl("manual_retry").catch(() => {
+                        v.load();
+                        void v.play().catch(() => {});
+                      });
+                      return;
+                    }
+                    v.load();
+                    void v.play().catch(() => {});
+                  }
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          </div>
         </div>
       )}
       {ready && !playing && !waiting && (
