@@ -72,8 +72,13 @@ export const initSocketServer = (server: http.Server) => {
   io = new SocketIOServer(server, {
     cors: {
       origin: (origin, callback) => {
-        if (!origin || isAllowedSocketOrigin(origin)) {
-          callback(null, true);
+        if (!origin) {
+          callback(null, false);
+          return;
+        }
+
+        if (isAllowedSocketOrigin(origin)) {
+          callback(null, origin);
           return;
         }
 

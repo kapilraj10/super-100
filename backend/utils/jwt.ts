@@ -56,7 +56,8 @@ export const sendToken = async (
   statusCode: number,
   res: Response,
   sessionId: string,
-  familyId: string = sessionId
+  familyId: string = sessionId,
+  includeRefreshToken = true
 ) => {
   const refreshJti = newTokenId();
   const accessToken = user.SignAccessToken(sessionId, familyId);
@@ -75,6 +76,6 @@ export const sendToken = async (
     success: true,
     user: userPayload,
     accessToken,
-    refreshToken,
+    ...(includeRefreshToken ? { refreshToken } : {}),
   });
 };

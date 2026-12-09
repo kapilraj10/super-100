@@ -211,6 +211,45 @@ beforeEach(() => {
 });
 
 describe("mobile and browser authentication CSRF boundaries", () => {
+  it("does not emit wildcard CORS headers for requests without an Origin", async () => {
+    const response = await api().get("/").expect(200);
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it("rejects unauthorized origins before serving API responses", async () => {
+    const response = await api()
+      .get("/api/v1/csrf-token")
+      .set("Origin", "https://attacker.invalid");
+
+    expect(response.status).toBe(500);
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it.each([
+    "https://super100.online",
+    "https://www.super100.online",
+    "https://super100cee.com",
+    "https://www.super100cee.com",
+  ])("serves CSRF tokens with credentialed CORS for %s", async (origin) => {
+    const response = await api()
+      .get("/api/v1/csrf-token")
+      .set("Origin", origin)
+      .expect(200);
+
+    expect(response.headers["access-control-allow-origin"]).toBe(origin);
+    expect(response.headers["access-control-allow-credentials"]).toBe("true");
+    expect(response.body.csrfToken).toBeTruthy();
+
+    await api()
+      .options("/api/v1/login")
+      .set("Origin", origin)
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "content-type,x-csrf-token")
+      .expect(204)
+      .expect("Access-Control-Allow-Origin", origin)
+      .expect("Access-Control-Allow-Credentials", "true");
+  });
+
   it("allows mobile login without Origin when no web-auth cookies are sent", async () => {
     const user = await makeUser("mobile-login-no-cookie@test.io");
 
@@ -241,18 +280,36 @@ describe("mobile and browser authentication CSRF boundaries", () => {
       );
   });
 
-  it("allows browser login with an allowed Origin", async () => {
-    const user = await makeUser("web-login-origin@test.io");
+  it.each([
+    "https://super100.online",
+    "https://www.super100.online",
+    "https://super100cee.com",
+    "https://www.super100cee.com",
+  ])(
+    "allows browser login without exposing the refresh token for %s",
+    async (origin) => {
+      const user = await makeUser(
+        `web-login-${origin.replace("https://", "")}@test.io`
+      );
 
-    const response = await api()
-      .post("/api/v1/login")
-      .set("Origin", "https://super100.online")
-      .send({ email: user.email, password: "secret123" })
-      .expect(200);
+      const response = await api()
+        .post("/api/v1/login")
+        .set("Origin", origin)
+        .send({ email: user.email, password: "secret123" })
+        .expect(200);
 
-    expect(response.body.accessToken).toBeTruthy();
-    expect(response.body.refreshToken).toBeTruthy();
-  });
+      expect(response.body.accessToken).toBeTruthy();
+      expect(response.body.refreshToken).toBeUndefined();
+      expect(response.headers["set-cookie"]).toEqual(
+        expect.arrayContaining([expect.stringContaining("refresh_token=")])
+      );
+      expect(
+        response.headers["set-cookie"].every(
+          (cookie: string) => !/;\s*Domain=/i.test(cookie)
+        )
+      ).toBe(true);
+    }
+  );
 
   it("allows browser refresh with valid Origin and CSRF cookie/header", async () => {
     const user = await makeUser("web-refresh-csrf@test.io");
@@ -274,7 +331,7 @@ describe("mobile and browser authentication CSRF boundaries", () => {
 
     const response = await api()
       .post("/api/v1/refreshtoken")
-      .set("Origin", "https://super100.online")
+      .set("Origin", "https://super100cee.com")
       .set(
         "Cookie",
         `refresh_token=${refreshToken}; csrf_token=${csrfToken}; device_id=${session.deviceId}`
@@ -283,7 +340,10 @@ describe("mobile and browser authentication CSRF boundaries", () => {
       .expect(200);
 
     expect(response.body.accessToken).toBeTruthy();
-    expect(response.body.refreshToken).not.toBe(refreshToken);
+    expect(response.body.refreshToken).toBeUndefined();
+    expect(response.headers["set-cookie"]).toEqual(
+      expect.arrayContaining([expect.stringContaining("refresh_token=")])
+    );
   });
 
   it("allows native refresh with a Bearer token despite stale auth cookies", async () => {
@@ -318,22 +378,32 @@ describe("mobile and browser authentication CSRF boundaries", () => {
     expect(redisStore.has(sessionKey)).toBe(true);
   });
 
-  it("allows browser logout with valid Origin and CSRF", async () => {
-    const user = await makeUser("web-cookie-logout@test.io");
-    const accessToken = await tokenFor(user);
-    const { id, sessionId } = verifyAccessToken(accessToken);
-    const sessionKey = userSessionKey(String(id), String(sessionId));
-    const csrfToken = createCsrfToken();
+  it.each([
+    "https://super100.online",
+    "https://www.super100.online",
+    "https://super100cee.com",
+    "https://www.super100cee.com",
+  ])(
+    "allows browser logout with valid Origin and CSRF for %s",
+    async (origin) => {
+      const user = await makeUser(
+        `web-cookie-logout-${origin.replace("https://", "")}@test.io`
+      );
+      const accessToken = await tokenFor(user);
+      const { id, sessionId } = verifyAccessToken(accessToken);
+      const sessionKey = userSessionKey(String(id), String(sessionId));
+      const csrfToken = createCsrfToken();
 
-    await api()
-      .post("/api/v1/logout")
-      .set("Origin", "https://super100.online")
-      .set("Cookie", `access_token=${accessToken}; csrf_token=${csrfToken}`)
-      .set("X-CSRF-Token", csrfToken)
-      .expect(200);
+      await api()
+        .post("/api/v1/logout")
+        .set("Origin", origin)
+        .set("Cookie", `access_token=${accessToken}; csrf_token=${csrfToken}`)
+        .set("X-CSRF-Token", csrfToken)
+        .expect(200);
 
-    expect(redisStore.has(sessionKey)).toBe(false);
-  });
+      expect(redisStore.has(sessionKey)).toBe(false);
+    }
+  );
 });
 
 describe("playback preferences", () => {

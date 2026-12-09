@@ -1,5 +1,8 @@
 const DEFAULT_WEB_ORIGINS = [
   "https://super100.online",
+  "https://www.super100.online",
+  "https://super100cee.com",
+  "https://www.super100cee.com",
   "https://apilms.kapilrajkc.com.np",
 ] as const;
 
@@ -29,6 +32,11 @@ const normalizeOrigin = (value: string): string | null => {
   }
 };
 
+const canonicalOrigin = (value: string): string | null => {
+  const origin = normalizeOrigin(value);
+  return origin === value ? origin : null;
+};
+
 const configuredOrigins = (): string[] => [
   ...DEFAULT_WEB_ORIGINS,
   ...(process.env.NODE_ENV === "production"
@@ -44,7 +52,7 @@ const configuredOrigins = (): string[] => [
 export const getAllowedOrigins = (): Set<string> =>
   new Set(
     configuredOrigins()
-      .map(normalizeOrigin)
+      .map(canonicalOrigin)
       .filter(
         (origin): origin is string =>
           origin !== null &&
@@ -59,7 +67,7 @@ export const getAllowedSocketOrigins = (): Set<string> =>
       ...configuredOrigins(),
       ...(process.env.NODE_ENV === "production" ? [] : LEGACY_SOCKET_ORIGINS),
     ]
-      .map(normalizeOrigin)
+      .map(canonicalOrigin)
       .filter(
         (origin): origin is string =>
           origin !== null &&
