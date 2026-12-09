@@ -253,6 +253,9 @@ interface ILoginRequest {
   password: string;
 }
 
+const includeRefreshTokenInResponse = (req: Request): boolean =>
+  !req.get("origin") && !req.get("referer");
+
 export const loginUser = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -298,7 +301,14 @@ export const loginUser = CatchAsyncError(
         req.headers["user-agent"] || ""
       );
 
-      await sendToken(user, 200, res, sessionId);
+      await sendToken(
+        user,
+        200,
+        res,
+        sessionId,
+        sessionId,
+        includeRefreshTokenInResponse(req)
+      );
     } catch (error: any) {
       return next(new ErrorHandler(error.message, 400));
     }
@@ -430,7 +440,9 @@ export const refreshTokenUser = CatchAsyncError(
         success: true,
         user: rotated.user,
         accessToken: rotated.accessToken,
-        refreshToken: rotated.refreshToken,
+        ...(includeRefreshTokenInResponse(req)
+          ? { refreshToken: rotated.refreshToken }
+          : {}),
       });
     } catch (error: any) {
       const errorName = String(error?.name ?? "");

@@ -61,8 +61,13 @@ app.use(
     "cors",
     cors({
       origin: (origin, callback) => {
-        if (!origin || isAllowedOrigin(origin)) {
-          callback(null, true);
+        if (!origin) {
+          callback(null, false);
+          return;
+        }
+
+        if (isAllowedOrigin(origin)) {
+          callback(null, origin);
           return;
         }
 

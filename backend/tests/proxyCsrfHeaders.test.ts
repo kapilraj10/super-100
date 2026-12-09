@@ -67,11 +67,37 @@ describe("verified proxy client addresses", () => {
     try {
       expect(isAllowedOrigin("http://localhost:3000")).toBe(false);
       expect(isAllowedOrigin("https://super100.online")).toBe(true);
+      expect(isAllowedOrigin("https://www.super100.online")).toBe(true);
+      expect(isAllowedOrigin("https://super100cee.com")).toBe(true);
+      expect(isAllowedOrigin("https://www.super100cee.com")).toBe(true);
+      expect(isAllowedSocketOrigin("https://super100.online")).toBe(true);
+      expect(isAllowedSocketOrigin("https://www.super100.online")).toBe(true);
+      expect(isAllowedSocketOrigin("https://super100cee.com")).toBe(true);
+      expect(isAllowedSocketOrigin("https://www.super100cee.com")).toBe(true);
       expect(isAllowedOrigin("https://super100.online/path")).toBe(false);
       expect(isAllowedSocketOrigin("https://attacker.invalid")).toBe(false);
     } finally {
       if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = originalNodeEnv;
+    }
+  });
+
+  it("trims configured ORIGIN entries and accepts only canonical origins", () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    const originalOrigin = process.env.ORIGIN;
+    process.env.NODE_ENV = "production";
+    process.env.ORIGIN =
+      " https://one.example.com , https://two.example.com ";
+    try {
+      expect(isAllowedOrigin("https://one.example.com")).toBe(true);
+      expect(isAllowedOrigin("https://two.example.com")).toBe(true);
+      expect(isAllowedOrigin("https://one.example.com/")).toBe(false);
+      expect(isAllowedOrigin("https://attacker.invalid")).toBe(false);
+    } finally {
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+      if (originalOrigin === undefined) delete process.env.ORIGIN;
+      else process.env.ORIGIN = originalOrigin;
     }
   });
 

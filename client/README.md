@@ -41,4 +41,12 @@ This client uses Khalti redirect checkout.
 - Khalti returns to `/payment/khalti`.
 - The callback page finalizes order creation by calling backend `create-order` with Khalti `pidx`.
 
-Make sure backend payment env variables are configured and `NEXT_PUBLIC_SERVER_URI` points to the backend API.
+Set `NEXT_PUBLIC_SERVER_URI` to the backend API base ending in `/api/v1`.
+For frontends on separate registrable domains, use an API hostname under each
+frontend's registrable domain and route both hostnames to the backend (for
+example, `api.super100.online` and `api.super100cee.com`). A shared API host
+on another registrable domain can be treated as a third-party cookie, which
+some browsers block even when CORS is configured correctly. Keep auth cookies
+host-only; do not set a shared `Domain` attribute.
+
+Make sure backend payment environment variables are configured.
