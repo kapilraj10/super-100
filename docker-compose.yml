@@ -11,8 +11,19 @@ services:
       # cookies must be marked Secure behind the production HTTPS proxy,
       # regardless of what the shared .env sets for local development
       NODE_ENV: production
+      # Node cluster workers. Keep cpus x 1-2 >= workers; never fork one per
+      # host core inside a container (see docs/LOAD_BALANCING_LIMITS_AUDIT.md).
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
     ports:
       - "5007:5000"
+    stop_grace_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: "${BACKEND_CPUS:-2.0}"
+          memory: ${BACKEND_MEMORY:-1g}
+        reservations:
+          memory: ${BACKEND_MEMORY_RESERVATION:-256m}
     healthcheck:
       test:
         - CMD
@@ -37,6 +48,12 @@ services:
       - ./client/.env
     ports:
       - "3000:3000"
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "${CLIENT_CPUS:-1.0}"
+          memory: ${CLIENT_MEMORY:-512m}
     depends_on:
       backend:
         condition: service_healthy

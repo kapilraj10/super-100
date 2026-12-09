@@ -9,7 +9,9 @@ import SecurityEvent, { SECURITY_EVENT_TYPES } from "../models/securityEvent.mod
 import TrafficLog from "../models/trafficLog.model";
 import ErrorHandler from "../utils/ErrorHandler";
 import { getProcessMetrics } from "../utils/processMetrics";
+import { getAnalyticsCache, setAnalyticsCache } from "../utils/analyticsCache";
 import { getVerifiedClientIp } from "../utils/proxySecurity";
+import { recordPageView } from "../middleware/trafficCollector";
 import {
   addBlockToRedis,
   assertBlockDoesNotIncludeAdmin,
@@ -21,6 +23,26 @@ import {
 const TIMEZONE = "Asia/Kathmandu";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 90;
+const visitorKeyExpression = {
+  $ifNull: ["$visitorId", { $ifNull: ["$ip", "unknown"] }],
+};
+const countryNameCache = new Map<string, string>();
+const countryDisplay = (code: string | undefined): string => {
+  const normalized = (code || "").trim().toUpperCase();
+  if (!normalized || normalized === "UNKNOWN") return "Unknown";
+  if (!/^[A-Z]{2}$/.test(normalized)) return code || "Unknown";
+  const cached = countryNameCache.get(normalized);
+  if (cached) return cached;
+  try {
+    const display = new Intl.DisplayNames(["en"], { type: "region" }).of(normalized);
+    const value = display || normalized;
+    countryNameCache.set(normalized, value);
+    return value;
+  } catch {
+    countryNameCache.set(normalized, normalized);
+    return normalized;
+  }
+};
 
 const queryString = (value: unknown): string | undefined =>
   typeof value === "string" ? value : undefined;
@@ -128,12 +150,54 @@ export const getTrafficOverview = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const range = dateRange(req);
+      const filterParts: Record<string, unknown>[] = [];
+      const country = queryString(req.query.country)?.trim().toUpperCase();
+      const city = queryString(req.query.city)?.trim().slice(0, 100);
+      const source = queryString(req.query.source)?.trim().toLowerCase();
+      const category = queryString(req.query.category)?.trim().toLowerCase();
+      const deviceType = queryString(req.query.deviceType)?.trim().toLowerCase();
+      if (country) {
+        if (country !== "UNKNOWN" && !/^[A-Z]{2}$/.test(country)) throw new ErrorHandler("Invalid country", 400);
+        filterParts.push(country === "UNKNOWN"
+          ? { $or: [{ countryCode: "UNKNOWN" }, { countryCode: { $exists: false } }, { country: "Unknown" }] }
+          : { countryCode: country });
+      }
+      if (city) filterParts.push({ city });
+      const campaign = queryString(req.query.campaign)?.trim().slice(0, 120);
+      if (campaign) filterParts.push({ utmCampaign: campaign });
+      const search = queryString(req.query.search)?.trim().slice(0, 80);
+      if (search) {
+        const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        filterParts.push({ $or: [
+          { city: new RegExp(safeSearch, "i") },
+          { region: new RegExp(safeSearch, "i") },
+          { country: new RegExp(safeSearch, "i") },
+          { countryCode: new RegExp(safeSearch, "i") },
+        ] });
+      }
+      if (source) {
+        if (!/^(direct|internal|google|bing|duckduckgo|yahoo|baidu|yandex|ecosia|facebook|instagram|tiktok|youtube|linkedin|twitter|pinterest|reddit|threads|whatsapp|email|referral|campaign|unknown)$/.test(source)) throw new ErrorHandler("Invalid traffic source", 400);
+        filterParts.push({ source });
+      }
+      if (category) {
+        if (!/^(direct|internal|organic_search|social|email|paid|campaign|referral|unknown)$/.test(category)) throw new ErrorHandler("Invalid traffic category", 400);
+        filterParts.push({ sourceCategory: category });
+      }
+      if (deviceType) {
+        if (!/^(desktop|mobile|tablet|bot|unknown)$/.test(deviceType)) throw new ErrorHandler("Invalid device type", 400);
+        filterParts.push({ deviceType });
+      }
+      const match: Record<string, unknown> = dateFilter(range);
+      if (filterParts.length) match.$and = filterParts;
+      const cacheKey = `overview:${JSON.stringify({ from: range.from.toISOString(), to: range.to.toISOString(), country, city, source, category, deviceType, campaign, search })}`;
+      const cached = getAnalyticsCache<Record<string, unknown>>(cacheKey);
+      if (cached) return res.status(200).json(cached);
       const timelineFormat =
         range.to.getTime() - range.from.getTime() <= DAY_MS
           ? "%Y-%m-%d %H:%M"
           : "%Y-%m-%d";
       const [result] = await TrafficLog.aggregate([
-        { $match: dateFilter(range) },
+        { $match: match },
         {
           $facet: {
             totals: [
@@ -141,17 +205,25 @@ export const getTrafficOverview = CatchAsyncError(
                 $group: {
                   _id: null,
                   requests: { $sum: 1 },
+                  pageViews: {
+                    $sum: { $cond: [{ $eq: ["$eventType", "pageview"] }, 1, 0] },
+                  },
                   failedRequests: {
                     $sum: { $cond: [{ $gte: ["$statusCode", 400] }, 1, 0] },
                   },
                   blockedRequests: {
                     $sum: { $cond: [{ $ifNull: ["$blockId", false] }, 1, 0] },
                   },
+                  unique: { $addToSet: visitorKeyExpression },
                   averageDurationMs: { $avg: "$durationMs" },
                 },
               },
             ],
-            uniqueIps: [{ $group: { _id: "$ip" } }, { $count: "count" }],
+            uniqueIps: [
+              { $match: { eventType: { $ne: "pageview" } } },
+              { $group: { _id: "$ip" } },
+              { $count: "count" },
+            ],
             timeline: [
               {
                 $group: {
@@ -163,32 +235,67 @@ export const getTrafficOverview = CatchAsyncError(
                     },
                   },
                   requests: { $sum: 1 },
+                  pageViews: {
+                    $sum: { $cond: [{ $eq: ["$eventType", "pageview"] }, 1, 0] },
+                  },
                   uniqueIps: { $addToSet: "$ip" },
+                  unique: { $addToSet: visitorKeyExpression },
                 },
               },
               {
                 $project: {
                   date: "$_id",
                   requests: 1,
+                  pageViews: 1,
                   uniqueIps: { $size: "$uniqueIps" },
+                  uniqueVisitors: { $size: "$unique" },
                   _id: 0,
                 },
               },
               { $sort: { date: 1 } },
             ],
             countries: [
-              { $group: { _id: "$country", requests: { $sum: 1 } } },
+              {
+                $group: {
+                  _id: { $ifNull: ["$countryCode", { $ifNull: ["$country", "UNKNOWN"] }] },
+                  requests: { $sum: 1 },
+                  pageViews: {
+                    $sum: { $cond: [{ $eq: ["$eventType", "pageview"] }, 1, 0] },
+                  },
+                  unique: { $addToSet: visitorKeyExpression },
+                },
+              },
               { $sort: { requests: -1 } },
               { $limit: 20 },
-              { $project: { country: "$_id", requests: 1, _id: 0 } },
+              {
+                $project: {
+                  countryCode: "$_id",
+                  requests: 1,
+                  pageViews: 1,
+                  uniqueVisitors: { $size: "$unique" },
+                  _id: 0,
+                },
+              },
+            ],
+            devices: [
+              {
+                $group: {
+                  _id: { $ifNull: ["$deviceType", "unknown"] },
+                  visits: { $sum: 1 },
+                },
+              },
+              { $sort: { visits: -1 } },
+              { $project: { deviceType: "$_id", visits: 1, _id: 0 } },
             ],
             endpoints: [
+              { $match: { eventType: { $ne: "pageview" } } },
               { $group: { _id: "$endpoint", requests: { $sum: 1 } } },
               { $sort: { requests: -1 } },
               { $limit: 10 },
               { $project: { endpoint: "$_id", requests: 1, _id: 0 } },
             ],
             routeLatencies: [
+              { $match: { eventType: { $ne: "pageview" } } },
               routePercentileGroup,
               {
                 $sort: {
@@ -199,6 +306,7 @@ export const getTrafficOverview = CatchAsyncError(
               },
             ],
             routeStatuses: [
+              { $match: { eventType: { $ne: "pageview" } } },
               {
                 $group: {
                   _id: {
@@ -230,6 +338,7 @@ export const getTrafficOverview = CatchAsyncError(
               },
             ],
             statuses: [
+              { $match: { eventType: { $ne: "pageview" } } },
               { $group: { _id: "$statusCode", requests: { $sum: 1 } } },
               { $sort: { _id: 1 } },
               { $project: { statusCode: "$_id", requests: 1, _id: 0 } },
@@ -281,24 +390,32 @@ export const getTrafficOverview = CatchAsyncError(
           };
         }
       );
-      res.status(200).json({
+      const payload = {
         success: true,
         timezone: TIMEZONE,
         range: { from: range.from, to: range.to },
         totals: {
           requests: totals.requests ?? 0,
+          pageViews: totals.pageViews ?? 0,
           uniqueIps: result?.uniqueIps?.[0]?.count ?? 0,
+          uniqueVisitors: totals.unique?.length ?? 0,
           failedRequests: totals.failedRequests ?? 0,
           blockedRequests: totals.blockedRequests ?? 0,
           averageDurationMs: Math.round(totals.averageDurationMs ?? 0),
         },
         timeline: result?.timeline ?? [],
-        countries: result?.countries ?? [],
+        countries: (result?.countries ?? []).map((item: any) => ({
+          ...item,
+          country: countryDisplay(item.countryCode),
+        })),
+        devices: result?.devices ?? [],
         topEndpoints: result?.endpoints ?? [],
         statuses: result?.statuses ?? [],
         routeMetrics,
         processMetrics: getProcessMetrics(),
-      });
+      };
+      setAnalyticsCache(cacheKey, payload);
+      res.status(200).json(payload);
     } catch (error) {
       if (error instanceof ErrorHandler) return next(error);
       sendError(next, "Unable to load traffic analytics", error);
@@ -320,9 +437,10 @@ export const getTrafficIps = CatchAsyncError(
         match = { ...match, ip: ipaddr.process(rawSearch).toString() };
       }
 
+      const apiMatch = { ...match, eventType: { $ne: "pageview" } };
       const [ips, totalResult] = await Promise.all([
         TrafficLog.aggregate([
-          { $match: match },
+          { $match: apiMatch },
           {
             $group: {
               _id: "$ip",
@@ -338,7 +456,7 @@ export const getTrafficIps = CatchAsyncError(
           { $limit: limit },
         ]),
         TrafficLog.aggregate([
-          { $match: match },
+          { $match: apiMatch },
           { $group: { _id: "$ip" } },
           { $count: "total" },
         ]),
@@ -381,7 +499,7 @@ export const getTrafficIpDetails = CatchAsyncError(
       const range = dateRange(req);
       const [reputation, recentRequests, blockId] = await Promise.all([
         IPReputation.findOne({ ip }).lean(),
-        TrafficLog.find({ ...dateFilter(range), ip })
+        TrafficLog.find({ ...dateFilter(range), ip, eventType: { $ne: "pageview" } })
           .sort({ createdAt: -1 })
           .limit(50)
           .select("-_id -__v")
@@ -616,6 +734,18 @@ export const removeIpBlock = CatchAsyncError(
     } catch (error) {
       if (error instanceof ErrorHandler) return next(error);
       sendError(next, "Unable to remove IP block", error, 503);
+    }
+  }
+);
+
+export const recordTrafficPageView = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      recordPageView(req, req.body ?? {});
+      res.status(202).json({ success: true });
+    } catch (error) {
+      // Page-view collection is best effort and must never break the site.
+      sendError(next, "Unable to record page view", error);
     }
   }
 );

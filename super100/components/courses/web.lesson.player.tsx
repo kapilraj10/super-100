@@ -114,6 +114,16 @@ const vdoCipherHtml = (
       });
       video.addEventListener('timeupdate', function(){ post({ type: 'time', t: video.currentTime }); });
       video.addEventListener('ended', function(){ post({ type: 'ended' }); });
+      video.addEventListener('error', function(){
+        var err = video.error;
+        var code = err && err.code;
+        var msg = code === 3
+          ? 'This video could not be decoded on this device.'
+          : code === 4
+            ? 'This video format is not supported on this device.'
+            : 'Video playback failed.';
+        post({ type:'error', message: msg, code: code || 0 });
+      });
       video.addEventListener('loadeddata', publishCapabilities);
     } catch (e) {
       post({ type:'error', message:'Video settings could not be connected.' });
@@ -189,7 +199,7 @@ const youTubeHtml = (videoId: string, startAt: number, playbackRate: number) =>
             timer = setInterval(function(){ post({ type: 'time', t: yt.getCurrentTime() }); }, 5000);
           }
         },
-        onError: function(e){ post({ type: 'error', message: 'YouTube error ' + e.data }); }
+        onError: function(e){ post({ type: 'error', message: 'YouTube error ' + e.data, code: e.data }); }
       }
     });
   }

@@ -24,16 +24,17 @@ FROM node:24-alpine AS runner
 
 WORKDIR /app
 
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
 
-COPY --from=builder /app/package*.json ./
-# `next start` reads next.config.js at runtime — without it the image
-# optimizer has no allowed domains and every remote thumbnail 400s
-COPY --from=builder /app/next.config.js ./next.config.js
-COPY --from=builder /app/.next ./.next
+# `output: "standalone"` emits a minimal server plus only the traced deps.
 COPY --from=builder /app/public ./public
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+# Keep next.config.js for the runtime image optimizer allow-list.
+COPY --from=builder /app/next.config.js ./next.config.js
 
 EXPOSE 3000
 
-CMD ["npm", "start"]
+CMD ["node", "server.js"]

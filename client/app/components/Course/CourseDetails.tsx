@@ -252,7 +252,7 @@ const CourseDetails = ({ data, setRoute, setOpen: openAuthModal }: Props) => {
           <div className="lg:w-[380px] flex-shrink-0">
             <div className="lg:sticky lg:top-24">
               <div className="rounded-3xl border border-surface-100 dark:border-surface-800 bg-white dark:bg-surface-900 overflow-hidden shadow-soft-xl dark:shadow-none">
-                <CoursePlayer videoUrl={data?.demoUrl} title={data?.title} />
+                <CoursePlayer videoUrl={data?.demoUrl} title={data?.title} courseId={data?._id} demo />
                 <div className="p-6">
                   <div className="flex items-baseline gap-3 mb-1">
                     <p className="text-3xl font-bold font-Poppins text-navy dark:text-white">

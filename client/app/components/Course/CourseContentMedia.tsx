@@ -7,7 +7,7 @@ import {
   useGetCourseDetailsQuery,
 } from "@/redux/features/courses/coursesApi";
 import { format } from "timeago.js";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import {
   AiFillStar,
@@ -16,7 +16,7 @@ import {
   AiOutlineStar,
 } from "react-icons/ai";
 import { BiMessage } from "react-icons/bi";
-import { FiSend, FiLink, FiFileText, FiDownload } from "react-icons/fi";
+import { FiSend, FiLink, FiFileText, FiDownload, FiBookOpen } from "react-icons/fi";
 import { VscVerifiedFilled } from "react-icons/vsc";
 import Ratings from "@/app/utils/Ratings";
 import socketIO from "socket.io-client";
@@ -40,6 +40,8 @@ type Props = {
   notes?: any[];
   // flat indexes Previous/Next walk through (the chosen subject); all lessons when omitted
   lessonIndexes?: number[];
+  // when a subject is open, only show that subject's notes/slides
+  subjectFilter?: string;
 };
 
 const CourseContentMedia = ({
@@ -52,6 +54,7 @@ const CourseContentMedia = ({
   refetch,
   slides = [],
   notes = [],
+  subjectFilter,
 }: Props) => {
   const socketRef = useRef<ReturnType<typeof socketIO> | null>(null);
   const [activeBar, setactiveBar] = useState(0);
@@ -247,12 +250,25 @@ const CourseContentMedia = ({
   const nextIndex: number | undefined =
     position !== -1 && position < order.length - 1 ? order[position + 1] : undefined;
 
+  const noteGroups = useMemo(
+    () => groupMaterials(notes, subjectFilter),
+    [notes, subjectFilter],
+  );
+  const slideGroups = useMemo(
+    () => groupMaterials(slides, subjectFilter),
+    [slides, subjectFilter],
+  );
+  const showSubjectHeadings =
+    !subjectFilter && new Set(notes.concat(slides).map((m) => m.subject || "")).size > 1;
+
   return (
     <div className="w-full">
       <div className="rounded-2xl overflow-hidden ring-1 ring-surface-100 dark:ring-surface-800 shadow-soft dark:shadow-none">
         <CoursePlayer
           title={data[activeVideo]?.title}
           videoUrl={data[activeVideo]?.videoUrl}
+          courseId={id}
+          contentId={data?.[activeVideo]?._id}
         />
       </div>
 
@@ -533,84 +549,110 @@ const CourseContentMedia = ({
         </div>
       )}
 
-      {(slides.length > 0 || notes.length > 0) && (
+      {(slideGroups.length > 0 || noteGroups.length > 0) && (
         <div className="mt-8">
-          {notes.length > 0 && (
+          {noteGroups.length > 0 && (
             <div className="mb-6">
               <h3 className="text-[16px] font-[600] font-Poppins dark:text-white text-navy mb-3 flex items-center gap-2">
                 <FiFileText className="text-emerald-600" /> Course Notes
               </h3>
-              <div className="space-y-2">
-                {notes.map((note, index) => (
-                  <a
-                    key={index}
-                    href={note.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-3 p-3.5 rounded-xl bg-surface-50 dark:bg-surface-800/40 ring-1 ring-surface-100 dark:ring-surface-800 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-                  >
-                    <span className="w-9 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center shrink-0">
-                      <FiFileText className="text-emerald-600 dark:text-emerald-400" />
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-[14px] font-Poppins font-medium dark:text-white text-navy truncate">
-                        {note.title || `Note ${index + 1}`}
+              <div className="space-y-5">
+                {noteGroups.map((group) => (
+                  <div key={group.key}>
+                    <h4 className="mb-2 flex items-center gap-2 text-[12.5px] font-[600] font-Poppins uppercase tracking-wide text-surface-500 dark:text-surface-400">
+                      <FiBookOpen className="text-emerald-600 dark:text-emerald-400" size={14} />
+                      <span className="truncate">{groupTitle(group, showSubjectHeadings)}</span>
+                      <span className="ml-auto shrink-0 text-[11px] font-normal normal-case text-surface-400">
+                        {group.items.length}
                       </span>
-                      <span className="block text-[12px] font-Poppins text-surface-400 truncate">
-                        {note.url}
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-1.5 text-[12.5px] font-Poppins font-medium text-brand-600 dark:text-brand-400 shrink-0">
-                      <FiDownload /> Download
-                    </span>
-                  </a>
+                    </h4>
+                    <div className="space-y-2">
+                      {group.items.map((note, index) => (
+                        <a
+                          key={`${note.url}-${index}`}
+                          href={note.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-3 p-3.5 rounded-xl bg-surface-50 dark:bg-surface-800/40 ring-1 ring-surface-100 dark:ring-surface-800 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+                        >
+                          <span className="w-9 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center shrink-0">
+                            <FiFileText className="text-emerald-600 dark:text-emerald-400" />
+                          </span>
+                          <span className="flex-1 min-w-0">
+                            <span className="block text-[14px] font-Poppins font-medium dark:text-white text-navy truncate">
+                              {note.title || `Note ${index + 1}`}
+                            </span>
+                            <span className="block text-[12px] font-Poppins text-surface-400 truncate">
+                              {note.url}
+                            </span>
+                          </span>
+                          <span className="flex items-center gap-1.5 text-[12.5px] font-Poppins font-medium text-brand-600 dark:text-brand-400 shrink-0">
+                            <FiDownload /> Download
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
           )}
 
-          {slides.length > 0 && (
+          {slideGroups.length > 0 && (
             <div>
               <h3 className="text-[16px] font-[600] font-Poppins dark:text-white text-navy mb-3 flex items-center gap-2">
                 Slides
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {slides.map((slide, index) =>
-                  isSlideImage(slide.url) ? (
-                    <a
-                      key={index}
-                      href={slide.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="group relative rounded-xl overflow-hidden ring-1 ring-surface-100 dark:ring-surface-800 bg-surface-100 dark:bg-surface-800"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={slide.url}
-                        alt={slide.title || `Slide ${index + 1}`}
-                        className="w-full aspect-[16/10] object-cover group-hover:scale-105 transition-transform"
-                      />
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent px-3 py-2">
-                        <span className="text-[12px] font-Poppins font-medium text-white truncate block">
-                          {slide.title || `Slide ${index + 1}`}
-                        </span>
-                      </div>
-                    </a>
-                  ) : (
-                    <a
-                      key={index}
-                      href={slide.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex flex-col items-center justify-center gap-2 aspect-[16/10] rounded-xl bg-surface-50 dark:bg-surface-800/40 ring-1 ring-surface-100 dark:ring-surface-800 text-surface-400 hover:text-brand-600 transition-colors"
-                    >
-                      <FiFileText size={26} />
-                      <span className="text-[12px] font-Poppins text-center px-2 truncate max-w-full">
-                        {slide.title || `Slide ${index + 1}`}
+              <div className="space-y-5">
+                {slideGroups.map((group) => (
+                  <div key={group.key}>
+                    <h4 className="mb-2 flex items-center gap-2 text-[12.5px] font-[600] font-Poppins uppercase tracking-wide text-surface-500 dark:text-surface-400">
+                      <FiBookOpen className="text-brand-500" size={14} />
+                      <span className="truncate">{groupTitle(group, showSubjectHeadings)}</span>
+                      <span className="ml-auto shrink-0 text-[11px] font-normal normal-case text-surface-400">
+                        {group.items.length}
                       </span>
-                    </a>
-                  ),
-                )}
+                    </h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {group.items.map((slide, index) =>
+                        isSlideImage(slide.url) ? (
+                          <a
+                            key={`${slide.url}-${index}`}
+                            href={slide.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="group relative rounded-xl overflow-hidden ring-1 ring-surface-100 dark:ring-surface-800 bg-surface-100 dark:bg-surface-800"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={slide.url}
+                              alt={slide.title || `Slide ${index + 1}`}
+                              className="w-full aspect-[16/10] object-cover group-hover:scale-105 transition-transform"
+                            />
+                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent px-3 py-2">
+                              <span className="text-[12px] font-Poppins font-medium text-white truncate block">
+                                {slide.title || `Slide ${index + 1}`}
+                              </span>
+                            </div>
+                          </a>
+                        ) : (
+                          <a
+                            key={`${slide.url}-${index}`}
+                            href={slide.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex flex-col items-center justify-center gap-2 aspect-[16/10] rounded-xl bg-surface-50 dark:bg-surface-800/40 ring-1 ring-surface-100 dark:ring-surface-800 text-surface-400 hover:text-brand-600 transition-colors"
+                          >
+                            <FiFileText size={26} />
+                            <span className="text-[12px] font-Poppins text-center px-2 truncate max-w-full">
+                              {slide.title || `Slide ${index + 1}`}
+                            </span>
+                          </a>
+                        ),
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -622,6 +664,44 @@ const CourseContentMedia = ({
 
 const isSlideImage = (url: string) =>
   /\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(url);
+
+type MaterialGroup = {
+  key: string;
+  subject: string;
+  unit: string;
+  chapter: string;
+  items: any[];
+};
+
+// group notes/slides by subject → unit → chapter (mirrors the lesson list)
+const groupMaterials = (
+  items: any[] = [],
+  subjectFilter?: string,
+): MaterialGroup[] => {
+  const groups: MaterialGroup[] = [];
+  const byKey = new Map<string, MaterialGroup>();
+  for (const item of items) {
+    const subject = String(item?.subject ?? "").trim();
+    if (subjectFilter && subject !== subjectFilter) continue;
+    const unit = String(item?.unit ?? "").trim();
+    const chapter = String(item?.chapter ?? "").trim();
+    const key = `${subject}\u0000${unit}\u0000${chapter}`;
+    let group = byKey.get(key);
+    if (!group) {
+      group = { key, subject, unit, chapter, items: [] };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups;
+};
+
+const groupTitle = (group: MaterialGroup, showSubject: boolean) => {
+  const path = [group.unit, group.chapter].filter(Boolean).join(" › ");
+  const parts = showSubject && group.subject ? [group.subject, path] : [path];
+  return parts.filter(Boolean).join(" · ") || "General";
+};
 
 const CommentReply = ({
   data,

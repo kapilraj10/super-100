@@ -99,6 +99,9 @@ export const rebuildCourseMirror = async (courseId: string): Promise<void> => {
             title: item.title,
             public_id: item.file.public_id,
             url: item.file.url,
+            subject: subject.name,
+            unit: chapter.unit ?? "",
+            chapter: chapter.title,
           };
           (item.materialKind === "slide" ? slides : notes).push(entry);
         }
@@ -112,6 +115,54 @@ export const rebuildCourseMirror = async (courseId: string): Promise<void> => {
   );
   // public course detail is cached per id
   await redis.del(String(courseId)).catch(() => undefined);
+};
+
+// notes/slides mirrored before hierarchy was stored on materials lack
+// subject/unit/chapter. Fill them in from the originating Content → Chapter →
+// Subject so older batches also group chapter-wise, without a migration.
+export const enrichMaterialHierarchy = async (materials: any[]): Promise<any[]> => {
+  const list = (materials ?? []).map((m) => (m?.toObject ? m.toObject() : { ...m }));
+  if (!list.length) return list;
+
+  const ids = list
+    .map((m) => m?._id)
+    .filter((id) => mongoose.Types.ObjectId.isValid(id));
+  if (!ids.length) return list;
+
+  const contents = await ContentModel.find({ _id: { $in: ids }, type: "pdf" })
+    .select("chapterId")
+    .lean();
+  if (!contents.length) return list;
+
+  const contentById = new Map(contents.map((c: any) => [String(c._id), c]));
+  const chapterIds = [
+    ...new Set(contents.map((c: any) => String(c.chapterId))),
+  ].filter((id) => mongoose.Types.ObjectId.isValid(id));
+  const chapters = await ChapterModel.find({ _id: { $in: chapterIds } }).lean();
+  const chapterById = new Map(chapters.map((c: any) => [String(c._id), c]));
+
+  const subjectIds = [
+    ...new Set(chapters.map((c: any) => String(c.subjectId))),
+  ].filter((id) => mongoose.Types.ObjectId.isValid(id));
+  const subjects = await SubjectModel.find({ _id: { $in: subjectIds } })
+    .select("name")
+    .lean();
+  const subjectById = new Map(subjects.map((s: any) => [String(s._id), s]));
+
+  return list.map((material) => {
+    if (material.subject || material.unit || material.chapter) return material;
+    const content: any = contentById.get(String(material._id));
+    if (!content) return material;
+    const chapter: any = chapterById.get(String(content.chapterId));
+    if (!chapter) return material;
+    const subject: any = subjectById.get(String(chapter.subjectId));
+    return {
+      ...material,
+      subject: subject?.name ?? "",
+      unit: chapter.unit ?? "",
+      chapter: chapter.title ?? "",
+    };
+  });
 };
 
 export const batchesWithSubject = async (subjectId: string) =>

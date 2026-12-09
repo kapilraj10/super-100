@@ -11,6 +11,15 @@ export const ErrorMiddleware = (
   err.statusCode = err.statusCode || 500;
   err.message = err.message || "Internal server error";
 
+  // express.json() body issues — keep them as 4xx, not 500
+  if (err.type === "entity.too.large") {
+    err = new ErrorHandler("Request body is too large", 413);
+  }
+
+  if (err.type === "entity.parse.failed") {
+    err = new ErrorHandler("Invalid JSON body", 400);
+  }
+
   // wrong mongodb id error
   if (err.name === "CastError") {
     const message = `Resource not found. Invalid: ${err.path}`;

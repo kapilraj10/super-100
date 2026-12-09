@@ -39,10 +39,13 @@ import SubjectModel from "../models/subject.model";
 import {
   rebuildCourseMirror,
   syncSubjectLiveClassAudience,
+  enrichMaterialHierarchy,
 } from "../services/subject.service";
 import {
   resolvePrivateMediaUrl,
   resolvePrivateMaterial,
+  privateMediaObjectKeyFromValue,
+  signPrivateMediaKey,
 } from "../utils/privateMedia";
 
 // subject-based batches: content is managed per subject, so the legacy
@@ -589,16 +592,24 @@ export const getCourseByUser = CatchAsyncError(
           : 0;
       }
 
+      const [slides, notes] = await Promise.all([
+        enrichMaterialHierarchy(course.slides ?? []),
+        enrichMaterialHierarchy(course.notes ?? []),
+      ]);
+      // subject-wise buyers see the material for the subjects they own; a
+      // full-access buyer sees everything
+      const canSeeMaterial = (item: any) =>
+        access.full ||
+        Boolean(item.subject && access.subjects.includes(item.subject));
+      const visibleSlides = slides.filter(canSeeMaterial);
+      const visibleNotes = notes.filter(canSeeMaterial);
+
       res.status(200).json({
         success: true,
         content,
         progress,
-        slides: access.full
-          ? await Promise.all((course.slides ?? []).map(resolvePrivateMaterial))
-          : [],
-        notes: access.full
-          ? await Promise.all((course.notes ?? []).map(resolvePrivateMaterial))
-          : [],
+        slides: await Promise.all(visibleSlides.map(resolvePrivateMaterial)),
+        notes: await Promise.all(visibleNotes.map(resolvePrivateMaterial)),
         access: {
           full: access.full,
           subjects: access.subjects,
@@ -1338,6 +1349,46 @@ export const generateVideoUrl = CatchAsyncError(
 );
 
 const VDOPLAYER_API = "https://dev.vdocipher.com/api";
+
+// Refresh a private R2 playback URL that may have expired during a long watch
+// or seek. The client sends the expired signed URL plus course/content identity;
+// we re-authorize access and mint a fresh signed URL for the same R2 object.
+export const refreshVideoPlaybackUrl = CatchAsyncError(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const raw = req.body?.url ?? req.body?.videoUrl ?? req.body?.key;
+    const key = privateMediaObjectKeyFromValue(raw);
+    if (!key || (!key.startsWith("videos/") && !key.startsWith("hls/") && !key.startsWith("subtitles/"))) {
+      return next(new ErrorHandler("A valid private video URL is required", 400));
+    }
+
+    const courseId = String(req.body?.courseId ?? "");
+    const contentId = String(req.body?.contentId ?? "");
+    const demo = req.body?.demo === true;
+
+    let allowed = false;
+    if (demo && courseId && mongoose.Types.ObjectId.isValid(courseId)) {
+      const course = await CourseModel.findById(courseId).select("demoUrl");
+      const demoKey = privateMediaObjectKeyFromValue(course?.demoUrl);
+      allowed = Boolean(course && demoKey === key);
+    } else if (courseId && contentId && mongoose.Types.ObjectId.isValid(courseId) && mongoose.Types.ObjectId.isValid(contentId)) {
+      const course = await CourseModel.findById(courseId).select("courseData");
+      const lesson = (course?.courseData ?? []).find((item: any) => String(item._id) === contentId);
+      const lessonKey = privateMediaObjectKeyFromValue(lesson?.videoUrl);
+      if (course && lesson && lessonKey === key) {
+        const access = await effectiveCourseAccess(req.user, course);
+        const subject = String((lesson as any).subject ?? "").trim();
+        allowed = access.full || Boolean(subject && access.subjects.includes(subject));
+      }
+    }
+
+    if (!allowed) {
+      return next(new ErrorHandler("You are not eligible to access this video", 403));
+    }
+
+    const url = await signPrivateMediaKey(key);
+    res.status(200).json({ success: true, video: { url, key } });
+  }
+);
 
 // Resolve a VdoCipher video ID into a directly playable stream URL for native
 // players (ExoPlayer/Media3 on Android). The web app plays VdoCipher through an

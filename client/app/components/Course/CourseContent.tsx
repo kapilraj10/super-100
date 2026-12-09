@@ -222,6 +222,7 @@ const CourseContent = ({ id, user }: Props) => {
                     slides={slides}
                     notes={notes}
                     lessonIndexes={current?.indexes}
+                    subjectFilter={current?.name}
                   />
                 </div>
                 {/* chapter list: beside the player on desktop, below it on mobile */}

@@ -51,6 +51,11 @@ interface ICourseMaterial {
   title: string;
   public_id: string;
   url: string;
+  // curriculum hierarchy (subject-based batches): mirrors the content's
+  // subject → unit → chapter so notes/slides can be grouped chapter-wise.
+  subject?: string;
+  unit?: string;
+  chapter?: string;
 }
 
  export interface ICourse extends Document {
@@ -197,6 +202,9 @@ const courseSchema = new Schema<ICourse>({
        title: String,
        public_id: String,
        url: String,
+       subject: { type: String, default: "" },
+       unit: { type: String, default: "" },
+       chapter: { type: String, default: "" },
      },
    ],
    notes: [
@@ -204,6 +212,9 @@ const courseSchema = new Schema<ICourse>({
        title: String,
        public_id: String,
        url: String,
+       subject: { type: String, default: "" },
+       unit: { type: String, default: "" },
+       chapter: { type: String, default: "" },
      },
    ],
    subjects: [

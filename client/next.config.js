@@ -79,6 +79,8 @@ if (process.env.ENABLE_HSTS === "true") {
 }
 
 const nextConfig = {
+  // Ship a minimal self-contained server instead of the whole node_modules.
+  output: "standalone",
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

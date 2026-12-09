@@ -1162,6 +1162,10 @@ export interface CourseMaterial {
   title: string;
   public_id?: string;
   url: string;
+  // curriculum hierarchy for chapter-wise grouping (empty on older courses)
+  subject?: string;
+  unit?: string;
+  chapter?: string;
 }
 interface ContentEnvelope extends ApiEnvelope {
   content: CourseLecture[];
@@ -1461,6 +1465,30 @@ export async function resolveVideoSource(videoUrl?: string): Promise<string | nu
     return url;
   }
   return null;
+}
+
+export const isPrivateR2PlaybackUrl = (value?: string | null): boolean =>
+  typeof value === "string" &&
+  (/\/api\/v1\/media\/(videos|hls|subtitles)\//.test(value) ||
+    /\.r2\.cloudflarestorage\.com\//.test(value));
+
+export async function refreshVideoPlaybackUrl(payload: {
+  url: string;
+  courseId?: string;
+  contentId?: string;
+  demo?: boolean;
+  videoId?: string;
+}): Promise<string> {
+  const data = await request("/refresh-video-playback-url", {
+    method: "POST",
+    body: payload,
+    auth: true,
+  });
+  const url = (data as any)?.video?.url;
+  if (typeof url !== "string" || !url) {
+    throw new ApiError("Could not refresh video URL.", 500);
+  }
+  return url;
 }
 
 // ---------------------------------------------------------------------------
