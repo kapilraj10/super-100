@@ -229,6 +229,8 @@ const courseSchema = new Schema<ICourse>({
 },{timestamps: true});
 
 
+// Quiz start also supports courses that reference a quiz without its own courseId.
+courseSchema.index({ quizzes: 1 }, { sparse: true });
 const CourseModel: Model<ICourse> = mongoose.model("Course", courseSchema);
 
 export default CourseModel;

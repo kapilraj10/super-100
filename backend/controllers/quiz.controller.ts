@@ -15,16 +15,8 @@ import mongoose from "mongoose";
 import ExcelJS from "exceljs";
 import { uploadMedia } from "../utils/media";
 import { cachedQuizData, invalidateQuizCache } from "../utils/quizCache";
-
-// public shape of a question — never leaks correctIndex/explanation
-const toPublicQuestion = (q: IQuiz["questions"][number]) => ({
-  questionText: q.questionText,
-  image: q.image ?? "",
-  options: q.options,
-  optionImages: q.optionImages ?? [],
-  marks: q.marks,
-  timePerQuestion: q.timePerQuestion,
-});
+import { randomUUID } from "crypto";
+import { toPublicQuestion } from "../utils/quizQuestions";
 
 export const toPublicQuiz = (quiz: IQuiz) => {
   const obj = quiz.toObject({ virtuals: true }) as any;
@@ -73,7 +65,13 @@ const quizSummaryProjection = {
       $map: {
         input: { $ifNull: ["$questions", []] },
         as: "question",
-        in: { $ifNull: ["$$question.marks", 0] },
+        in: {
+          $cond: [
+            { $eq: [{ $type: "$$question.marks" }, "missing"] },
+            1,
+            { $ifNull: ["$$question.marks", 0] },
+          ],
+        },
       },
     },
   },
@@ -262,6 +260,9 @@ export const editQuiz = CatchAsyncError(
         quiz.questions = data.questions as IQuiz["questions"];
       }
 
+      if (quiz.isModified("questions") || quiz.isModified("negativeMarking")) {
+        quiz.contentRevision = randomUUID();
+      }
       await quiz.save();
       await invalidateQuizCache();
 
@@ -304,11 +305,11 @@ export const deleteQuiz = CatchAsyncError(
 export const getAllQuizzes = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { category, examType, premium } = req.query as {
-        category?: string;
-        examType?: string;
-        premium?: string;
-      };
+      const { category, examType, premium } = req.query;
+      if ([category, examType, premium].some((value) =>
+        value !== undefined && (typeof value !== "string" || value.length > 160))) {
+        return next(new ErrorHandler("Invalid quiz filter", 400));
+      }
 
       const query: Record<string, unknown> = { isActive: true };
       if (category) query.category = category;
@@ -331,7 +332,8 @@ export const getAllQuizzes = CatchAsyncError(
         quizzes: quizzes.map(withMockStatus),
       });
     } catch (error: any) {
-      return next(new ErrorHandler(error.message, 500));
+      console.error(JSON.stringify({ event: "quiz.catalog_failed", error: error?.name }));
+      return next(new ErrorHandler("Could not load quizzes. Please retry.", 503));
     }
   }
 );
@@ -346,7 +348,18 @@ export const getSingleQuiz = CatchAsyncError(
         return next(new ErrorHandler("Quiz not found", 404));
       }
 
-      const quiz = await cachedQuizData(`one:${id}`, async () => {
+      const summary = req.query.summary === "true";
+      const quiz = await cachedQuizData(`one:${id}:${summary ? "summary" : "full"}`, async () => {
+        if (summary) {
+          const [metadata] = await QuizModel.aggregate([
+            { $match: {
+              _id: new mongoose.Types.ObjectId(id),
+              $or: [{ isActive: true }, { isActive: { $exists: false } }],
+            } },
+            { $project: quizSummaryProjection },
+          ]).option({ maxTimeMS: 5000 });
+          return metadata ?? null;
+        }
         const doc = await QuizModel.findById(id);
         return doc && doc.isActive ? toPublicQuiz(doc) : null;
       });
@@ -360,7 +373,8 @@ export const getSingleQuiz = CatchAsyncError(
         quiz: withMockStatus(quiz),
       });
     } catch (error: any) {
-      return next(new ErrorHandler(error.message, 500));
+      console.error(JSON.stringify({ event: "quiz.details_failed", error: error?.name }));
+      return next(new ErrorHandler("Could not load the quiz. Please retry.", 503));
     }
   }
 );
@@ -620,7 +634,8 @@ export const bulkImportQuiz = CatchAsyncError(
       }
 
       const workbook = new ExcelJS.Workbook();
-      await workbook.xlsx.load(req.file.buffer);
+      // Pass an ArrayBuffer covering exactly the uploaded bytes.
+      await workbook.xlsx.load(new Uint8Array(req.file.buffer).buffer);
 
       // Try "Quiz Import" sheet first, fall back to first sheet
       const sheet =

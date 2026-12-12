@@ -13,6 +13,7 @@ export const QUIZ_CACHE_TTL_SECONDS = 4 * 60 * 60;
 const VERSION_KEY = "quiz:cache:version";
 
 const currentVersion = async () => (await redis.get(VERSION_KEY)) || "0";
+const pendingLoads = new Map<string, Promise<unknown>>();
 
 // returns the cached value, or runs `load`, caches its result and returns it.
 // Redis being down never breaks the endpoint — it just falls back to MongoDB.
@@ -29,15 +30,23 @@ export const cachedQuizData = async <T>(
     fullKey = null;
   }
 
-  const value = await load();
-
-  // don't cache "not found" so a quiz created/activated later shows up
-  if (fullKey && value !== null && value !== undefined) {
-    redis
-      .set(fullKey, JSON.stringify(value), "EX", QUIZ_CACHE_TTL_SECONDS)
-      .catch(() => {});
+  if (!fullKey || pendingLoads.size >= 64) return load();
+  const keyForLoad = fullKey;
+  const pending = pendingLoads.get(keyForLoad);
+  if (pending) return pending as Promise<T>;
+  const task = (async () => {
+    const value = await load();
+    if (value !== null && value !== undefined) {
+      redis.set(keyForLoad, JSON.stringify(value), "EX", QUIZ_CACHE_TTL_SECONDS).catch(() => {});
+    }
+    return value;
+  })();
+  pendingLoads.set(keyForLoad, task);
+  try {
+    return await task;
+  } finally {
+    pendingLoads.delete(keyForLoad);
   }
-  return value;
 };
 
 // call after any write to quizzes; old-version keys expire on their own TTL

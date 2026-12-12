@@ -27,7 +27,7 @@ const ResultPage: FC<Props> = ({ params }) => {
   const [route, setRoute] = useState("Login");
   const [showReview, setShowReview] = useState(true);
 
-  const { data, isLoading } = useGetAttemptQuery(params.id);
+  const { data, isLoading, isError, refetch } = useGetAttemptQuery(params.id);
   const attempt = data?.attempt;
 
 
@@ -53,7 +53,12 @@ const ResultPage: FC<Props> = ({ params }) => {
           <Heading title="Quiz result" description="Your quiz result and answer review." keywords="Result" />
           <Header open={open} setOpen={setOpen} activeItem={99} setRoute={setRoute} route={route} />
           <div className="container-narrow py-24 text-center font-Poppins text-surface-500">
-            This attempt has not been completed yet.
+            {isError ? (
+              <>
+                <p>Couldn’t load your result. Check your connection and retry.</p>
+                <button className="mt-4 underline" onClick={() => void refetch()}>Retry</button>
+              </>
+            ) : "This attempt has not been completed yet."}
           </div>
           <Footer />
         </Protected>
@@ -142,13 +147,13 @@ const ResultPage: FC<Props> = ({ params }) => {
 
           {/* CTAs */}
           <div className="flex flex-wrap gap-3 justify-center mb-10">
-            <button
+            {questions.length > 0 && <button
               onClick={() => setShowReview((s) => !s)}
               className="inline-flex items-center justify-center gap-2 h-11 px-6 bg-brand-600 text-white text-sm font-semibold font-Poppins rounded-xl hover:bg-brand-700 transition-all active:scale-[0.98]"
             >
               <FiChevronDown size={16} className={showReview ? "rotate-180 transition-transform" : "transition-transform"} />
               {showReview ? "Hide Review" : "Review Answers"}
-            </button>
+            </button>}
             <Link
               href="/quizzes"
               className="inline-flex items-center justify-center gap-2 h-11 px-6 border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 text-sm font-semibold font-Poppins rounded-xl hover:bg-surface-50 dark:hover:bg-surface-800 transition-all"
@@ -166,6 +171,11 @@ const ResultPage: FC<Props> = ({ params }) => {
           </div>
 
           {/* Review section */}
+          {attempt.reviewUnavailable && (
+            <p className="mb-6 text-center font-Poppins text-sm text-surface-500">
+              Answer review is unavailable because the quiz questions have changed.
+            </p>
+          )}
           {showReview && questions.length > 0 && (
             <div className="space-y-4 pb-8">
               <h2 className="text-lg font-bold text-navy dark:text-white font-Poppins flex items-center gap-2">

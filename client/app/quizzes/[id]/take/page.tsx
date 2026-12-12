@@ -1,17 +1,18 @@
 "use client";
 import React, { FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Protected from "../../../hooks/useProtected";
+import useAuthState from "../../../hooks/useAuthState";
 import Heading from "../../../../app/utils/Heading";
 import Loader from "../../../../app/components/Loader/Loader";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import {
-  useGetQuizQuery,
   useStartAttemptMutation,
   useSubmitAttemptMutation,
 } from "@/redux/features/quiz/quizzesApi";
 import { FiFlag, FiChevronLeft, FiChevronRight, FiSend, FiGrid, FiX } from "react-icons/fi";
 import Image from "next/image";
+import { quizError, readQuizDraft, saveQuizDraft } from "@/app/components/Quiz/quizDraft";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -20,82 +21,104 @@ const QuizTakePage: FC = () => {
   const params: any = useParams();
   const quizId = params?.id as string;
 
-  const { data, isLoading, isError } = useGetQuizQuery(quizId, {
-    skip: !quizId,
-  });
+  const { user } = useAuthState();
+  const userId = user?._id;
+  const draftKey = userId && quizId ? `quiz-draft:${userId}:${quizId}` : "";
   const [startAttempt] = useStartAttemptMutation();
   const [submitAttempt, { isLoading: submitting }] = useSubmitAttemptMutation();
 
-  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [session, setSession] = useState<{ key: string; attemptId: string; deadline: number; quiz: any } | null>(null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
+  const selections = useRef<Record<number, number>>({});
   const [current, setCurrent] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [showNavSheet, setShowNavSheet] = useState(false);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
+  const [startError, setStartError] = useState("");
+  const [startRetry, setStartRetry] = useState(0);
   const submittedRef = useRef(false);
+  const autoSubmittedRef = useRef(false);
+  const pendingStart = useRef<{ key: string; promise: Promise<any> }>();
 
-  const quiz = data?.quiz;
+  const activeSession = session?.key === draftKey ? session : null;
+  const quiz = activeSession?.quiz;
+  const attemptId = activeSession?.attemptId;
   const questions: any[] = quiz?.questions ?? [];
 
   useEffect(() => {
-    if (!quiz || attemptId) return;
+    if (!draftKey) return;
+    const key = `${draftKey}:${startRetry}`;
     let cancelled = false;
-    void (async () => {
-      try {
-        const result = await startAttempt(quizId).unwrap();
-        if (!cancelled) {
-          setAttemptId(result.attempt._id);
-          setSecondsLeft(result.attempt.timeRemaining ?? quiz.durationMinutes * 60);
-          const restored: Record<number, number> = {};
-          (result.attempt.answers ?? []).forEach((a: any) => {
-            restored[a.questionIndex] = a.selectedIndex;
-          });
-          setAnswers(restored);
-        }
-      } catch (err: any) {
-        if (!cancelled) {
-          toast.error(err?.data?.message || "Couldn't start the quiz. Please try again.");
-          router.push("/quizzes");
-        }
+    const draft = readQuizDraft(draftKey);
+    if (pendingStart.current?.key !== key) {
+      pendingStart.current = {
+        key,
+        promise: startAttempt({ quizId, resumeAttemptId: draft?.attemptId }).unwrap(),
+      };
+    }
+    void pendingStart.current.promise.then((result) => {
+      if (cancelled) return;
+      if (result.completedAttemptId) {
+        saveQuizDraft(draftKey, null);
+        router.replace(`/results/${result.completedAttemptId}`);
+        return;
       }
-    })();
+
+      const id = result.attempt._id;
+      const restored = draft && draft.attemptId === id ? draft.answers : {};
+      if (draft && draft.attemptId !== id) toast("Your previous attempt ended. A new attempt has started.");
+      const remaining = result.attempt.timeRemaining ?? result.quiz.durationMinutes * 60;
+      selections.current = restored;
+      saveQuizDraft(draftKey, { attemptId: id, answers: restored });
+      setAnswers(restored);
+      setCurrent(0);
+      setSecondsLeft(remaining);
+      submittedRef.current = false;
+      autoSubmittedRef.current = false;
+      setSession({ key: draftKey, attemptId: id, deadline: Date.now() + remaining * 1000, quiz: result.quiz });
+    }, (err) => {
+      if (!cancelled) setStartError(quizError(err, "Couldn’t start the quiz. Check your connection and retry."));
+    });
     return () => {
       cancelled = true;
     };
-  }, [quiz, quizId]);
+  }, [draftKey, quizId, router, startAttempt, startRetry]);
 
   const handleSubmit = useCallback(async () => {
     if (!attemptId || submittedRef.current) return;
     submittedRef.current = true;
-    const answerList = Object.entries(answers).map(([qi, sel]) => ({
-      questionIndex: Number(qi),
-      selectedIndex: sel,
+    const answerList = Object.entries(selections.current).map(([questionIndex, selectedIndex]) => ({
+      questionIndex: Number(questionIndex),
+      selectedIndex,
     }));
     try {
-      const result = await submitAttempt({
-        attemptId,
-        answers: answerList,
-        timeTaken: undefined,
-      }).unwrap();
+      const result = await submitAttempt({ attemptId, answers: answerList }).unwrap();
+      saveQuizDraft(draftKey, null);
       toast.success("Quiz submitted.");
-      // the API responds with { success, result: { _id, ... } }
-      const resultId = result?.result?._id ?? attemptId;
-      router.push(`/results/${resultId}`);
-    } catch (err: any) {
+      router.replace(`/results/${result.result._id}`);
+    } catch (err) {
       submittedRef.current = false;
-      toast.error(err?.data?.message || "Couldn't submit your quiz. Check your connection and try again.");
+      toast.error(quizError(err, "Couldn’t confirm submission. Check your connection and retry."));
     }
-  }, [attemptId, answers]);
+  }, [attemptId, draftKey, router, submitAttempt]);
 
   useEffect(() => {
-    if (secondsLeft === null || submittedRef.current) return;
-    if (secondsLeft <= 0) {
-      void handleSubmit();
-      return;
-    }
-    const t = setTimeout(() => setSecondsLeft((s) => (s ?? 1) - 1), 1000);
-    return () => clearTimeout(t);
-  }, [secondsLeft, handleSubmit]);
+    if (!activeSession) return;
+    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((activeSession.deadline - Date.now()) / 1000)));
+    const timer = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    tick();
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [activeSession]);
+
+  useEffect(() => {
+    if (!attemptId || secondsLeft !== 0 || autoSubmittedRef.current) return;
+    autoSubmittedRef.current = true;
+    void handleSubmit();
+  }, [attemptId, secondsLeft, handleSubmit]);
 
   const formatTime = (total: number) => {
     const m = Math.floor(total / 60);
@@ -107,8 +130,11 @@ const QuizTakePage: FC = () => {
   const question = questions[current];
 
   const selectAnswer = (index: number) => {
-    if (!question) return;
-    setAnswers((prev) => ({ ...prev, [current]: index }));
+    if (!question || !activeSession || Date.now() >= activeSession.deadline || submittedRef.current) return;
+    const next = { ...selections.current, [current]: index };
+    selections.current = next;
+    setAnswers(next);
+    saveQuizDraft(draftKey, { attemptId: activeSession.attemptId, answers: next });
   };
 
   const getQuestionStatus = (i: number) => {
@@ -117,22 +143,21 @@ const QuizTakePage: FC = () => {
     return "unanswered";
   };
 
-  // a missing/removed quiz would otherwise spin on the loader forever
-  if (!isLoading && (isError || !quiz)) {
+  if (startError && !quiz) {
     return (
       <div className="min-h-screen bg-white dark:bg-surface-900">
         <Protected>
           <Heading title="Quiz not found" description="Quiz unavailable." keywords="Quiz" />
           <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 px-6 text-center">
-            <h1 className="text-xl font-bold font-Josefin text-navy dark:text-white">Quiz not available</h1>
+            <h1 className="text-xl font-bold font-Josefin text-navy dark:text-white">Couldn’t start quiz</h1>
             <p className="max-w-md text-sm font-Poppins text-surface-500 dark:text-surface-400">
-              This quiz may have been removed, or the link is incorrect.
+              {startError}
             </p>
             <button
-              onClick={() => router.push("/quizzes")}
+              onClick={() => { setStartError(""); setStartRetry((retry) => retry + 1); }}
               className="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold font-Poppins"
             >
-              Back to quizzes
+              Retry
             </button>
           </div>
         </Protected>
@@ -140,7 +165,7 @@ const QuizTakePage: FC = () => {
     );
   }
 
-  if (isLoading || !quiz) {
+  if (!quiz) {
     return (
       <div className="min-h-screen bg-white dark:bg-surface-900">
         <Protected>
@@ -161,7 +186,7 @@ const QuizTakePage: FC = () => {
           <div className="container-main py-3 flex items-center justify-between gap-3">
             <button
               onClick={() => {
-                if (window.confirm("Exit the quiz? Your answers so far will be saved.")) {
+                if (window.confirm("Exit the quiz? The timer will continue running.")) {
                   router.push(`/quizzes/${quizId}`);
                 }
               }}

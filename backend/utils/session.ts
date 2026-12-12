@@ -123,6 +123,16 @@ export const getOwnedSession = async (
   return session && String(session.userId) === String(userId) ? session : null;
 };
 
+export const getSessionUser = async (userId: string, sessionId: string) => {
+  const [rawSession, cachedUser, legacyUser] = await redis.mget(
+    userSessionKey(userId, sessionId), userCacheKey(userId), userId,
+  );
+  const session: UserSession | null = rawSession ? JSON.parse(rawSession) : null;
+  if (!session || String(session.userId) !== String(userId)) return { session: null, user: null };
+  const rawUser = cachedUser ?? legacyUser;
+  return { session, user: rawUser ? JSON.parse(rawUser) : null };
+};
+
 export const setSessionRefreshState = async (
   userId: string,
   sessionId: string,

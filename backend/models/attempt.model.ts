@@ -8,7 +8,10 @@ export interface IAttemptAnswer {
 export interface IAttempt extends Document {
   userId: string;
   quizId: string;
-  status: "in-progress" | "completed";
+  status: "in-progress" | "completed" | "expired";
+  activeSlot?: boolean;
+  expiresAt?: Date;
+  quizRevision?: string;
   answers: IAttemptAnswer[];
   score: number;
   totalMarks: number;
@@ -35,9 +38,12 @@ const attemptSchema = new Schema<IAttempt>(
     },
     status: {
       type: String,
-      enum: ["in-progress", "completed"],
+      enum: ["in-progress", "completed", "expired"],
       default: "in-progress",
     },
+    activeSlot: Boolean,
+    expiresAt: Date,
+    quizRevision: String,
     answers: [
       {
         questionIndex: { type: Number, required: true },
@@ -58,6 +64,12 @@ const attemptSchema = new Schema<IAttempt>(
 );
 
 attemptSchema.index({ userId: 1, quizId: 1, createdAt: -1 });
+attemptSchema.index({ userId: 1, quizId: 1, status: 1, createdAt: -1 });
+export const ACTIVE_ATTEMPT_INDEX = "one_active_quiz_attempt";
+attemptSchema.index(
+  { userId: 1, quizId: 1 },
+  { name: ACTIVE_ATTEMPT_INDEX, unique: true, partialFilterExpression: { activeSlot: true } },
+);
 
 const AttemptModel: Model<IAttempt> = mongoose.model("Attempt", attemptSchema);
 

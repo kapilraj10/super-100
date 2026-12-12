@@ -40,24 +40,26 @@ export const quizzesApi = apiSlice.injectEndpoints({
     }),
     getQuiz: builder.query({
       query: (id) => ({
-        url: `get-quiz/${id}`,
+        url: `get-quiz/${id}?summary=true`,
         method: "GET",
         credentials: "include" as const,
       }),
     }),
     startAttempt: builder.mutation({
-      query: (quizId) => ({
+      query: ({ quizId, resumeAttemptId }: { quizId: string; resumeAttemptId?: string }) => ({
         url: "start-attempt",
         method: "POST",
-        body: { quizId },
+        timeout: 15_000,
+        body: { quizId, resumeAttemptId },
         credentials: "include" as const,
       }),
     }),
     submitAttempt: builder.mutation({
-      query: ({ attemptId, answers, timeTaken }) => ({
+      query: ({ attemptId, answers }) => ({
         url: `attempts/${attemptId}/submit`,
         method: "POST",
-        body: { answers, timeTaken },
+        timeout: 15_000,
+        body: { answers },
         credentials: "include" as const,
       }),
     }),

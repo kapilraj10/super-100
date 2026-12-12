@@ -2,7 +2,7 @@ import { createHmac } from "crypto";
 import { Request, RequestHandler, Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import RedisStore, { RedisReply } from "rate-limit-redis";
-import { verifyAccessToken } from "./token";
+import { verifyRequestAccessToken } from "./token";
 import { redis } from "./redis";
 import ErrorHandler from "./ErrorHandler";
 import { getVerifiedClientIp } from "./proxySecurity";
@@ -136,7 +136,7 @@ const authenticatedUserId = (req: Request): string | null => {
   if (typeof token !== "string" || !token) return null;
 
   try {
-    const decoded = verifyAccessToken(token);
+    const decoded = verifyRequestAccessToken(req, token);
     return typeof decoded.id === "string" && decoded.id ? decoded.id : null;
   } catch {
     return null;
@@ -249,10 +249,14 @@ export const createRateLimiter = ({
   return timeMiddleware(`rate-limit:${name}`, rateLimiter);
 };
 
+const userScopedQuizPath = /^\/(?:start-attempt|attempts\/[a-f0-9]{24}(?:\/submit)?|get-quiz\/[a-f0-9]{24}|my-attempts)\/?$/i;
 export const globalLimiter = createRateLimiter({
   name: "global",
   ...LIMITS.global,
-  keyGenerator: (req) => `ip:${clientIp(req)}`,
+  keyGenerator: (req) => {
+    const userId = userScopedQuizPath.test(req.path) ? authenticatedUserId(req) : null;
+    return userId ? `quiz-user:${userId}` : `ip:${clientIp(req)}`;
+  },
 });
 export const loginLimiter = createRateLimiter({
   name: "login",
