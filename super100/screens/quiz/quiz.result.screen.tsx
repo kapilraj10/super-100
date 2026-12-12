@@ -44,8 +44,9 @@ export default function QuizResultScreen() {
   const load = useCallback(async () => {
     if (!id) return;
     setError(null);
+    setError(null);
     try {
-      const data = await fetchAttempt(id);
+      const data = await fetchAttempt(id, true);
       setAttempt(data);
     } catch (err) {
       setError(

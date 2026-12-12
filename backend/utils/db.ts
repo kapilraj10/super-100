@@ -32,6 +32,7 @@ const readBoolean = (name: string, fallback: boolean): boolean => {
 export const mongoPoolConfig = {
   maxPoolSize: readBoundedInt('MONGO_MAX_POOL_SIZE', 30, 1, 500),
   minPoolSize: readBoundedInt('MONGO_MIN_POOL_SIZE', 2, 0, 500),
+  waitQueueTimeoutMS: readBoundedInt('MONGO_WAIT_QUEUE_TIMEOUT_MS', 5_000, 500, 60_000),
   serverSelectionTimeoutMS: readBoundedInt(
     'MONGO_SERVER_SELECTION_TIMEOUT_MS',
     10_000,

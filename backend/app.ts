@@ -83,6 +83,7 @@ app.use(
 // app.use(cors({ origin: process.env.ORIGIN, credentials: true, }))
 
 app.use(timeMiddleware("ip-block-enforcement", ipBlockEnforcement));
+app.use(timeMiddleware("cookie-parser", cookieParser()));
 app.use("/api/v1", timeMiddleware("rate-limit:global", globalLimiter));
 
 // body parser — registered after cors so errors it raises (e.g. 413 payload
@@ -136,8 +137,6 @@ app.use((req, res, next) => {
   return parser(req, res, next);
 });
 
-// cookie parser
-app.use(timeMiddleware("cookie-parser", cookieParser()));
 app.use(timeMiddleware("csrf", csrfProtection));
 app.get("/api/v1/csrf-token", issueCsrfToken);
 

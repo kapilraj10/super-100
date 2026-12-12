@@ -13,6 +13,7 @@
     "start": "node build/server.js",
     "migrate:zoom": "tsc && node build/scripts/migrate-jitsi-to-zoom.js",
     "migrate:subjects": "tsc && node build/scripts/migrate-subjects.js",
+    "migrate:quiz-indexes": "tsc && node -r dotenv/config build/scripts/migrate-quiz-indexes.js",
     "test": "jest --runInBand"
   },
   "author": "EC & SPM Project",

@@ -485,7 +485,7 @@ export interface QuizQuestion {
 }
 
 export interface QuizDetail extends QuizSummary {
-  questions: QuizQuestion[];
+  questions?: QuizQuestion[];
 }
 
 export interface AttemptAnswerPayload {
@@ -496,6 +496,7 @@ export interface AttemptAnswerPayload {
 export interface AttemptStartInfo {
   attemptId: string;
   startedAt: string;
+  timeRemaining?: number;
 }
 
 export interface AttemptQuizPayload {
@@ -535,7 +536,7 @@ export interface ReviewQuestion {
 export interface AttemptDetail {
   _id: string;
   userId?: string;
-  status: "in-progress" | "completed";
+  status: "in-progress" | "completed" | "expired";
   score: number;
   totalMarks: number;
   percentage: number;
@@ -547,6 +548,7 @@ export interface AttemptDetail {
   submittedAt?: string;
   quiz: { _id: string; title: string; category: string; examType: string };
   review?: ReviewQuestion[];
+  reviewUnavailable?: boolean;
 }
 
 export interface DashboardStats {
@@ -684,8 +686,8 @@ export async function fetchQuizCategories(): Promise<string[]> {
   return (data as CategoriesEnvelope).categories ?? [];
 }
 
-export async function fetchQuizDetail(quizId: string): Promise<QuizDetail> {
-  const data = await request(`/get-quiz/${quizId}`);
+export async function fetchQuizDetail(quizId: string, includeQuestions = false): Promise<QuizDetail> {
+  const data = await request(`/get-quiz/${quizId}${includeQuestions ? "" : "?summary=true"}`, { auth: true });
   const quiz = (data as QuizEnvelope).quiz;
   if (!quiz) throw new ApiError("Quiz not found", 404);
   return quiz;
@@ -696,19 +698,22 @@ export async function fetchQuizDetail(quizId: string): Promise<QuizDetail> {
 // ---------------------------------------------------------------------------
 
 interface StartAttemptEnvelope extends ApiEnvelope {
-  attempt?: { _id: string; startedAt: string };
+  completedAttemptId?: string;
+  attempt?: { _id: string; startedAt: string; timeRemaining?: number };
   quiz?: AttemptQuizPayload;
 }
 
 export async function startAttempt(
   quizId: string,
-): Promise<{ attempt: AttemptStartInfo; quiz: AttemptQuizPayload }> {
+  resumeAttemptId?: string,
+): Promise<{ attempt: AttemptStartInfo; quiz: AttemptQuizPayload } | { completedAttemptId: string }> {
   const data = await request("/start-attempt", {
     method: "POST",
-    body: { quizId },
+    body: { quizId, resumeAttemptId },
     auth: true,
   });
   const envelope = data as StartAttemptEnvelope;
+  if (envelope.completedAttemptId) return { completedAttemptId: envelope.completedAttemptId };
   if (!envelope.attempt || !envelope.quiz) {
     throw new ApiError("Could not start the quiz. Please try again.", 500);
   }
@@ -716,6 +721,7 @@ export async function startAttempt(
     attempt: {
       attemptId: String(envelope.attempt._id),
       startedAt: envelope.attempt.startedAt,
+      timeRemaining: envelope.attempt.timeRemaining,
     },
     quiz: envelope.quiz,
   };
@@ -742,11 +748,10 @@ export interface SubmitResult {
 export async function submitAttempt(
   attemptId: string,
   answers: AttemptAnswerPayload[],
-  timeTaken: number,
 ): Promise<SubmitResult> {
   const data = await request(`/attempts/${attemptId}/submit`, {
     method: "POST",
-    body: { answers, timeTaken },
+    body: { answers },
     auth: true,
   });
   const result = (data as SubmitResultEnvelope).result;
@@ -758,8 +763,8 @@ interface AttemptEnvelope extends ApiEnvelope {
   attempt?: AttemptDetail;
 }
 
-export async function fetchAttempt(attemptId: string): Promise<AttemptDetail> {
-  const data = await request(`/attempts/${attemptId}`, { auth: true });
+export async function fetchAttempt(attemptId: string, summary = false): Promise<AttemptDetail> {
+  const data = await request(`/attempts/${attemptId}${summary ? "?summary=true" : ""}`, { auth: true });
   const attempt = (data as AttemptEnvelope).attempt;
   if (!attempt) throw new ApiError("Attempt not found", 404);
   return attempt;

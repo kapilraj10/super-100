@@ -1,12 +1,13 @@
 "use client";
-import React, { FC, useState } from "react";
+import React, { FC, useEffect, useState, useTransition } from "react";
 import Protected from "../../hooks/useProtected";
+import useAuthState from "../../hooks/useAuthState";
+import { readQuizDraft } from "../../components/Quiz/quizDraft";
 import Heading from "../../../app/utils/Heading";
 import Header from "../../../app/components/Header";
 import Footer from "../../../app/components/Footer";
 import { useRouter } from "next/navigation";
-import { toast } from "react-hot-toast";
-import { useGetQuizQuery, useStartAttemptMutation } from "@/redux/features/quiz/quizzesApi";
+import { useGetQuizQuery } from "@/redux/features/quiz/quizzesApi";
 import Badge from "../../../app/components/ui/Badge";
 import EmptyState from "../../../app/components/ui/EmptyState";
 import { Skeleton } from "../../../app/components/ui/Skeleton";
@@ -19,22 +20,23 @@ type Props = {
 
 const QuizDetailsPage: FC<Props> = ({ params }) => {
   const router = useRouter();
+  const { user } = useAuthState();
+  const userId = user?._id;
+  const [hasDraft, setHasDraft] = useState(false);
+  useEffect(() => {
+    setHasDraft(Boolean(userId && readQuizDraft(`quiz-draft:${userId}:${params.id}`)));
+  }, [userId, params.id]);
   const [open, setOpen] = useState(false);
   const [route, setRoute] = useState("Login");
   const { data, isLoading, error } = useGetQuizQuery(params.id);
-  const [startAttempt, { isLoading: starting }] = useStartAttemptMutation();
+  const [starting, navigate] = useTransition();
 
   const quiz = data?.quiz;
   const closed = !!quiz && isMockClosed(quiz);
   const notice = quiz ? mockNotice(quiz) : null;
 
-  const handleStart = async () => {
-    try {
-      await startAttempt(params.id).unwrap();
-      router.push(`/quizzes/${params.id}/take`);
-    } catch (err: any) {
-      toast.error(err?.data?.message || "Couldn't start the quiz. Please try again.");
-    }
+  const handleStart = () => {
+    if (!starting && (!closed || hasDraft)) navigate(() => router.push(`/quizzes/${params.id}/take`));
   };
 
   return (
@@ -116,7 +118,7 @@ const QuizDetailsPage: FC<Props> = ({ params }) => {
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-brand-500 mt-1.5 shrink-0" />
-                      The quiz auto-submits when time runs out — your answers up to that point are saved.
+                      Keep your connection active so the quiz can submit when time runs out.
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-brand-500 mt-1.5 shrink-0" />
@@ -131,12 +133,12 @@ const QuizDetailsPage: FC<Props> = ({ params }) => {
                   </p>
                 )}
                 <button
-                  onClick={() => void handleStart()}
-                  disabled={starting || closed}
+                  onClick={handleStart}
+                  disabled={starting || (closed && !hasDraft)}
                   className="inline-flex items-center justify-center gap-2 w-full sm:w-auto h-12 px-8 bg-brand-600 text-white text-sm font-semibold font-Poppins rounded-xl hover:bg-brand-700 transition-all shadow-brand hover:shadow-brand-lg active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <FiPlay size={16} />
-                  {closed ? "Not available" : starting ? "Starting…" : "Start Quiz"}
+                  {starting ? "Starting…" : hasDraft ? "Resume Quiz" : closed ? "Not available" : "Start Quiz"}
                 </button>
               </div>
             </div>

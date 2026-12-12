@@ -2,8 +2,8 @@ import { Request, Response, NextFunction, RequestHandler } from "express";
 import { CatchAsyncError } from "./catchAsyncErrors";
 import ErrorHandler from "../utils/ErrorHandler";
 import { updateAccessToken } from "../controllers/user.controller";
-import { getCachedUser, getOwnedSession } from "../utils/session";
-import { verifyAccessToken } from "../utils/token";
+import { getSessionUser } from "../utils/session";
+import { verifyRequestAccessToken } from "../utils/token";
 import { isAllowedOrigin } from "../utils/originSecurity";
 import { timeMiddleware } from "../utils/performanceDiagnostics";
 
@@ -30,9 +30,9 @@ const authenticatedMiddleware = CatchAsyncError(
       return next(new ErrorHandler("Please login to access this resource", 401));
     }
 
-    let decoded: ReturnType<typeof verifyAccessToken>;
+    let decoded: ReturnType<typeof verifyRequestAccessToken>;
     try {
-      decoded = verifyAccessToken(access_token);
+      decoded = verifyRequestAccessToken(req, access_token);
     } catch (error: any) {
       if (error?.name === "TokenExpiredError") {
         // mobile clients refresh via /refreshtoken using their stored refresh token
@@ -55,13 +55,14 @@ const authenticatedMiddleware = CatchAsyncError(
 
     // the server-side session is the source of truth — a valid JWT whose
     // session was revoked/expired must NOT authenticate the request
-    let session: Awaited<ReturnType<typeof getOwnedSession>> = null;
+    let session: Awaited<ReturnType<typeof getSessionUser>>["session"] = null;
     let user: any = null;
     try {
-      session = await getOwnedSession(decoded.id, decoded.sessionId);
-      user = session ? await getCachedUser(decoded.id) : null;
+      ({ session, user } = await getSessionUser(decoded.id, decoded.sessionId));
     } catch (redisError) {
-      console.error("Redis error in authentication:", redisError);
+      console.error("Redis error in authentication", {
+        error: redisError instanceof Error ? redisError.name : "UnknownError",
+      });
       return next(
         new ErrorHandler("Session service unavailable, please try again", 503)
       );
@@ -147,14 +148,11 @@ const optionalAuthenticationMiddleware = CatchAsyncError(
       const access_token = (bearerToken || req.cookies.access_token) as string;
       if (!access_token) return next();
 
-      const decoded = verifyAccessToken(access_token);
+      const decoded = verifyRequestAccessToken(req, access_token);
 
       if (!decoded?.id || !decoded?.sessionId) return next();
 
-      const session = await getOwnedSession(decoded.id, decoded.sessionId);
-      if (!session) return next();
-
-      const user = await getCachedUser(decoded.id);
+      const { user } = await getSessionUser(decoded.id, decoded.sessionId);
       if (user) {
         req.user = user;
         req.sessionId = decoded.sessionId;

@@ -5,13 +5,13 @@
 
 export type MockStatus = "upcoming" | "open" | "ended";
 
-export const nepalDateKey = (now: Date = new Date()): string =>
-  new Intl.DateTimeFormat("en-CA", {
+const nepalDateFormatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kathmandu",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(now);
+});
+export const nepalDateKey = (now: Date = new Date()): string => nepalDateFormatter.format(now);
 
 export const isDateKey = (value: unknown): value is string => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -21,9 +21,10 @@ export const isDateKey = (value: unknown): value is string => {
 
 export const getMockStatus = (
   quiz: { type?: string; mockDate?: string },
-  today: string = nepalDateKey(),
+  today?: string,
 ): MockStatus | null => {
   if (quiz.type !== "Mock" || !quiz.mockDate) return null;
+  today ??= nepalDateKey();
   if (today < quiz.mockDate) return "upcoming";
   return today > quiz.mockDate ? "ended" : "open";
 };

@@ -2,7 +2,7 @@ import { LoadingView, ErrorState } from "@components/common/states";
 import ScreenHeader from "@components/common/screen.header";
 import PrimaryButton from "@components/onboarding/PrimaryButton";
 import { Colors } from "@constants/Colors";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -10,20 +10,40 @@ import {
   Text,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "@hooks/useAuth";
+import { readQuizDraft } from "@utils/quizDraft";
 
 import { fetchQuizDetail, isMockClosed, mockNotice, QuizDetail } from "@utils/api";
 
 export default function QuizDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { user } = useAuth();
+  const userId = user?._id;
 
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const navigating = useRef(false);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  useFocusEffect(useCallback(() => {
+    navigating.current = false;
+    setStarting(false);
+    let cancelled = false;
+    setHasDraft(false);
+    if (userId && id) {
+      void readQuizDraft(`quiz-draft:${userId}:${id}`).then((draft) => {
+        if (!cancelled) setHasDraft(Boolean(draft));
+      });
+    }
+    return () => { cancelled = true; };
+  }, [userId, id]));
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -44,16 +64,23 @@ export default function QuizDetailsScreen() {
     void load();
   }, [load]);
 
-  const handleStart = async () => {
-    if (!id || starting) return;
+  const handleStart = () => {
+    if (!id || navigating.current) return;
+    navigating.current = true;
     setStarting(true);
+    router.push({ pathname: "/(routes)/quiz-take/[id]", params: { id } });
+  };
+
+  const loadPreview = async () => {
+    if (!id || previewLoading) return;
+    setPreviewLoading(true);
+    setPreviewError(null);
     try {
-      router.push({
-        pathname: "/(routes)/quiz-take/[id]",
-        params: { id },
-      });
+      setQuiz(await fetchQuizDetail(id, true));
+    } catch (err) {
+      setPreviewError(err instanceof Error ? err.message : "Could not load the preview.");
     } finally {
-      setStarting(false);
+      setPreviewLoading(false);
     }
   };
 
@@ -111,7 +138,7 @@ export default function QuizDetailsScreen() {
         <View style={styles.metaGrid}>
           <View style={styles.metaCard}>
             <Ionicons name="help-circle-outline" size={20} color={Colors.primaryDark} />
-            <Text style={styles.metaValue}>{quiz.questionCount ?? quiz.questions.length}</Text>
+            <Text style={styles.metaValue}>{quiz.questionCount ?? quiz.questions?.length}</Text>
             <Text style={styles.metaLabel}>Questions</Text>
           </View>
           <View style={styles.metaCard}>
@@ -131,7 +158,7 @@ export default function QuizDetailsScreen() {
           </View>
         </View>
 
-        {quiz.questions.length > 0 ? (
+        {Boolean(quiz.questions?.length) ? (
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Questions</Text>
             <Text style={styles.sectionHint}>
@@ -140,7 +167,16 @@ export default function QuizDetailsScreen() {
           </View>
         ) : null}
 
-        {quiz.questions.map((question, index) => (
+        {!closed && !quiz.questions && (
+          <PrimaryButton
+            label={previewError ? "Retry question preview" : "Preview Questions"}
+            loading={previewLoading}
+            onPress={() => void loadPreview()}
+          />
+        )}
+        {previewError && <Text style={styles.sectionHint}>{previewError}</Text>}
+
+        {quiz.questions?.map((question, index) => (
           <View key={index} style={styles.questionPreview}>
             <View style={styles.questionNumberWrap}>
               <Text style={styles.questionNumber}>{index + 1}</Text>
@@ -158,17 +194,14 @@ export default function QuizDetailsScreen() {
 
       <View style={styles.footer}>
         <Pressable
-          onPress={() => void handleStart()}
-          disabled={starting || closed}
+          onPress={handleStart}
+          disabled={starting || (closed && !hasDraft)}
           style={{ width: "100%" }}
         >
-          <View style={[styles.startButton, (starting || closed) && styles.startDisabled]}>
+          <View style={[styles.startButton, (starting || (closed && !hasDraft)) && styles.startDisabled]}>
             <Text style={styles.startLabel}>
-              {closed
-                ? "Not available"
-                : quiz.isPremium
-                  ? "Start Premium Quiz"
-                  : "Start Quiz"}
+              {starting ? "Starting…" : hasDraft ? "Resume Quiz" : closed
+                ? "Not available" : quiz.isPremium ? "Start Premium Quiz" : "Start Quiz"}
             </Text>
             <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
           </View>

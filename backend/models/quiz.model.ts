@@ -15,6 +15,7 @@ export interface IQuizQuestion {
 }
 
 export interface IQuiz extends Document {
+  contentRevision?: string;
   title: string;
   description: string;
   category: string;
@@ -127,6 +128,7 @@ const quizSchema = new Schema<IQuiz>(
         message: "A quiz must have at least one question",
       },
     },
+    contentRevision: String,
     isPremium: {
       type: Boolean,
       default: false,

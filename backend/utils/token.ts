@@ -1,6 +1,7 @@
 require("dotenv").config();
-import { createHash, createHmac, randomUUID } from "crypto";
+import { createHash, createHmac, createSecretKey, KeyObject, randomUUID } from "crypto";
 import jwt, { JwtPayload, Secret, VerifyOptions } from "jsonwebtoken";
+import type { Request } from "express";
 
 export interface AuthTokenPayload extends JwtPayload {
   id: string;
@@ -30,8 +31,17 @@ const verifyOptions: VerifyOptions = {
   audience: TOKEN_AUDIENCE,
 };
 
-const accessSecret = () => process.env.ACCESS_TOKEN as Secret;
-const refreshSecret = () => process.env.REFRESH_TOKEN as Secret;
+const accessKey = { source: undefined as string | undefined, key: undefined as KeyObject | undefined };
+const refreshKey = { source: undefined as string | undefined, key: undefined as KeyObject | undefined };
+const hmacKey = (source: string | undefined, cached: typeof accessKey): Secret => {
+  if (source !== cached.source) {
+    cached.source = source;
+    cached.key = source ? createSecretKey(Buffer.from(source)) : undefined;
+  }
+  return cached.key as Secret;
+};
+const accessSecret = () => hmacKey(process.env.ACCESS_TOKEN, accessKey);
+const refreshSecret = () => hmacKey(process.env.REFRESH_TOKEN, refreshKey);
 
 export const newTokenId = (): string => randomUUID();
 
@@ -88,6 +98,15 @@ export const signRefreshToken = (
 
 export const verifyAccessToken = (token: string): AuthTokenPayload =>
   verifyToken(token, accessSecret());
+
+const verifiedAccess = new WeakMap<Request, { token: string; payload: AuthTokenPayload }>();
+export const verifyRequestAccessToken = (req: Request, token: string): AuthTokenPayload => {
+  const verified = verifiedAccess.get(req);
+  if (verified?.token === token) return verified.payload;
+  const payload = verifyAccessToken(token);
+  verifiedAccess.set(req, { token, payload });
+  return payload;
+};
 
 export const verifyRefreshToken = (token: string): AuthTokenPayload =>
   verifyToken(token, refreshSecret(), true);

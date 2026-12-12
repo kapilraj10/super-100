@@ -19,6 +19,7 @@ export default function QuizReviewScreen() {
 
   const load = useCallback(async () => {
     if (!id) return;
+    setError(null);
     try {
       const data = await fetchAttempt(id);
       setAttempt(data);
@@ -59,8 +60,8 @@ export default function QuizReviewScreen() {
         <ScreenHeader title="Review" onBack={() => router.back()} />
         <EmptyState
           emoji="🔍"
-          title="Nothing to review yet"
-          message="Submit the quiz first to see the answer review."
+          title="Review unavailable"
+          message={attempt.reviewUnavailable ? "The quiz questions have changed since your submission." : "Submit the quiz first to see the answer review."}
         />
       </View>
     );

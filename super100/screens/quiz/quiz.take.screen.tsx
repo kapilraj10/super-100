@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import {
   Alert,
+  AppState,
   Modal,
   Pressable,
   ScrollView,
@@ -20,8 +21,11 @@ import {
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useLocalSearchParams } from "expo-router";
+import ScreenHeader from "@components/common/screen.header";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "@hooks/useAuth";
+import { readQuizDraft, saveQuizDraft } from "@utils/quizDraft";
 
 import {
   ApiError,
@@ -31,6 +35,11 @@ import {
   startAttempt,
   submitAttempt,
 } from "@utils/api";
+
+function attemptError(error: unknown, fallback: string) {
+  if (error instanceof ApiError && error.status === 401) return "Your session expired. Sign in again to return to your quiz.";
+  return error instanceof ApiError && error.status < 500 ? error.message : fallback;
+}
 
 type Phase = "loading" | "error" | "active";
 
@@ -48,144 +57,136 @@ export default function QuizTakeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
+  const { user, status } = useAuth();
+  const draftKey = user && id ? `quiz-draft:${user._id}:${id}` : "";
   const [phase, setPhase] = useState<Phase>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [startRetry, setStartRetry] = useState(0);
 
-  const [attemptId, setAttemptId] = useState<string>("");
-  const [quiz, setQuiz] = useState<AttemptQuizPayload | null>(null);
-  const [durationSeconds, setDurationSeconds] = useState(0);
+  const [session, setSession] = useState<{ key: string; attemptId: string; deadline: number; quiz: AttemptQuizPayload }>();
+  const activeSession = session?.key === draftKey ? session : undefined;
+  const attemptId = activeSession?.attemptId;
+  const quiz = activeSession?.quiz;
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [current, setCurrent] = useState(0);
   const [selections, setSelections] = useState<Record<number, number>>({});
+  const selectedRef = useRef<Record<number, number>>({});
   const [showNavSheet, setShowNavSheet] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submittedRef = useRef(false);
+  const autoSubmittedRef = useRef(false);
+  const confirming = useRef(false);
+  const pendingStart = useRef<{ key: string; promise: Promise<{
+    draft: Awaited<ReturnType<typeof readQuizDraft>>;
+    result: Awaited<ReturnType<typeof startAttempt>>;
+  }> } | undefined>(undefined);
 
-  // load the quiz + create/resume the server-side attempt
   useEffect(() => {
+    if (status === "unauthenticated") {
+      setErrorMessage("Your session expired. Sign in again to return to your quiz.");
+      setPhase("error");
+      return;
+    }
+    if (!id || !draftKey) return;
+    const key = `${draftKey}:${startRetry}`;
     let cancelled = false;
-    async function begin() {
-      if (!id) return;
-      setPhase("loading");
-      try {
-        const result = await startAttempt(id);
-        if (cancelled) return;
-        setAttemptId(result.attempt.attemptId);
-        setQuiz(result.quiz);
-        const duration = Math.max(result.quiz.durationMinutes * 60, 60);
-        setDurationSeconds(duration);
-        // resumed attempts restart the clock — simple and predictable
-        setSecondsLeft(duration);
-        setPhase("active");
-      } catch (err) {
-        if (cancelled) return;
-        const message =
-          err instanceof Error ? err.message : "Could not start this quiz.";
-        setErrorMessage(message);
-        setPhase("error");
-      }
+    setPhase("loading");
+    if (pendingStart.current?.key !== key) {
+      pendingStart.current = {
+        key,
+        promise: readQuizDraft(draftKey).then(async (draft) => ({
+          draft, result: await startAttempt(id, draft?.attemptId),
+        })),
+      };
     }
-    void begin();
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  const questions: QuizQuestion[] = useMemo(
-    () => quiz?.questions ?? [],
-    [quiz],
-  );
-
-  const submit = useCallback(
-    async (auto = false) => {
-      if (!attemptId || submittedRef.current) return;
-
-      if (!auto) {
-        const answered = Object.keys(selections).length;
-        const remaining = questions.length - answered;
-        const confirmMessage =
-          `You have answered ${answered} of ${questions.length} question${
-            questions.length === 1 ? "" : "s"
-          }.` +
-          (remaining > 0
-            ? " Unanswered questions will be marked as skipped."
-            : "");
-        const confirmed = await new Promise<boolean>((resolve) => {
-          Alert.alert("Submit quiz?", confirmMessage, [
-            { text: "Keep Solving", style: "cancel", onPress: () => resolve(false) },
-            {
-              text: "Submit",
-              style: "destructive",
-              onPress: () => resolve(true),
-            },
-          ]);
-        });
-        if (!confirmed) return;
+    void pendingStart.current.promise.then(({ draft, result }) => {
+      if (cancelled) return;
+      if ("completedAttemptId" in result) {
+        void saveQuizDraft(draftKey, null);
+        router.replace({ pathname: "/(routes)/quiz-result/[id]", params: { id: result.completedAttemptId } });
+        return;
       }
-
-      submittedRef.current = true;
-      setSubmitting(true);
-      try {
-        const answers: AttemptAnswerPayload[] = questions.map((_, index) => ({
-          questionIndex: index,
-          selectedIndex: selections[index] ?? null,
-        }));
-        const timeTaken = durationSeconds - secondsLeft;
-        const result = await submitAttempt(attemptId, answers, timeTaken);
-        router.replace({
-          pathname: "/(routes)/quiz-result/[id]",
-          params: { id: result._id },
-        });
-      } catch (err) {
-        submittedRef.current = false;
-        setSubmitting(false);
-        // keep specific server messages (e.g. "already submitted"); anything
-        // else is most likely a network problem
-        const message =
-          err instanceof ApiError && err.status < 500
-            ? err.message
-            : "Couldn't submit your quiz. Check your connection and try again.";
-        Alert.alert("Submission failed", message, [{ text: "OK" }]);
+      const { attempt, quiz: loadedQuiz } = result;
+      const remaining = attempt.timeRemaining ?? loadedQuiz.durationMinutes * 60;
+      const restored = draft?.attemptId === attempt.attemptId ? draft.answers : {};
+      if (draft && draft.attemptId !== attempt.attemptId) {
+        Alert.alert("New attempt", "Your previous attempt ended. A new attempt has started.");
       }
-    },
-    [
-      attemptId,
-      durationSeconds,
-      questions,
-      router,
-      selections,
-      secondsLeft,
-    ],
-  );
+      selectedRef.current = restored;
+      void saveQuizDraft(draftKey, { attemptId: attempt.attemptId, answers: restored });
+      setSelections(restored);
+      setCurrent(0);
+      setSecondsLeft(remaining);
+      submittedRef.current = false;
+      autoSubmittedRef.current = false;
+      setSession({ key: draftKey, attemptId: attempt.attemptId, deadline: Date.now() + remaining * 1000, quiz: loadedQuiz });
+      setPhase("active");
+    }, (err: unknown) => {
+      if (cancelled) return;
+      setErrorMessage(attemptError(err, "Could not start the quiz. Check your connection and retry."));
+      setPhase("error");
+    });
+    return () => { cancelled = true; };
+  }, [id, draftKey, status, startRetry, router]);
 
-  // keep the latest submit so the timer never fires a stale closure
-  // (which would send the answers as they were when the quiz started)
-  const submitRef = useRef(submit);
-  useEffect(() => {
-    submitRef.current = submit;
-  }, [submit]);
+  const questions: QuizQuestion[] = useMemo(() => quiz?.questions ?? [], [quiz]);
+  const select = (index: number) => {
+    if (!activeSession || Date.now() >= activeSession.deadline || submittedRef.current) return;
+    const next = { ...selectedRef.current, [current]: index };
+    selectedRef.current = next;
+    setSelections(next);
+    void saveQuizDraft(draftKey, { attemptId: activeSession.attemptId, answers: next });
+  };
 
-  // countdown timer
-  useEffect(() => {
-    if (phase !== "active") return;
-    const interval = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          return 0;
-        }
-        return prev - 1;
+  const submit = useCallback(async (auto = false) => {
+    if (!attemptId || submittedRef.current || (!auto && confirming.current)) return;
+    if (!auto && secondsLeft > 0) {
+      confirming.current = true;
+      const answered = Object.keys(selectedRef.current).length;
+      const confirmed = await new Promise<boolean>((resolve) => {
+        Alert.alert("Submit quiz?", `You have answered ${answered} of ${questions.length} questions.`, [
+          { text: "Keep Solving", style: "cancel", onPress: () => resolve(false) },
+          { text: "Submit", style: "destructive", onPress: () => resolve(true) },
+        ], { cancelable: true, onDismiss: () => resolve(false) });
       });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [phase]);
-
-  // auto-submit once time runs out (outside the state updater, with fresh answers)
-  useEffect(() => {
-    if (phase === "active" && secondsLeft === 0 && durationSeconds > 0) {
-      void submitRef.current(true);
+      confirming.current = false;
+      if (!confirmed || submittedRef.current) return;
     }
-  }, [phase, secondsLeft, durationSeconds]);
+
+    submittedRef.current = true;
+    setSubmitting(true);
+    try {
+      const answers: AttemptAnswerPayload[] = Object.entries(selectedRef.current).map(([index, selectedIndex]) => ({
+        questionIndex: Number(index),
+        selectedIndex,
+      }));
+      const result = await submitAttempt(attemptId, answers);
+      await saveQuizDraft(draftKey, null);
+      router.replace({ pathname: "/(routes)/quiz-result/[id]", params: { id: result._id } });
+    } catch (err) {
+      submittedRef.current = false;
+      setSubmitting(false);
+      Alert.alert("Submission failed", attemptError(err, "Couldn’t confirm submission. Check your connection and retry."));
+    }
+  }, [attemptId, draftKey, questions.length, router, secondsLeft]);
+
+  useEffect(() => {
+    if (!activeSession) return;
+    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((activeSession.deadline - Date.now()) / 1000)));
+    const interval = setInterval(tick, 1000);
+    const listener = AppState.addEventListener("change", tick);
+    tick();
+    return () => {
+      clearInterval(interval);
+      listener.remove();
+    };
+  }, [activeSession]);
+
+  useEffect(() => {
+    if (!activeSession || secondsLeft !== 0 || autoSubmittedRef.current) return;
+    autoSubmittedRef.current = true;
+    void submit(true);
+  }, [activeSession, secondsLeft, submit]);
 
   const answeredCount = Object.keys(selections).length;
 
@@ -200,7 +201,11 @@ export default function QuizTakeScreen() {
   if (phase === "error") {
     return (
       <View style={[styles.screen, styles.centerScreen]}>
-        <ErrorState message={errorMessage ?? "Could not start this quiz."} />
+        <ScreenHeader title="Quiz" onBack={() => router.back()} />
+        <ErrorState
+          message={errorMessage ?? "Could not start this quiz."}
+          onRetry={status === "authenticated" ? () => setStartRetry((retry) => retry + 1) : undefined}
+        />
       </View>
     );
   }
@@ -222,7 +227,7 @@ export default function QuizTakeScreen() {
       <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
         <Pressable
           onPress={() =>
-            Alert.alert("Leave Quiz?", "Your progress in this attempt will be lost.", [
+            Alert.alert("Leave Quiz?", "The timer will continue running.", [
               { text: "Stay", style: "cancel" },
               {
                 text: "Leave",
@@ -293,9 +298,8 @@ export default function QuizTakeScreen() {
             return (
               <Pressable
                 key={`${current}-${index}`}
-                onPress={() =>
-                  setSelections((prev) => ({ ...prev, [current]: index }))
-                }
+                onPress={() => select(index)}
+                disabled={secondsLeft === 0 || submitting}
                 style={[styles.option, selected && styles.optionSelected]}
               >
                 <View
@@ -355,7 +359,7 @@ export default function QuizTakeScreen() {
           </Text>
         </View>
 
-        {current < questions.length - 1 ? (
+        {current < questions.length - 1 && secondsLeft > 0 ? (
           <Pressable
             onPress={() => setCurrent((c) => Math.min(c + 1, questions.length - 1))}
             style={styles.nextButton}
