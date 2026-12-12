@@ -1,6 +1,7 @@
 import express from "express";
-import { isAutheticated } from "../middleware/auth";
-import { quizSubmissionLimiter } from "../utils/rateLimit";
+import { authorizeRoles, isAutheticated } from "../middleware/auth";
+import { adminSensitiveLimiter, quizSubmissionLimiter } from "../utils/rateLimit";
+import { getAdminMockResults } from "../controllers/adminMockResults.controller";
 import {
   getAttemptById,
   getMyAttempts,
@@ -24,5 +25,12 @@ attemptRouter.post(
 );
 attemptRouter.get("/attempts/:id", isAutheticated, getAttemptById);
 attemptRouter.get("/my-attempts", isAutheticated, getMyAttempts);
+attemptRouter.get(
+  "/admin/mock-tests/:id/results",
+  isAutheticated,
+  authorizeRoles("admin"),
+  adminSensitiveLimiter,
+  getAdminMockResults
+);
 
 export default attemptRouter;

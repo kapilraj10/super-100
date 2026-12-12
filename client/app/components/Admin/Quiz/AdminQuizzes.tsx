@@ -12,12 +12,14 @@ import { format } from "timeago.js";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
 import Modal from "../../ui/Modal";
+import MockResults from "./MockResults";
 
 const AdminQuizzes = () => {
   const [open, setOpen] = useState(false);
   const [quizId, setQuizId] = useState("");
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [resultsQuiz, setResultsQuiz] = useState<{ id: string; title: string } | null>(null);
   const PER_PAGE = 15;
 
   const { isLoading, data } = useGetAdminQuizzesQuery(
@@ -34,7 +36,7 @@ const AdminQuizzes = () => {
       title: item.title,
       category: item.category,
       unit: item.unit || "",
-      type: item.type || "Mock",
+      type: item.type || "Quiz",
       mock_date: item.mockDate || "",
       difficulty: item.difficulty,
       questions: item.questionCount ?? item.questions?.length ?? 0,
@@ -256,6 +258,16 @@ const AdminQuizzes = () => {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-center gap-2">
+                          {row.type === "Mock" && (
+                            <button
+                              type="button"
+                              onClick={() => setResultsQuiz({ id: row.id, title: row.title })}
+                              className="whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-surface-800"
+                              aria-label={`View results for ${row.title}`}
+                            >
+                              Results
+                            </button>
+                          )}
                           <Link
                             href={`/admin/edit-quiz/${row.id}`}
                             className="p-2 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
@@ -357,6 +369,10 @@ const AdminQuizzes = () => {
           </div>
         </div>
       </div>
+
+      {resultsQuiz && (
+        <MockResults quiz={resultsQuiz} onClose={() => setResultsQuiz(null)} />
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Delete Quiz">
         <div>
