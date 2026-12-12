@@ -1191,6 +1191,53 @@ describe("purchased course quizzes", () => {
   });
 });
 
+describe("admin mock test results", () => {
+  it("paginates completed student scores and restricts them to admins", async () => {
+    const mock = await makeQuiz({ type: "Mock" });
+    const regularQuiz = await makeQuiz();
+    const student = await makeUser("mock-results-student@test.io");
+    const admin = await makeUser("mock-results-admin@test.io", { role: "admin" });
+    const quizId = String(mock._id);
+    const studentId = String(student._id);
+    await AttemptModel.insertMany([
+      ...Array.from({ length: 26 }, (_, index) => ({
+        quizId,
+        userId: studentId,
+        status: "completed",
+        score: index % 2 ? 5 : 0,
+        totalMarks: 5,
+        percentage: index % 2 ? 100 : 0,
+        submittedAt: new Date(Date.UTC(2026, 0, 1, 0, index)),
+        answers: [{ questionIndex: 0, selectedIndex: 0 }],
+      })),
+      { quizId, userId: studentId, status: "in-progress" },
+      { quizId, userId: String(admin._id), status: "completed" },
+      { quizId: String(regularQuiz._id), userId: studentId, status: "completed" },
+    ]);
+
+    const route = `/api/v1/admin/mock-tests/${quizId}/results`;
+    const adminToken = await tokenFor(admin);
+    await api().get(route).expect(401);
+    await api().get(route).set(auth(await tokenFor(student))).expect(403);
+
+    const first = await api().get(route).set(auth(adminToken)).expect(200);
+    expect(first.headers["cache-control"]).toBe("private, no-store");
+    expect(first.body).toMatchObject({ page: 1, total: 26, totalPages: 2 });
+    expect(first.body.results).toHaveLength(25);
+    expect(first.body.results[0]).toMatchObject({
+      student: { name: student.name, email: student.email },
+      score: 5, totalMarks: 5, percentage: 100,
+      submittedAt: "2026-01-01T00:25:00.000Z",
+    });
+    expect(first.body.results[0]).not.toHaveProperty("answers");
+
+    const second = await api().get(`${route}?page=2`).set(auth(adminToken)).expect(200);
+    expect(second.body.results).toHaveLength(1);
+    expect(second.body.results[0].score).toBe(0);
+    await api().get(`/api/v1/admin/mock-tests/${regularQuiz._id}/results`).set(auth(adminToken)).expect(404);
+  });
+});
+
 describe("H6 Khalti payment binding", () => {
   it("binds an intent to its user, course and amount and is single-use", async () => {
     const course = await makeCourse();

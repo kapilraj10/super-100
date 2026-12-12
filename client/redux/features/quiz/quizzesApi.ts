@@ -1,5 +1,19 @@
 import { apiSlice } from "../api/apiSlice";
 
+interface AdminMockResults {
+  results: {
+    _id: string;
+    student: { name: string; email: string };
+    score: number;
+    totalMarks: number;
+    percentage: number;
+    submittedAt?: string;
+  }[];
+  page: number;
+  total: number;
+  totalPages: number;
+}
+
 export const quizzesApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getQuizzes: builder.query({
@@ -84,6 +98,13 @@ export const quizzesApi = apiSlice.injectEndpoints({
         credentials: "include" as const,
       }),
     }),
+    getAdminMockResults: builder.query<AdminMockResults, { id: string; page: number }>({
+      query: ({ id, page }) => ({
+        url: `admin/mock-tests/${id}/results?page=${page}`,
+        credentials: "include" as const,
+      }),
+      keepUnusedDataFor: 0,
+    }),
     createQuiz: builder.mutation({
       query: (data) => ({
         url: "create-quiz",
@@ -140,6 +161,7 @@ export const {
   useGetMyAttemptsQuery,
   useGetAdminQuizzesQuery,
   useGetAdminQuizQuery,
+  useGetAdminMockResultsQuery,
   useCreateQuizMutation,
   useEditQuizMutation,
   useDeleteQuizMutation,
