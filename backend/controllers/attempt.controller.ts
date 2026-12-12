@@ -6,7 +6,7 @@ import QuizModel, { IQuiz } from "../models/quiz.model";
 import CourseModel from "../models/course.model";
 import AttemptModel, { IAttemptAnswer } from "../models/attempt.model";
 import { hasActiveSubscription } from "../services/subscription.service";
-import { effectiveCourseAccess } from "../services/access.service";
+import { canAccessCourseQuiz, effectiveCourseAccess, refreshCourseEntitlements } from "../services/access.service";
 import { recordStudyActivity } from "../services/study.service";
 import { getMockStatus, isMockClosed, mockClosedMessage } from "../utils/quizSchedule";
 
@@ -28,38 +28,27 @@ export const startAttempt = CatchAsyncError(
 
       const isAdmin = req.user?.role === "admin";
 
-      // the quiz may be bought as part of a course — buying the linked course
-      // (or a free linked course) unlocks it too. look up the course from the
-      // quiz's own courseId OR any course that references this quiz.
-      let ownsLinkedCourse = false;
-      const linkedCourse = quiz.courseId
-        ? await CourseModel.findById(quiz.courseId)
-        : await CourseModel.findOne({ quizzes: quiz._id });
-      if (linkedCourse) {
-        const access = await effectiveCourseAccess(req.user, linkedCourse);
-        const quizSubject = String((quiz as any).category ?? "").trim();
-        ownsLinkedCourse =
-          access.full ||
-          Boolean(quizSubject && access.subjects.includes(quizSubject));
-        if (!ownsLinkedCourse) {
-          return next(
-            new ErrorHandler("Buy this course to unlock this quiz", 403)
-          );
+      const linkedCourses = await CourseModel.find(quiz.courseId
+        ? { $or: [{ _id: quiz.courseId }, { quizzes: quiz._id }] }
+        : { quizzes: quiz._id })
+        .select("price subjectPrices courseData.subject").lean();
+      if (linkedCourses.length) {
+        const canStart = async (user: typeof req.user) => {
+          for (const course of linkedCourses) {
+            if (canAccessCourseQuiz(await effectiveCourseAccess(user, course), quiz.category)) return true;
+          }
+          return false;
+        };
+        if (!(await canStart(req.user)) && !(await canStart(await refreshCourseEntitlements(req.user)))) {
+          return next(new ErrorHandler("Buy this course to unlock this quiz", 403));
         }
-      }
-
-      // premium restriction — needs an active subscription OR ownership of the
-      // linked course
-      if (quiz.isPremium && !isAdmin) {
-        const subscribed = await hasActiveSubscription(req.user?._id);
-        if (!subscribed && !ownsLinkedCourse) {
-          return next(
-            new ErrorHandler(
-              "This quiz requires an active subscription or an enrolled course. Please subscribe or buy the linked course to continue.",
-              403
-            )
-          );
-        }
+      } else if (quiz.isPremium && !isAdmin && !(await hasActiveSubscription(req.user?._id))) {
+        return next(
+          new ErrorHandler(
+            "This quiz requires an active subscription or an enrolled course. Please subscribe or buy the linked course to continue.",
+            403
+          )
+        );
       }
 
       // resume the most recent unfinished attempt instead of creating a new one

@@ -11,7 +11,7 @@ import PlanModel from "../models/plan.model";
 import SubscriptionModel from "../models/subscription.model";
 import userModel from "../models/user.model";
 import NotificationModel from "../models/notification.Model";
-import { redis } from "../utils/redis";
+import { setCachedUser } from "../utils/session";
 import {
   getCourseAccess,
   grantSubjectToUser,
@@ -877,7 +877,7 @@ export const approvePayment = CatchAsyncError(
           }
         }
         await user.save();
-        await redis.set(String(user._id), JSON.stringify(user));
+        await setCachedUser(String(user._id), user);
         if (courseUnlocked) {
           await CourseModel.updateOne(
             { _id: payment.courseId },
@@ -896,7 +896,7 @@ export const approvePayment = CatchAsyncError(
         // new access, or renewal of an expired/time-limited batch
         const newlyGranted = grantCourseToUser(user, course);
         await user.save();
-        await redis.set(String(user._id), JSON.stringify(user));
+        await setCachedUser(String(user._id), user);
         if (newlyGranted) {
           // atomic increment — avoids full-document validation on older docs
           await CourseModel.updateOne(

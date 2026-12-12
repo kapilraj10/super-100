@@ -24,6 +24,7 @@ import { app } from "../app";
 import userModel from "../models/user.model";
 import CourseModel from "../models/course.model";
 import PaymentIntentModel from "../models/paymentIntent.model";
+import PaymentModel from "../models/payment.model";
 import AttemptModel from "../models/attempt.model";
 import QuizModel from "../models/quiz.model";
 import OrderModel from "../models/order.Model";
@@ -141,7 +142,6 @@ const makeQuiz = (extra: object = {}) =>
 
 describe("admin payment pagination", () => {
   it("returns ten payments per page and clamps pages past the end", async () => {
-    const PaymentModel = (await import("../models/payment.model")).default;
     const admin = await makeUser("payment-pagination@test.io", {
       role: "admin",
     });
@@ -1138,6 +1138,56 @@ describe("H5 course resource authorization", () => {
       .send({ answers: [] })
       .expect(403);
     expect(await AttemptModel.countDocuments({ _id: attemptId })).toBe(1);
+  });
+});
+
+describe("purchased course quizzes", () => {
+  it.each([false, true])("unlocks linked quizzes after QR approval (subject purchase: %s)", async (subjectOnly) => {
+    const admin = await makeUser(`quiz-payment-admin-${subjectOnly}@test.io`, { role: "admin" });
+    const buyer = await makeUser(`quiz-payment-buyer-${subjectOnly}@test.io`);
+    const buyerToken = await tokenFor(buyer);
+    const inheritedCourse = await makeCourse();
+    const quiz = await makeQuiz({ courseId: inheritedCourse._id });
+    const otherQuiz = await makeQuiz({ category: "Chemistry" });
+    const course = await makeCourse({
+      quizzes: [quiz._id, otherQuiz._id],
+      courseData: [
+        { title: "Biology lesson", subject: "Bio" },
+        { title: "Chemistry lesson", subject: "Chemistry" },
+      ],
+      subjectPrices: [{ subject: "Bio", price: 50 }, { subject: "Chemistry", price: 50 }],
+    });
+    const courseId = String(course._id);
+    const payment = await PaymentModel.create({
+      userId: String(buyer._id),
+      courseId,
+      subjects: subjectOnly ? ["Bio"] : [],
+      methodId: "manual-qr",
+      amount: subjectOnly ? 50 : 100,
+      transactionCode: `COURSE-QUIZ-${subjectOnly}`,
+    });
+
+    const start = (quizId: string) =>
+      api().post("/api/v1/start-attempt").set(auth(buyerToken)).send({ quizId });
+    await start(String(quiz._id)).expect(403);
+
+    const cacheKey = userCacheKey(String(buyer._id));
+    const staleUser = redisStore.get(cacheKey)!;
+    await api().post(`/api/v1/admin/approve-payment/${payment._id}`).set(auth(await tokenFor(admin))).expect(200);
+    const cachedUser = JSON.parse(redisStore.get(cacheKey)!);
+    expect(cachedUser[subjectOnly ? "subjects" : "courses"]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ courseId }),
+    ]));
+
+    // Simulate a purchase approved before the session cache write was fixed.
+    redisStore.set(cacheKey, staleUser);
+    const resources = await api().get(`/api/v1/get-course-resources/${courseId}`).set(auth(buyerToken)).expect(200);
+    expect(resources.body.quizzes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ _id: String(quiz._id), unlocked: true }),
+      expect.objectContaining({ _id: String(otherQuiz._id), unlocked: !subjectOnly }),
+    ]));
+    await start(String(quiz._id)).expect(201);
+    await start(String(otherQuiz._id)).expect(subjectOnly ? 403 : 201);
   });
 });
 

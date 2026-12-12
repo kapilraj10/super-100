@@ -14,7 +14,7 @@ import {
   courseSubjectNames,
   authorizeVideoPlayback,
 } from "../services/course.service";
-import { effectiveCourseAccess } from "../services/access.service";
+import { canAccessCourseQuiz, effectiveCourseAccess, refreshCourseEntitlements } from "../services/access.service";
 import {
   categoryError,
   getAllowedCategories,
@@ -642,6 +642,9 @@ export const getCourseResources = CatchAsyncError(
       }
 
       const access = await effectiveCourseAccess(req.user, course);
+      const quizAccess = req.user && !access.full && course.quizzes?.length
+        ? await effectiveCourseAccess(await refreshCourseEntitlements(req.user), course)
+        : access;
       const owned = access.full || access.subjects.length > 0;
 
       const [liveClasses, quizzes] = await Promise.all([
@@ -682,7 +685,7 @@ export const getCourseResources = CatchAsyncError(
             totalMarks: obj.totalMarks,
             questionCount: obj.questionCount,
             courseId: obj.courseId,
-            unlocked: owned,
+            unlocked: canAccessCourseQuiz(quizAccess, obj.category),
           };
         });
 
