@@ -83,22 +83,46 @@ export async function getAccessToken(): Promise<string | null> {
   }
 }
 
-export async function saveAuthSession(session: AuthSession): Promise<void> {
-  await AsyncStorage.multiSet([
+let authWriteQueue = Promise.resolve();
+
+function queueAuthWrite<T>(write: () => Promise<T>): Promise<T> {
+  const operation = authWriteQueue.then(write);
+  authWriteQueue = operation.then(() => undefined, () => undefined);
+  return operation;
+}
+
+function writeAuthSession(session: AuthSession): Promise<void> {
+  return AsyncStorage.multiSet([
     [KEYS.accessToken, session.accessToken],
     [KEYS.refreshToken, session.refreshToken],
     [KEYS.authUser, JSON.stringify(session.user)],
   ]);
 }
 
-export async function clearAuthSession(): Promise<void> {
-  await AsyncStorage.multiRemove([
-    KEYS.accessToken,
-    KEYS.refreshToken,
-    KEYS.authUser,
-    // a running study timer belongs to the signed-in user
-    "studyTimer",
-  ]);
+export function saveAuthSession(session: AuthSession): Promise<void> {
+  return queueAuthWrite(() => writeAuthSession(session));
+}
+
+export function saveRefreshedAuthSession(previousRefreshToken: string, session: AuthSession): Promise<boolean> {
+  return queueAuthWrite(async () => {
+    if (await AsyncStorage.getItem(KEYS.refreshToken) !== previousRefreshToken) return false;
+    await writeAuthSession(session);
+    return true;
+  });
+}
+
+export function clearAuthSession(previousRefreshToken?: string): Promise<void> {
+  return queueAuthWrite(async () => {
+    if (previousRefreshToken !== undefined &&
+        await AsyncStorage.getItem(KEYS.refreshToken) !== previousRefreshToken) return;
+    await AsyncStorage.multiRemove([
+      KEYS.accessToken,
+      KEYS.refreshToken,
+      KEYS.authUser,
+      // a running study timer belongs to the signed-in user
+      "studyTimer",
+    ]);
+  });
 }
 
 // Stable per-install id sent as `x-device-id`, so the backend can tell a

@@ -4,6 +4,7 @@ import {
   getAuthSession,
   getDeviceId,
   saveAuthSession,
+  saveRefreshedAuthSession,
 } from "@utils/storage";
 import type {
   PlaybackPreferences,
@@ -51,11 +52,13 @@ interface ApiEnvelope {
 export class ApiError extends Error {
   status: number;
   code?: string;
+  retryAt?: number;
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(message: string, status: number, code?: string, retryAt?: number) {
     super(message);
     this.status = status;
     this.code = code;
+    this.retryAt = retryAt;
   }
 }
 
@@ -81,7 +84,12 @@ export class ApiAbortError extends Error {
 }
 
 const RATE_LIMIT_MESSAGE = "Too many requests. Please try again shortly.";
-const AUTH_FAILURE_MESSAGES = ["please login", "access token expired"];
+function retryAfterTime(header: string | null): number | undefined {
+  if (!header) return;
+  const now = Date.now();
+  const time = /^\d+$/.test(header) ? now + Number(header) * 1000 : Date.parse(header);
+  if (Number.isFinite(time)) return Math.max(now, time);
+}
 
 async function parseResponse(response: Response): Promise<ApiEnvelope> {
   let data: ApiEnvelope | null = null;
@@ -97,6 +105,7 @@ async function parseResponse(response: Response): Promise<ApiEnvelope> {
         : (data?.message ?? "Something went wrong. Please try again."),
       response.status,
       data?.code,
+      retryAfterTime(response.headers.get("Retry-After")),
     );
   }
   return data;
@@ -203,22 +212,23 @@ async function refreshSession(): Promise<boolean> {
     } finally {
       clearTimeout(timeout);
     }
-    if (!data.accessToken || !data.refreshToken || !data.user) return false;
+    if (!data.accessToken || !data.refreshToken || !data.user) {
+      throw new ApiError("Session refresh returned an incomplete response. Please try again.", 502);
+    }
 
-    await saveAuthSession({
+    return await saveRefreshedAuthSession(session.refreshToken, {
       user: data.user,
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
     });
-    return true;
   } catch (error) {
-    // only drop the tokens when the server rejected them. A network error
-    // must keep them, otherwise the app forgets a session the server still
-    // holds and every later login hits "already logged in on another device".
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      await clearAuthSession();
+    if (error instanceof ApiError && error.status === 401) {
+      await clearAuthSession(session.refreshToken);
+      return false;
     }
-    return false;
+    if (isAbortError(error)) throw new ApiTimeoutError();
+    if (isNetworkFailure(error)) throw new ApiNetworkError();
+    throw error;
   }
 }
 
@@ -233,6 +243,24 @@ function refreshSessionOnce(): Promise<boolean> {
     });
   }
   return refreshPromise;
+}
+
+function waitBeforeNetworkRetry(signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new ApiAbortError());
+      return;
+    }
+    const abort = () => {
+      clearTimeout(timer);
+      reject(new ApiAbortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }, 250 + Math.random() * 500);
+    signal?.addEventListener("abort", abort, { once: true });
+  });
 }
 
 async function request(
@@ -253,6 +281,7 @@ async function request(
         !networkRetryUsed
       ) {
         networkRetryUsed = true;
+        await waitBeforeNetworkRetry(options.signal);
         continue;
       }
 
@@ -262,10 +291,7 @@ async function request(
         error instanceof ApiError &&
         options.auth &&
         options.allowRefreshRetry !== false &&
-        (error.status === 401 ||
-          AUTH_FAILURE_MESSAGES.some((pattern) =>
-            error.message.toLowerCase().includes(pattern),
-          ));
+        error.status === 401;
 
       if (!isAuthFailure || refreshRetryUsed) throw error;
 
@@ -405,7 +431,7 @@ export async function fetchCurrentUser(): Promise<AuthUser | null> {
     const data = await request("/me", { auth: true });
     return data.user ?? null;
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+    if (error instanceof ApiError && error.status === 401) {
       return null;
     }
     throw error;
@@ -633,10 +659,21 @@ export interface CeeRanker {
   photo?: { url?: string };
 }
 
-export async function fetchCeeRankers(): Promise<{ years: number[]; rankers: CeeRanker[] }> {
+async function loadCeeRankers(): Promise<{ years: number[]; rankers: CeeRanker[] }> {
   const data = await request("/cee-rankers");
   const envelope = data as ApiEnvelope & { years?: number[]; rankers?: CeeRanker[] };
   return { years: envelope.years ?? [], rankers: envelope.rankers ?? [] };
+}
+
+let ceeRankersPromise: ReturnType<typeof loadCeeRankers> | null = null;
+
+export function fetchCeeRankers(): ReturnType<typeof loadCeeRankers> {
+  if (!ceeRankersPromise) {
+    ceeRankersPromise = loadCeeRankers().finally(() => {
+      ceeRankersPromise = null;
+    });
+  }
+  return ceeRankersPromise;
 }
 
 export interface Plan {

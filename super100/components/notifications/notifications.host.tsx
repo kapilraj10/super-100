@@ -3,7 +3,7 @@ import React, { useEffect } from "react";
 import { AppState } from "react-native";
 
 import { useAuth } from "@hooks/useAuth";
-import { fetchMyNotifications } from "@utils/api";
+import { ApiError, fetchMyNotifications } from "@utils/api";
 import {
   notificationsSupported,
   onNotificationOpened,
@@ -43,8 +43,12 @@ export function NotificationsHost({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     let timer: ReturnType<typeof setInterval> | null = null;
     let seen: Set<string> | null = null;
+    let polling = false;
+    let retryAt = 0;
 
     const poll = async () => {
+      if (cancelled || polling || Date.now() < retryAt) return;
+      polling = true;
       try {
         const { notifications } = await fetchMyNotifications();
         if (cancelled) return;
@@ -63,8 +67,12 @@ export function NotificationsHost({ children }: { children: React.ReactNode }) {
             });
           }
         }
-      } catch {
-        // offline — try again on the next tick
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 429) {
+          retryAt = error.retryAt ?? Date.now() + POLL_INTERVAL_MS;
+        }
+      } finally {
+        polling = false;
       }
     };
 

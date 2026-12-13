@@ -1,0 +1,58 @@
+# Super100 production reliability audit
+
+Super100's operator-confirmed production path is Expo → Cloudflare → Nginx → Express under PM2 → Redis and MongoDB. The Next.js web client also calls the Express API. This branch contains targeted fixes for locally confirmed failures. Production readiness remains unverified. No production settings, data, or services were changed.
+
+## Confirmed failures and changes
+
+| Finding | Change on this branch |
+| --- | --- |
+| The `/me` controller launched its async profile lookup without awaiting it. An invalid cache entry or MongoDB fallback failure could escape Express as an unhandled rejection and trigger the server's worker shutdown handler. | Awaited the lookup and return a generic 503 on failure. The regression test forces invalid legacy cache JSON after authentication and verifies the route returns 503 while liveness stays up. |
+| A dependency exception during login was returned as a 400 with its internal error message. | Return a generic 503 for unexpected errors. Missing credentials, invalid credentials and the existing other-device conflict keep their explicit behavior. |
+| Express logged full errors before handling malformed JSON. The parser error can carry the submitted body, including authentication fields. | Removed the full error object from the generic HTTP error log. Server-side HTTP errors record the status and method. A regression test verifies a malformed login request returns 400 without logging its body. |
+| A listener error was logged without terminating the failed worker. A worker whose bind failed could appear alive without accepting traffic and never be replaced. | Shut down the failed worker with a nonzero exit. The controlled test occupies the local port and checks that the cluster primary respawns workers once the port is available. |
+| When an expired Expo access token triggered refresh, a temporary refresh failure was converted back into the original 401. The restore flow then discarded valid local credentials. A late refresh could also overwrite newer credentials. | Propagate temporary errors, clear credentials on a definitive refresh 401, and serialize credential writes with a matching-refresh-token guard. Guard the restore results when a newer sign-in or sign-out changes auth state. |
+| Concurrent rankers triggers could emit duplicate reads. Notification registration could reject before its error handler, and foreground timer ticks could overlap notification polls. | Share one in-flight rankers request, catch notification permission/channel failures and prevent overlapping polls. Polling respects a parsed `Retry-After`. The one GET transport retry has a short jittered delay. HTTP 429 responses do not automatically trigger retries. |
+
+The Expo login screen performs no authenticated API call on mount when there is no stored session. The auth provider starts a single in-flight `/me` validation for a saved session and uses stored profile data on a transient failure. Expo uses fetch rather than Axios or React Query. The web client primarily uses RTK Query, whose same-key subscribers already share requests. Its global `/me` bootstrap still runs for guests and contributes anonymous traffic.
+
+Backend changes are in `backend/controllers/user.controller.ts`, `backend/middleware/error.ts`, and `backend/server.ts`. Mobile changes are in `super100/utils/api.ts`, `super100/utils/storage.ts`, `super100/utils/notifications.ts`, `super100/hooks/useAuth.tsx`, and `super100/components/notifications/notifications.host.tsx`. Production Nginx and PM2 files still require inspection. Their exact paths and any necessary changes depend on the deployed configuration.
+
+## Proxy and quota findings
+
+Cloudflare saw different public IPv4 and IPv6 visitor addresses from the same dual-stack client. Repeated alternating origin reads moved one apparent allowance, including a sequence of 946, 945, 944 and 943 remaining. The live data did not expose Nginx's restored address, Express's resolved address or the Redis key. An untrusted final proxy peer, a lost or incorrect forwarded header, or another ingress policy could explain the common quota. The production setting responsible remains unconfirmed.
+
+The audited Express code anchors trust at the TCP socket, recognizes approved Cloudflare CIDRs on a direct edge hop, and only follows the forwarding chain from explicitly trusted additional peers. Ordinary IPv4, mapped IPv4 and IPv6 addresses normalize before matching. The default global limiter has a 1,000-request, 15-minute Redis bucket per resolved IP for most endpoints, including `/me` and `/cee-rankers`. Relevant quiz routes can use a signed user key. Login also has a separate identifier-specific protection. Counter increments and TTL are atomic in Redis. Actual clients behind one NAT intentionally share the IP protection. Quota policy, proxy settings, and authentication protections were not changed on this branch.
+
+A limiter consistency risk remains for ambiguous Redis failures. The installed Redis store retries its increment when an evaluation rejects. If the first increment reached Redis but its response was lost, a retry can charge again. Local tests verified expected counts in normal traffic and after an application restart. They did not simulate losing a reply after Redis committed an increment.
+
+## Remaining reliability and security risks
+
+- **PM2 and Nginx.** Origin SSH previously rejected access. The actual PM2 owner, app name, script, release, cluster/fork mode, memory cap, restart policy, restart history, and systemd service are unverified. A PM2 process can be a Node cluster primary, so verify child-worker exits in addition to the PM2 restart count. Compare PM2's stop deadline with the application's drain budget before adjusting either. Inspect the effective Nginx API vhost, trusted Cloudflare ranges, both proxy headers, listener exposure, and IP-related policies before changing trust.
+- **MongoDB.** The main application uses a shared Mongoose client per Node process, with default maximum pool size 30, 5-second checkout wait and 10-second server-selection timeout. Pool totals depend on process count and MongoDB topology. Local outage recovery did not establish production pool pressure or slow-query plans. Rankers use an uncached MongoDB query. Measure the query and result size before choosing an index or cache.
+- **Redis.** Shared Redis covers rate limits, sessions, block enforcement and caches. A Redis outage can legitimately return 503 while liveness remains healthy. Bootstrap and reconnection behavior needs verification through the deployed PM2 and ingress path. Quiz caches use a version key and TTL. Verify production Redis memory, eviction, persistence and latency with approved read-only telemetry.
+- **Concurrent login and auth lifecycle.** The backend checks the other-device condition before creating a session with separate Redis operations. Concurrent sign-ins on different devices can race that check. The local matrix covers distinct accounts and repeated same-device logins. It does not prove cross-device atomicity. Keep this as a separately tested auth-invariant change, with Redis schema compatibility and partial-failure coverage.
+- **Error hygiene and client storage.** The malformed-body disclosure path is fixed in the generic HTTP handler. Other controller/provider logs still require targeted review for raw upstream errors. Mobile bearer credentials still use AsyncStorage. Evaluate supported secure storage migration and installed-app compatibility in a separate change.
+- **Scope.** This audit traced entry points, authentication, rate limits, connection handling, lifecycle, notifications and request triggers. The local results do not cover every screen, media integration, third-party payment flow, or native device and network handoff.
+
+## Verification
+
+Run from an isolated checkout with installed dependencies and local MongoDB and Redis tools. The smoke fixture launches the actual Node server entry point in a new temporary working directory and supplies synthetic loopback MongoDB and Redis settings. It never targets production. It emulates the last trusted proxy hop by supplying synthetic forwarded addresses to a loopback listener.
+
+```bash
+(cd backend && MONGOMS_SYSTEM_BINARY=/usr/bin/mongod npm test -- --silent)
+(cd backend && MONGOMS_SYSTEM_BINARY=/usr/bin/mongod node load/reliability-smoke.cjs)
+node super100/tests/api-reliability.test.cjs
+```
+
+- On `security`, all 173 backend tests across 19 suites and six mobile API regression tests passed. Backend, Expo and Next.js TypeScript checks passed during the reliability audit. Expo and Next.js lint completed. Next.js reported existing warnings. The mobile tests exercise HTTP calls and storage using fixtures, including temporary 429, 503 and network errors, definitive 401, a stale refresh and concurrent rankers reads.
+- The load fixture runs 10, 50 and 100 simultaneous users. Each user logs in and makes two concurrent reads of each reported endpoint. It checks distinct IPv4 and IPv6 Redis keys, intentional same-IP accounting, readiness through temporary Redis and MongoDB failures, post-outage recovery, and preservation of session and quota state across a clustered server restart.
+- With the default Redis command deadline, all 160 login requests, 320 `/me` reads and 320 `/cee-rankers` reads in the three cohorts succeeded. The cohorts took approximately 1.7, 3.3 and 8.8 seconds total. The test also verified recovery after binding to an occupied port. Temporary Redis unavailability returned 503 for `/me` and kept liveness up. A MongoDB outage returned 503 for login. Readiness and successful login recovered when MongoDB returned. The fixture used MongoDB 8.0.32.
+- In an earlier fixture run with a deliberately shortened 750 ms Redis deadline, 17 of 50 simultaneous login journeys failed with 503. The final fixture uses the repository's normal 5-second Redis command deadline. Confirm the effective production deadline before drawing capacity conclusions.
+- These are synthetic host-level requests, with trusted proxy cases simulated at the API boundary. Production Cloudflare/Nginx/TLS behavior, actual mobile networks, and PM2's live supervisor policy remain outside this local fixture.
+
+## Deployment and rollback
+
+1. Keep this work on `fix/production-reliability-audit` and review it before release. Use a staging Expo build and staging Nginx ingress to verify real IPv4 and IPv6 cohorts, carrier NAT, auth initialization, proxy spoof resistance, and graceful PM2 recovery. Verify the two production Rays or fresh matched requests before proposing a production proxy change.
+2. Identify the current PM2-managed release and its environment source. Record the working directory, build revision, Node interpreter, process mode, previous app artifact, and current Nginx config in restricted rollback storage. The [PM2 verification runbook](PRODUCTION_PROXY_IP_VERIFICATION.md) describes one-command-at-a-time evidence gathering.
+3. After approval, build the backend from the reviewed commit and activate it using the verified app-scoped PM2 release procedure. Ship Expo changes through its supported release channel. Validate readiness, login, saved-session restore, PM2 status, 429 and 5xx counts, and the two masked quota identities. No Redis migration, threshold changes, or PM2 policy changes are included here.
+4. If activation regresses, restore the previous backend build and its existing PM2 environment using the same app-specific release process. Roll back the mobile build or update through its release channel. Verify readiness, login and quota attribution. Keep Redis counters and sessions intact.
