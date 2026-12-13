@@ -16,7 +16,9 @@ describeWithRedis("Redis-backed rate limiting", () => {
   let port: number;
   let createRateLimiter: typeof import("../utils/rateLimit").createRateLimiter;
   let globalLimiter: typeof import("../utils/rateLimit").globalLimiter;
+  let rateLimitDiagnostics: typeof import("../utils/rateLimit").rateLimitDiagnostics;
   let verifiedClientIpMiddleware: typeof import("../utils/proxySecurity").verifiedClientIpMiddleware;
+  let createProxyPolicy: typeof import("../utils/proxySecurity").createProxyPolicy;
 
   const getFreePort = async (): Promise<number> =>
     new Promise((resolve, reject) => {
@@ -55,6 +57,8 @@ describeWithRedis("Redis-backed rate limiting", () => {
     );
 
     process.env.REDIS_URL = `redis://127.0.0.1:${port}`;
+    process.env.RATE_LIMIT_GLOBAL_MAX = "2";
+    process.env.RATE_LIMIT_DIAGNOSTICS = "true";
     jest.resetModules();
 
     const probe = new Redis(process.env.REDIS_URL, {
@@ -74,8 +78,8 @@ describeWithRedis("Redis-backed rate limiting", () => {
     await probe.quit();
     if (!ready) throw new Error("Local Redis test server did not start");
 
-    ({ createRateLimiter, globalLimiter } = await import("../utils/rateLimit"));
-    ({ verifiedClientIpMiddleware } = await import("../utils/proxySecurity"));
+    ({ createRateLimiter, globalLimiter, rateLimitDiagnostics } = await import("../utils/rateLimit"));
+    ({ createProxyPolicy, verifiedClientIpMiddleware } = await import("../utils/proxySecurity"));
     ({ redis } = await import("../utils/redis"));
   });
 
@@ -168,6 +172,100 @@ describeWithRedis("Redis-backed rate limiting", () => {
     const keys = await redis.keys("super100:rate-limit:v1:global:*");
     expect(keys.some((key) => key.endsWith(":ip:127.0.0.1"))).toBe(true);
     expect(keys.some((key) => key.includes("203.0.113."))).toBe(false);
+  });
+
+  it("correlates a shared /me and /cee-rankers quota without logging raw identifiers", async () => {
+    await redis.del("super100:rate-limit:v1:global:ip:127.0.0.1");
+    const app = express();
+    app.use(verifiedClientIpMiddleware, rateLimitDiagnostics);
+    app.use("/api/v1", globalLimiter);
+    app.get("/api/v1/me", (_req, res) => res.sendStatus(401));
+    app.get("/api/v1/cee-rankers", (_req, res) => res.sendStatus(200));
+    const log = jest.spyOn(console, "info").mockImplementation(() => undefined);
+
+    try {
+      const [me, rankers] = await Promise.all([
+        request(app).get("/api/v1/me").expect(401),
+        request(app).get("/api/v1/cee-rankers").expect(200),
+      ]);
+      expect([me, rankers].map((res) => res.headers["ratelimit-remaining"]).sort())
+        .toEqual(["0", "1"]);
+      const blocked = await request(app)
+        .get("/api/v1/me?email=private@example.invalid")
+        .set("Authorization", "Bearer PRIVATE_TEST_TOKEN")
+        .expect(429);
+      expect(blocked.body.code).toBe("RATE_LIMITED");
+
+      const lines = log.mock.calls.map(([line]) => String(line));
+      const events = lines.map((line) => JSON.parse(line));
+      expect(events).toHaveLength(3);
+      expect(new Set(events.map((event) => event.clientIpHash)).size).toBe(1);
+      expect(events[2]).toMatchObject({
+        event: "rate_limit.request",
+        requestId: blocked.headers["x-request-id"],
+        route: "/api/v1/me",
+        statusCode: 429,
+        limiter: "global",
+        scope: "ip",
+        reason: "quota_exhausted",
+        resolvedIpMatchesPeer: true,
+        retryAfterSeconds: blocked.headers["retry-after"],
+      });
+      expect(lines.join("\n")).not.toMatch(/127\.0\.0\.1|private@example\.invalid|PRIVATE_TEST_TOKEN/);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  const globalIpKey = (ip: string) => `super100:rate-limit:v1:global:ip:${ip}`;
+
+  const appBehindTrustedProxy = () => {
+    const app = express();
+    const proxy = createProxyPolicy(["127.0.0.1/32"]);
+    app.set("trust proxy", false);
+    app.use((req, _res, next) => {
+      req.verifiedClientIp = proxy.resolveClientIp(
+        req.socket.remoteAddress,
+        req.get("cf-connecting-ip"),
+        req.get("x-forwarded-for")
+      );
+      next();
+    });
+    app.use("/api/v1", globalLimiter);
+    app.get("/api/v1/cee-rankers", (_req, res) => res.sendStatus(200));
+    return request(app);
+  };
+
+  it.each([
+    ["two IPv4 visitors", "192.0.2.11", "192.0.2.12"],
+    ["two IPv6 visitors", "2001:db8::11", "2001:db8::12"],
+    ["an IPv4 and an IPv6 visitor", "198.51.100.11", "2001:db8::21"],
+  ])("keeps Redis quotas independent for %s", async (_label, first, second) => {
+    const api = appBehindTrustedProxy();
+    const readAs = (ip: string) => api.get("/api/v1/cee-rankers")
+      .set("X-Forwarded-For", ip)
+      .set("CF-Connecting-IP", "203.0.113.77");
+
+    await readAs(first).expect(200).expect("RateLimit-Remaining", "1");
+    await readAs(second).expect(200).expect("RateLimit-Remaining", "1");
+    await readAs(first).expect(200).expect("RateLimit-Remaining", "0");
+    await readAs(first).expect(429);
+    await readAs(second).expect(200).expect("RateLimit-Remaining", "0");
+    expect(await redis.mget(globalIpKey(first), globalIpKey(second), globalIpKey("203.0.113.77")))
+      .toEqual(["3", "2", null]);
+  });
+
+  it("shares one Redis quota across browsers at the same NAT address", async () => {
+    const api = appBehindTrustedProxy();
+    const natIp = "198.51.100.87";
+    const readAs = (userAgent: string, reportedIp: string) => api.get("/api/v1/cee-rankers")
+      .set("User-Agent", userAgent)
+      .set("X-Forwarded-For", reportedIp);
+
+    await readAs("Browser A", natIp).expect(200).expect("RateLimit-Remaining", "1");
+    await readAs("Browser B", `::ffff:${natIp}`).expect(200).expect("RateLimit-Remaining", "0");
+    await readAs("Browser B", natIp).expect(429);
+    expect(await redis.get(globalIpKey(natIp))).toBe("3");
   });
 
   it("fails closed with 503 when Redis is unavailable", async () => {

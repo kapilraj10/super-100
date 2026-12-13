@@ -31,7 +31,7 @@ export const CLOUDFLARE_IPV6_CIDRS = [
 
 type Cidr = ReturnType<typeof ipaddr.parseCIDR>;
 
-const normalizeIp = (value: string | undefined): string | null => {
+export const normalizeIp = (value: string | undefined): string | null => {
   if (!value || !ipaddr.isValid(value.trim())) return null;
   return ipaddr.process(value.trim()).toString();
 };

@@ -27,7 +27,7 @@ import routineRouter from "./routes/routine.route";
 import subjectRouter from "./routes/subject.route";
 import aboutRouter from "./routes/about.route";
 import trafficRouter from "./routes/traffic.route";
-import { globalLimiter } from "./utils/rateLimit";
+import { globalLimiter, rateLimitDiagnostics } from "./utils/rateLimit";
 import connectDB from "./utils/db";
 import { initSocketServer } from "./socketServer";
 import { assertZoomConfig } from "./services/zoom.service";
@@ -53,6 +53,7 @@ assertR2Config();
 app.use(performanceDiagnosticsMiddleware);
 app.use(timeMiddleware("security-headers", createApiSecurityHeaders()));
 app.use(timeMiddleware("verified-client-ip", verifiedClientIpMiddleware));
+app.use(rateLimitDiagnostics);
 app.use(timeMiddleware("traffic-collector", trafficCollector));
 
 // cors => cross origin resource sharing

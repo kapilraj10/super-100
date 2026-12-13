@@ -7,6 +7,7 @@ import { redis } from "./redis";
 import ErrorHandler from "./ErrorHandler";
 import { getVerifiedClientIp } from "./proxySecurity";
 import { timeMiddleware } from "./performanceDiagnostics";
+import { createRateLimitDiagnostics } from "./rateLimitDiagnostics";
 
 const readPositiveInt = (name: string, fallback: number): number => {
   const raw = process.env[name];
@@ -143,6 +144,11 @@ const authenticatedUserId = (req: Request): string | null => {
   }
 };
 
+export const rateLimitDiagnostics = createRateLimitDiagnostics(
+  identifierHashSecret,
+  authenticatedUserId
+);
+
 const hashIdentifier = (kind: string, value: string): string =>
   `${kind}:${createHmac("sha256", identifierHashSecret)
     .update(value.trim().toLowerCase())
@@ -191,6 +197,9 @@ const rateLimitHandler = (windowMs: number) => (req: Request, res: Response) => 
     ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
     : Math.ceil(windowMs / 1000);
 
+  if (res.locals.rateLimitDiagnostic) {
+    res.locals.rateLimitDiagnostic.reason = "quota_exhausted";
+  }
   res.setHeader("Retry-After", String(retryAfter));
   res.status(429).json({
     success: false,
@@ -230,7 +239,19 @@ export const createRateLimiter = ({
     max,
     standardHeaders: "draft-6",
     legacyHeaders: false,
-    keyGenerator,
+    keyGenerator: (req, res) => {
+      const key = keyGenerator(req);
+      const diagnostic = res.locals.rateLimitDiagnostic;
+      if (diagnostic) {
+        diagnostic.limiter = name;
+        diagnostic.scope = key.startsWith("ip:")
+          ? "ip"
+          : /^(?:quiz-)?user:/.test(key)
+            ? "user"
+            : "identifier";
+      }
+      return key;
+    },
     handler: rateLimitHandler(windowMs),
     store: createRedisStore(name),
   });
@@ -238,6 +259,9 @@ export const createRateLimiter = ({
   const rateLimiter: RequestHandler = (req, res, next) => {
     limiter(req, res, (error?: unknown) => {
       if (!error) return next();
+      if (res.locals.rateLimitDiagnostic) {
+        res.locals.rateLimitDiagnostic.reason = "store_unavailable";
+      }
       const errorName = error instanceof Error ? error.name : "UnknownError";
       console.error(`Shared rate limiter unavailable (${name}, ${errorName})`);
       return next(
