@@ -101,6 +101,35 @@ describe("deployment readiness", () => {
   });
 });
 
+describe("request failure isolation", () => {
+  it("returns 503 when the authenticated profile lookup throws", async () => {
+    const user = await userModel.create({
+      name: "Profile failure fixture", email: "profile-failure@example.invalid", password: "secret123",
+    });
+    const token = await tokenFor(user);
+    const original = fakeRedis.get;
+    const cache = jest.spyOn(fakeRedis, "get").mockImplementation((key) =>
+      key === String(user._id) ? Promise.resolve("{") : original(key)
+    );
+    try {
+      await api().get("/api/v1/me").set(auth(token)).expect(503);
+      await api().get("/health/live").expect(200);
+    } finally {
+      cache.mockRestore();
+    }
+  });
+
+  it("does not log the body of a malformed login request", async () => {
+    const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await api().post("/api/v1/login").type("json").send('{"password":"private-test-value"').expect(400);
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
 const makeUser = (email: string, extra: object = {}) =>
   userModel.create({
     name: email,

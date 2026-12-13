@@ -310,7 +310,7 @@ export const loginUser = CatchAsyncError(
         includeRefreshTokenInResponse(req)
       );
     } catch (error: any) {
-      return next(new ErrorHandler(error.message, 400));
+      return next(new ErrorHandler("Login service temporarily unavailable. Please try again.", 503));
     }
   }
 );
@@ -555,9 +555,9 @@ export const getUserInfo = CatchAsyncError(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const userId = req.user?._id;
-      getUserById(userId, res);
+      await getUserById(userId, res);
     } catch (error: any) {
-      return next(new ErrorHandler(error.message, 400));
+      return next(new ErrorHandler("Profile service temporarily unavailable. Please try again.", 503));
     }
   }
 );

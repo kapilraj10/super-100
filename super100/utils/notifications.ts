@@ -66,11 +66,9 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 // Returns true when the server can push to this device. False means push is
 // unavailable (Expo Go, simulator, permission denied, FCM not configured, offline).
 export async function registerForPushNotifications(): Promise<boolean> {
-  if (!Notifications) return false;
-  if (!(await ensureNotificationPermission())) return false;
-  if (!Device.isDevice) return false;
-
+  if (!Notifications || !Device.isDevice) return false;
   try {
+    if (!(await ensureNotificationPermission())) return false;
     const projectId =
       Constants.expoConfig?.extra?.eas?.projectId ??
       Constants.easConfig?.projectId;
@@ -80,8 +78,8 @@ export async function registerForPushNotifications(): Promise<boolean> {
     await registerPushToken(token);
     currentPushToken = token;
     return true;
-  } catch (error) {
-    console.warn("Push registration failed:", error);
+  } catch {
+    console.warn("Push registration failed");
     return false;
   }
 }

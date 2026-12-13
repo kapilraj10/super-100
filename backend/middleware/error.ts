@@ -7,7 +7,7 @@ export const ErrorMiddleware = (
   res: Response,
   next: NextFunction
 ) => {
-  console.error("Backend Error:", err);
+  if (res.headersSent) return next(err);
   err.statusCode = err.statusCode || 500;
   err.message = err.message || "Internal server error";
 
@@ -57,6 +57,9 @@ export const ErrorMiddleware = (
     err = new ErrorHandler(message, 400);
   }
 
+  if (err.statusCode >= 500) {
+    console.error("Backend request failed", { method: req.method, statusCode: err.statusCode });
+  }
   res.status(err.statusCode).json({
     success: false,
     message: err.message,

@@ -178,7 +178,8 @@ const startWorker = (): void => {
     initSocketServer(server);
 
     server.on("error", (error) => {
-      console.error("Server error:", error);
+      console.error("HTTP listener error", { code: (error as NodeJS.ErrnoException).code });
+      shutdown(1);
     });
 
     server.listen(process.env.PORT, () => {

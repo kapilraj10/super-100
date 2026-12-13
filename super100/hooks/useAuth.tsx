@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -52,14 +53,17 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("initializing");
+  const authRevision = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
+    const revision = authRevision.current;
+    const isCurrent = () => !cancelled && revision === authRevision.current;
 
     async function restoreSession() {
       const session: AuthSession | null = await getAuthSession();
       if (!session) {
-        if (!cancelled) setStatus("unauthenticated");
+        if (isCurrent()) setStatus("unauthenticated");
         return;
       }
 
@@ -69,20 +73,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // offline / server hiccup — keep the stored session rather than
         // silently dropping tokens the server still considers active
-        if (!cancelled) {
+        if (isCurrent()) {
           setUser(session.user);
           setStatus("authenticated");
         }
         return;
       }
-      if (cancelled) return;
+      if (!isCurrent()) return;
 
       if (currentUser) {
         setUser(currentUser);
         setStatus("authenticated");
       } else {
-        await clearAuthSession();
-        setStatus("unauthenticated");
+        await clearAuthSession(session.refreshToken).catch(() => undefined);
+        if (isCurrent()) setStatus("unauthenticated");
       }
     }
 
@@ -96,6 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string, signal?: AbortSignal) => {
       const signedInUser = await loginUser({ email, password }, signal);
+      authRevision.current += 1;
       setUser(signedInUser);
       setStatus("authenticated");
       return signedInUser;
@@ -121,6 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    authRevision.current += 1;
     try {
       await unregisterPushNotifications();
     } catch {
